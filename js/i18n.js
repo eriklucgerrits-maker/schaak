@@ -118,6 +118,15 @@
     ['err.not_active', 'Deze partij loopt niet (meer).', 'This game is not active.'],
     ['err.generic', 'Er ging iets mis. Probeer het opnieuw.', 'Something went wrong. Please try again.'],
     ['err.webgl', 'Dit toestel kan het 3D-bord niet tonen.', 'This device cannot show the 3D board.'],
+    ['login.server', 'Je speelt via de MAT-server. Je blijft 30 dagen ingelogd.', 'You play via the MAT server. You stay logged in for 30 days.'],
+    ['login.offline', 'De server is niet bereikbaar. Staat de iMac aan en is de tunnel actief?', 'The server cannot be reached. Is the iMac on and the tunnel running?'],
+    ['login.noPlayers', 'Er zijn nog geen spelers. De beheerder maakt ze aan met het script spelers-instellen.', 'There are no players yet. The admin creates them with the setup script.'],
+    ['login.retry', 'Opnieuw proberen', 'Try again'],
+    ['profile.privacyServer', 'Op de MAT-server (de iMac van Erik) staan alleen: je naam, je rating, je partijen en een versleutelde code. Er gaat niets naar andere diensten. Erik is verantwoordelijk voor de gegevens. Wil je alles laten verwijderen, vraag het Erik.', 'The MAT server (Erik\'s iMac) only stores your name, rating, games and an encrypted code. Nothing goes to other services. Erik is responsible for the data. Ask Erik to delete everything.'],
+    ['err.network', 'Geen verbinding met de server. Probeer het zo opnieuw.', 'No connection to the server. Please try again.'],
+    ['err.not_found', 'Deze partij bestaat niet (meer).', 'This game no longer exists.'],
+    ['err.forbidden', 'Dat mag niet in deze partij.', 'That is not allowed in this game.'],
+    ['err.auth', 'Log opnieuw in.', 'Please log in again.'],
     ['rotate', 'Draai je iPhone rechtop om te spelen.', 'Turn your iPhone upright to play.']
   ];
   var DICT = { nl: {}, en: {} };
