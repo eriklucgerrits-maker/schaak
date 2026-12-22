@@ -1,0 +1,134 @@
+/* MAT.store (server) – praat met PocketBase via POST /api/mat/{action}.
+   Zelfde functies als de demo-store. Leest uit een lokale kopie (cache) en ververst die elke 2,5 s
+   zolang de app open is, en direct bij terugkeer in de app. Alle controles gebeuren op de server. */
+(function () {
+  'use strict';
+  var MAT = window.MAT, F = MAT.referee;
+  var cfg = window.MAT_CONFIG || {};
+  var demo = /[?&]demo=1/.test(location.search) || cfg.backend !== 'pocketbase';
+  if (demo) return; /* demo-store (store.js) blijft actief */
+
+  var PBC = cfg.pocketbase || {};
+  var BASE = (PBC.url || '').replace(/\/$/, '');
+  /* 0.2.1: serverFile = de app staat elders (GitHub Pages) en leest het actuele serveradres
+     (wisselend tunneladres) uit dit bestand. Leeg = vast adres of hetzelfde adres als de app. */
+  var DISCOVER = !BASE && PBC.serverFile ? String(PBC.serverFile) : '';
+  var BKEY = 'mat.pb.base';
+  function okUrl(u) { return typeof u === 'string' && (/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(u)); }
+  if (DISCOVER) { try { var cb = localStorage.getItem(BKEY); if (okUrl(cb)) BASE = cb; } catch (e) {} }
+  var POLL_MS = 2500;
+  var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
+  var TK = 'mat.pb.token', UK = 'mat.pb.uid';
+  var cache = { players: [], games: [] }, sig = '', listeners = [], timer = 0, syncing = null;
+
+  function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
+  async function discover() {
+    var r = await fetch(DISCOVER + (DISCOVER.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw err('network');
+    var j = await r.json(), u = String((j && j.url) || '').replace(/\/$/, '');
+    if (!okUrl(u)) throw err('network');
+    BASE = u; try { localStorage.setItem(BKEY, u); } catch (e) {}
+    return u;
+  }
+  function get(k) { try { return sess.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { if (v == null) sess.removeItem(k); else sess.setItem(k, v); } catch (e) {} }
+  function emit(ev) { listeners.slice().forEach(function (fn) { try { fn(ev); } catch (e) { console.error(e); } }); }
+  function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+
+  async function call(action, body, retried) {
+    var h = { 'Content-Type': 'application/json' }, tk = get(TK);
+    if (tk) h.Authorization = tk;
+    var res;
+    if (DISCOVER && !BASE) { try { await discover(); } catch (e) { throw err('network'); } }
+    try { res = await fetch(BASE + '/api/mat/' + action, { method: 'POST', headers: h, body: JSON.stringify(body || {}), cache: 'no-store' }); }
+    catch (e) {
+      /* tunneladres gewijzigd? Lees het nieuwe adres en probeer het één keer opnieuw */
+      if (!DISCOVER || retried) throw err('network');
+      var old = BASE; try { await discover(); } catch (x) { throw err('network'); }
+      if (BASE === old) throw err('network');
+      return call(action, body, true);
+    }
+    var data = {}; try { data = await res.json(); } catch (e) {}
+    if (res.status === 401 && action !== 'login') { set(TK, null); set(UK, null); cache.games = []; emit({ type: 'auth' }); throw err('auth'); }
+    if (!res.ok) throw err(data.code || 'generic', data);
+    return data;
+  }
+  function apply(data) {
+    if (data.players) cache.players = data.players;
+    if (data.games) cache.games = data.games;
+    var s = JSON.stringify([cache.players, cache.games]);
+    if (s !== sig) { sig = s; return true; }
+    return false;
+  }
+  function upsert(g) {
+    if (!g) return;
+    var i = cache.games.findIndex(function (x) { return x.id === g.id; });
+    if (i >= 0) cache.games[i] = g; else cache.games.unshift(g);
+    sig = JSON.stringify([cache.players, cache.games]);
+  }
+  async function sync() {
+    if (!get(TK)) return;
+    if (syncing) return syncing;
+    syncing = call('sync').then(function (d) { if (apply(d)) emit({ type: 'remote' }); }).catch(function (e) { if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
+    return syncing;
+  }
+  function startPoll() {
+    clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState === 'visible' && get(TK)) sync(); }, POLL_MS);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sync(); });
+
+  var store = {
+    mode: 'server',
+    init: async function () {
+      store.offline = false;
+      if (DISCOVER) { try { await discover(); } catch (e) { /* laatst bekende adres blijft staan */ } }
+      try { apply(await call('players')); } catch (e) { store.offline = true; }
+      if (get(TK)) await sync();
+      startPoll();
+    },
+    refresh: sync,
+    serverUrl: function () { return BASE || location.origin; },
+    subscribe: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
+    users: function () { return cache.players.map(clone); },
+    user: function (id) {
+      if (id === 'cpu') return { id: 'cpu', name: MAT.t('common.computer'), role: 'cpu', rating: null };
+      return clone(cache.players.find(function (u) { return u.id === id; })) || null;
+    },
+    me: function () { var id = get(TK) && get(UK); return id ? (store.user(id) || { id: id, name: '…', role: 'player', rating: 1200 }) : null; },
+    lockLeft: function () { return 0; },
+    login: async function (uid, pin) {
+      var d = await call('login', { uid: uid, pin: String(pin) });
+      set(TK, d.token); set(UK, d.user.id);
+      await sync(); emit({ type: 'auth' });
+      return d.user;
+    },
+    logout: function () { set(TK, null); set(UK, null); cache.games = []; sig = ''; emit({ type: 'auth' }); },
+    games: {
+      list: function () { var me = get(UK); return cache.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; }).map(clone); },
+      get: function (id) { return clone(cache.games.find(function (g) { return g.id === id; })) || null; },
+      activeWith: function (opp) {
+        var key = F.pairKey(get(UK), opp);
+        return clone(cache.games.find(function (g) { return g.pairKey === key && (g.status === 'active' || g.status === 'pending'); })) || null;
+      },
+      challenge: async function (opp, color, level) { var d = await call('challenge', { opp: opp, color: color, level: level }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      respond: async function (id, accept) { var d = await call('respond', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      offerDraw: async function (id) { var d = await call('draw', { id: id }); upsert(d.game); emit({ type: 'local' }); return { cpu: d.cpu, accepted: d.accepted, game: clone(d.game) }; },
+      answerDraw: async function (id, accept) { var d = await call('answer', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      resign: async function (id) { var d = await call('resign', { id: id }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); }
+    },
+    moves: {
+      submit: async function (id, uci, ply, asCpu) {
+        try {
+          var d = await call('move', { id: id, uci: uci, ply: ply, cpu: !!asCpu });
+          upsert(d.game); emit({ type: 'local' });
+          if (d.game.status === 'finished') sync(); /* ratings bijwerken */
+          return { move: d.move, game: clone(d.game) };
+        } catch (e) { if (e.code === 'stale') await sync(); throw e; }
+      }
+    },
+    stats: function (uid) { return F.stats(cache.games, uid); },
+    resetDemo: function () { throw err('forbidden'); }
+  };
+  MAT.store = store;
+})();
