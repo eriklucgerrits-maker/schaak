@@ -385,7 +385,7 @@
   };
   Board.prototype.STYLES = ['shatter', 'implode', 'sink', 'split', 'melt', 'dust', 'cubes', 'sparks'];
   /* mv: {from,to,flags,captured,color}; next: nieuwe state. Resolve na afloop (altijd, ook als tab verborgen is). */
-  Board.prototype.animateMove = function (mv, next, seed) {
+  Board.prototype.animateMove = function (mv, next, seed, speed) {
     var self = this;
     return new Promise(function (resolve) {
       if (self.failed || self._destroyed) { if (!self._destroyed) self.set(next); return resolve(); }
@@ -406,11 +406,11 @@
       var style = self.STYLES[(seed >>> 0) % self.STYLES.length];
       if (mv.flags === 'e') style = 'implode';
       if (mv.promotion) style = 'sparks';
-      self.anim = { t0: performance.now(), dur: victim ? 520 : 340, items: items, victim: victim, hitAt: 0.78, hit: false, style: style, rnd: rnd, done: done };
+      self.anim = { t0: performance.now(), dur: (victim ? 520 : 340)*(speed||1), items: items, victim: victim, hitAt: 0.78, hit: false, style: style, rnd: rnd, done: done };
       self.lastStyle = victim ? style : null;
       self._last = performance.now();
       self.draw();
-      var tid = setTimeout(done, victim ? 2600 : 900); self._timers.push(tid); /* vangnet */
+      var tid = setTimeout(done, (victim ? 2600 : 900)*(speed||1)); self._timers.push(tid); /* vangnet */
       self.skipAnimation = done;
     });
   };

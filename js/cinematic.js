@@ -6,6 +6,7 @@
  function read(){try{return Object.assign({},defaults,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){return Object.assign({},defaults);}}
  function save(s){localStorage.setItem(KEY,JSON.stringify(s));}
  var labels={shatter:'OBSIDIAANBREUK',implode:'IMPLOSIE',sink:'VERZINKING',split:'SPLIJTING',melt:'SMELTPUNT',dust:'STOFSTORM',cubes:'FRAGMENTATIE',sparks:'AMBERSTORM'};
+ function sound(){if(!read().sound)return;try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;var c=new C(),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=140;g.gain.value=.025;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.12);o.onended=function(){c.close();};}catch(e){}}
  var current=null;
  function close(){if(!current)return;current.remove();current=null;}
  function overlay(board,move){
@@ -16,5 +17,5 @@
    var btn=el.querySelector('button');btn.addEventListener('click',function(){if(board.skipAnimation)board.skipAnimation();close();});
    requestAnimationFrame(function(){el.classList.add('visible');});return el;
  }
- MAT.cinematic={read:read,save:save,close:close,overlay:overlay,labels:labels};
+ MAT.cinematic={read:read,save:save,sound:sound,close:close,overlay:overlay,labels:labels};
 })();

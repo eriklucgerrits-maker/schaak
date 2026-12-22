@@ -6,9 +6,9 @@
   function localPhoto(u) { try { return u && localStorage.getItem('mat.avatar.' + u.id); } catch (e) { return null; } }
   function boardDesign() { try { return localStorage.getItem('mat.board.design') || 'obsidian'; } catch(e) { return 'obsidian'; } }
   function avatar(u, extra) {
-    var photo=localPhoto(u); if (photo) return '<span class="av av-photo ' + (extra || '') + '"><img alt="" src="' + esc(photo) + '"></span>';
+    var photo=localPhoto(u); if (photo) return '<span class="av av-photo ' + (u && u.online ? 'av-online ' : '') + (extra || '') + '"><img alt="" src="' + esc(photo) + '"></span>';
     if (u && u.id === 'cpu') return '<span class="av av-cpu ' + (extra || '') + '">' + I('chip') + '</span>';
-    return '<span class="av ' + (extra || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
+    return '<span class="av ' + (u && u.online ? 'av-online ' : '') + (extra || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
   }
   function oppOf(g, me) { return g.w === me ? g.b : g.w; }
   function myColor(g, me) { return g.w === me ? 'w' : g.b === me ? 'b' : null; }
@@ -282,9 +282,9 @@
     if (settings.effects === 'off' || (settings.effects === 'special' && res.move.flags !== 'e' && !res.move.promotion)) {
       GS.board.set(next);
     } else {
-      await GS.board.animateMove(res.move, next, seed);
+      await GS.board.animateMove(res.move, next, seed, settings.speed === 'fast' ? .6 : settings.speed === 'cinematic' ? 1.55 : 1);
     }
-    if (hud) MAT.cinematic.close();
+    if (hud) { MAT.cinematic.close(); MAT.cinematic.sound(); }
   }
   async function doMove(from, to) {
     var opts = GS.rules.moves({ square: from, verbose: true }).filter(function (m) { return m.to === to; });
@@ -411,11 +411,13 @@
       });
       h += '<div class="row">' + avatar({ id: 'cpu' }) + '<div class="row-main"><div class="row-title">' + t('profile.cpu') + '</div><div class="row-sub">' + st.cpu.w + '–' + st.cpu.d + '–' + st.cpu.l + ' · ' + t('profile.cpuNote') + '</div></div></div></div>';
       h += '<h2 class="h-section">' + t('profile.lang') + '</h2><div class="segment" role="radiogroup"><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'nl') + '" class="seg' + (MAT.i18n.lang === 'nl' ? ' on' : '') + '" data-act="prof.lang" data-v="nl">Nederlands</button><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'en') + '" class="seg' + (MAT.i18n.lang === 'en' ? ' on' : '') + '" data-act="prof.lang" data-v="en">English</button></div>';
+      h += '<div class="group mt"><button type="button" class="row row-btn" data-act="cinematic.settings"><span class="row-main"><span class="row-title">Gevechten en geluid</span><span class="row-sub">Effecten, snelheid en geluid</span></span></button></div>';
       h += '<h2 class="h-section">Persoonlijk</h2><div class="group"><button type="button" class="row row-btn" data-act="prof.design"><span class="row-main"><span class="row-title">Schaakstukken en design</span><span class="row-sub">Obsidiaan, marmer of koninklijk</span></span></button><button type="button" class="row row-btn" data-act="prof.avatar"><span class="row-main"><span class="row-title">Mijn profielfoto</span><span class="row-sub">Kies een foto op dit apparaat</span></span></button></div>';
       h += '<div class="group mt"><button type="button" class="row row-btn" data-act="prof.privacy">' + '<span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('profile.privacy') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.versions"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + t('profile.versions') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.reload"><span class="row-ic">' + I('refresh') + '</span><span class="row-main"><span class="row-title">' + t('profile.reload') + '</span></span></button>' +
         '<button type="button" class="row row-btn" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
+      if (me.role === 'admin' && S().mode === 'server') h += '<h2 class="h-section">Beheer</h2><div class="group"><button type="button" class="row row-btn" data-act="admin.add"><span class="row-main"><span class="row-title">Speler toevoegen</span><span class="row-sub">Naam en persoonlijke 4-cijferige pincode</span></span></button></div>';
       if (me.role === 'admin' && S().mode === 'demo') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
       h += '<p class="version-line">MAT ' + esc(V.version) + ' · ' + esc(V.date) + ' · ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
       return h;
@@ -423,9 +425,9 @@
   };
   MAT.act['cinematic.settings'] = function () {
     var st=MAT.cinematic.read();
-    var sh=MAT.ui.sheet('<h2 class="sheet-title">Cinematic Chess</h2><p class="sheet-text">Kies wanneer je de 3D-gevechten ziet.</p><div class="btn-stack"><label>Gevechten<select id="cin-effects" class="cin-select"><option value="all">Bij iedere slag</option><option value="special">Alleen bijzondere slagen</option><option value="off">Uit</option></select></label><button type="button" class="btn btn-primary" id="cin-save">Opslaan</button></div>');
-    sh.querySelector('#cin-effects').value=st.effects;
-    sh.querySelector('#cin-save').addEventListener('click',function(){st.effects=sh.querySelector('#cin-effects').value;MAT.cinematic.save(st);MAT.ui.closeSheet(true);MAT.ui.toast('Instellingen opgeslagen');});
+    var sh=MAT.ui.sheet('<h2 class="sheet-title">Gevechten en geluid</h2><label>Gevechten<select id="cin-effects" class="cin-select"><option value="all">Alle slagen</option><option value="special">Bijzondere slagen</option><option value="off">Uit</option></select></label><label>Snelheid<select id="cin-speed" class="cin-select"><option value="fast">Snel</option><option value="normal">Normaal</option><option value="cinematic">Filmisch</option></select></label><label>Geluid<select id="cin-sound" class="cin-select"><option value="off">Uit</option><option value="on">Aan</option></select></label><button type="button" class="btn btn-primary btn-block mt" id="cin-save">Opslaan</button>');
+    sh.querySelector('#cin-effects').value=st.effects;sh.querySelector('#cin-speed').value=st.speed;sh.querySelector('#cin-sound').value=st.sound?'on':'off';
+    sh.querySelector('#cin-save').onclick=function(){st.effects=sh.querySelector('#cin-effects').value;st.speed=sh.querySelector('#cin-speed').value;st.sound=sh.querySelector('#cin-sound').value==='on';MAT.cinematic.save(st);MAT.ui.closeSheet(true);MAT.ui.toast('Instellingen opgeslagen');};
   };
   MAT.act['prof.design'] = function () {
     var sh=MAT.ui.sheet('<h2 class="sheet-title">Design</h2><p class="sheet-text">Kies de uitstraling van jouw schaakstukken.</p><select class="cin-select" id="design-choice"><option value="obsidian">Obsidiaan</option><option value="marble">Marmer</option><option value="royal">Koninklijk goud</option></select><button type="button" class="btn btn-primary btn-block mt" id="design-save">Opslaan</button>');
@@ -436,6 +438,11 @@
     var me=S().me(), sh=MAT.ui.sheet('<h2 class="sheet-title">Mijn profielfoto</h2><p class="sheet-text">Deze foto wordt alleen op dit apparaat bewaard, niet gedeeld met anderen.</p><input type="file" id="avatar-file" accept="image/*" aria-label="Kies profielfoto"><button type="button" class="btn btn-ghost btn-block mt" id="avatar-clear">Foto verwijderen</button>');
     sh.querySelector('#avatar-file').onchange=function(ev){var f=ev.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){MAT.ui.toast('Kies een afbeelding');return;}var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=160;x.drawImage(img,0,0,img.width,img.height,0,0,160,160);try{localStorage.setItem('mat.avatar.'+me.id,c.toDataURL('image/jpeg',.76));MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}catch(e){MAT.ui.toast('Foto opslaan lukt niet');}URL.revokeObjectURL(url);};img.onerror=function(){URL.revokeObjectURL(url);MAT.ui.toast('Afbeelding niet leesbaar');};img.src=url;};
     sh.querySelector('#avatar-clear').onclick=function(){try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});};
+  };
+  MAT.act['admin.add'] = function () {
+    if (!S().me() || S().me().role !== 'admin' || !S().admin) return;
+    var sh=MAT.ui.sheet('<h2 class="sheet-title">Nieuwe speler</h2><p class="sheet-text">Maak een speler aan met een eigen viercijferige pincode.</p><label>Naam<input class="cin-select" id="admin-name" maxlength="30" autocomplete="off"></label><label>Pincode<input class="cin-select" id="admin-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password"></label><button type="button" class="btn btn-primary btn-block mt" id="admin-save">Speler toevoegen</button>');
+    var btn=sh.querySelector('#admin-save');btn.onclick=async function(){var name=sh.querySelector('#admin-name').value.trim(),pin=sh.querySelector('#admin-pin').value;if(!name||!/^[0-9]{4}$/.test(pin)){MAT.ui.toast('Vul naam en vier cijfers in');return;}btn.disabled=true;try{await S().admin.addUser(name,pin);sh.querySelector('#admin-pin').value='';await S().refresh();MAT.ui.closeSheet(true);MAT.ui.toast('Speler toegevoegd');}catch(e){MAT.ui.toast('Toevoegen mislukt: '+(e.code||'onbekend'));}finally{btn.disabled=false;}};
   };
   MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
   MAT.act['prof.logout'] = function () { S().logout(); MAT.go('login'); };

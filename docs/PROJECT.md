@@ -1,15 +1,19 @@
 # MAT | PROJECT
 
-Versie **0.4.0 (frontend-preview)**, gebaseerd op de door Erik aangeleverde 0.3.0-bestanden.
+Versie **0.5.0 integratiepakket (testrelease)**. Samengevoegd uit de aangeleverde 0.3.0 frontend, de 0.3.1-ideeën, de 0.4.0 3D-preview, het 0.4.1 menu en de PocketBase-hooks van Erik.
 
-## Gebouwd
-- Draaien met één vinger, zoomen met twee vingers, camera herstellen.
-- Drie kleur-/materiaalvarianten: Obsidiaan, Marmer en Koninklijk. Dit zijn nog geen nieuwe gedetailleerde modellen.
-- Eigen avatar lokaal op het apparaat, niet gedeeld.
-- Experimentele 2D-zwaarden en zoom tijdens een slag, bovenop bestaande 3D-fragmenten. Nog geen volledig 3D-gevecht met rigged zwaarden.
+## Inbegrepen
+- Mobiel ondermenu met versiegeschiedenis.
+- Draaibare 3D-camera en zoom; drie kleur-/materiaaldesigns.
+- Experimentele zwaard-overlay en bestaande fragmentanimaties.
+- Lokale profielfoto (nog niet zichtbaar op andere toestellen).
+- Instellingen voor gevechten, snelheid en geluid.
+- Servergebaseerde online-status: heartbeat elke 30 seconden, online bij laatste heartbeat minder dan 90 seconden geleden.
+- Admin kan speler toevoegen met naam en viercijferige pincode, uitsluitend na servercontrole op rol `admin`.
 
-## Nog nodig voor de serverfase
-- `pb_hooks/mat.pb.js`, `pb_hooks/mat_lib.js`, `pb_migrations/1766400000_mat_init.js` en huidige PocketBase-frontend `js/store-pb.js` om admin toevoegen, online presence en gedeelde avatar veilig te bouwen.
-- Pushmeldingen bij gesloten iPhone-webapp vragen een push-subscription en web-push serverimplementatie (VAPID, service-worker push handler, notificatie-instellingen).
-- Online status moet op server gebaseerd zijn op heartbeat en vervaltijd; nooit afleiden uit enkel een open browser.
-- Werkende 0.3.1-frontend is niet aangeleverd; deze preview is gebaseerd op 0.3.0. Niet blind over een nieuwere versie publiceren.
+## Nog open
+- **Geen echte pushmeldingen als de app gesloten is**. Hiervoor is iOS web-push met VAPID, abonnementsbeheer en push-server nodig.
+- Geen gedeelde profielfoto: momenteel lokale opslag.
+- Geen volledig gerigged 3D-gevecht; huidige zwaarden zijn een experimentele overlay.
+- Nog niet op de echte PocketBase 0.43.3 of iPhone getest.
+- Bestaande `pb_data`, `.mat_secret`, andere hooks en de schaakregels moeten behouden blijven.

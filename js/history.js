@@ -2,6 +2,7 @@
 (function () {
   window.MAT = window.MAT || {};
   window.MAT.HISTORY = [
+    {version:'0.5.0',date:'2026-12-22',nl:'Geïntegreerd menu, 3D-camera, designs, lokale foto, online-status en admin toevoegen.',en:'Integrated menu, 3D camera, designs, local photo, online presence and admin user creation.'},
     { version:'0.4.0', date:'2026-12-22', nl:'Eerste interactieve 3D-camera, drie materiaalstijlen, lokale profielfoto en experimentele gevechtsscène.', en:'Interactive 3D camera, three material styles, local profile picture and experimental battle scene.' },
     { version: '0.3.0', date: '2026-12-22', nl: 'Cinematic Chess: acht 3D-effecten, overslaan en instellingen.', en: 'Cinematic Chess: eight 3D effects, skip and settings.' },
     { version: '0.2.1', date: '2026-12-22',

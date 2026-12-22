@@ -16,7 +16,7 @@
   var BKEY = 'mat.pb.base';
   function okUrl(u) { return typeof u === 'string' && (/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(u)); }
   if (DISCOVER) { try { var cb = localStorage.getItem(BKEY); if (okUrl(cb)) BASE = cb; } catch (e) {} }
-  var POLL_MS = 2500;
+  var POLL_MS = 2500, lastPresence=0;
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
   var cache = { players: [], games: [] }, sig = '', listeners = [], timer = 0, syncing = null;
@@ -69,6 +69,7 @@
   async function sync() {
     if (!get(TK)) return;
     if (syncing) return syncing;
+    if (Date.now()-lastPresence > 30000) { lastPresence=Date.now();call('presence').catch(function(){}); }
     syncing = call('sync').then(function (d) { if (apply(d)) emit({ type: 'remote' }); }).catch(function (e) { if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
     return syncing;
   }
@@ -128,7 +129,8 @@
       }
     },
     stats: function (uid) { return F.stats(cache.games, uid); },
-    resetDemo: function () { throw err('forbidden'); }
+    admin: { addUser: async function(name,pin){return call('admin_player',{name:name,pin:pin,role:'player'});} },
+      resetDemo: function () { throw err('forbidden'); }
   };
   MAT.store = store;
 })();
