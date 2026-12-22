@@ -41,9 +41,11 @@
         '<div class="player-grid">' + us.map(function (u) {
           return '<button type="button" class="player-tile" data-act="login.pick" data-id="' + esc(u.id) + '">' + avatar(u, 'av-lg') + '<span class="pt-name">' + esc(u.name) + '</span><span class="pt-sub">' + u.rating + '</span></button>';
         }).join('') + '</div>' +
-        '<p class="fine center">' + t('login.demo') + '</p></div>';
+        (!us.length ? '<div class="empty">' + I('info') + '<p>' + t(S().offline ? 'login.offline' : 'login.noPlayers') + '</p><button type="button" class="btn btn-ghost btn-block mt" data-act="login.retry">' + t('login.retry') + '</button></div>' : '') +
+        '<p class="fine center">' + t(S().mode === 'demo' ? 'login.demo' : 'login.server') + '</p></div>';
     }
   };
+  MAT.act['login.retry'] = function () { location.reload(); };
   MAT.act['login.pick'] = function (el) {
     var uid = el.getAttribute('data-id'), u = S().user(uid), pin = '';
     var sh = MAT.ui.sheet('<div class="pin">' + avatar(u, 'av-lg') + '<h2 class="sheet-title center">' + esc(u.name) + '</h2><p class="sheet-text center" id="pin-msg">' + t('login.pin') + '</p>' +
@@ -57,7 +59,7 @@
       busy = true;
       try { await S().login(uid, pin); MAT.ui.closeSheet(true); MAT.go('home'); }
       catch (e) {
-        msg.textContent = e.code === 'locked' ? t('login.locked', { s: e.seconds }) : t('login.wrong'); msg.classList.add('err');
+        msg.textContent = e.code === 'locked' ? t('login.locked', { s: e.seconds }) : e.code === 'network' ? t('err.network') : t('login.wrong'); msg.classList.add('err');
         sh.querySelector('.pin-dots').classList.add('shake'); setTimeout(function () { var d = sh.querySelector('.pin-dots'); if (d) d.classList.remove('shake'); }, 450);
         pin = ''; paint();
       }
@@ -402,15 +404,15 @@
         '<button type="button" class="row row-btn" data-act="prof.versions"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + t('profile.versions') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.reload"><span class="row-ic">' + I('refresh') + '</span><span class="row-main"><span class="row-title">' + t('profile.reload') + '</span></span></button>' +
         '<button type="button" class="row row-btn" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
-      if (me.role === 'admin') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
-      h += '<p class="version-line">MAT ' + esc(V.version) + ' · ' + esc(V.date) + ' · demo</p>';
+      if (me.role === 'admin' && S().mode === 'demo') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
+      h += '<p class="version-line">MAT ' + esc(V.version) + ' · ' + esc(V.date) + ' · ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
       return h;
     }
   };
   MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
   MAT.act['prof.logout'] = function () { S().logout(); MAT.go('login'); };
   MAT.act['prof.reload'] = function () { MAT.fullReload(); };
-  MAT.act['prof.privacy'] = function () { MAT.ui.sheet('<h2 class="sheet-title">' + t('profile.privacy') + '</h2><p class="sheet-text">' + t('profile.privacyText') + '</p><button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>'); };
+  MAT.act['prof.privacy'] = function () { MAT.ui.sheet('<h2 class="sheet-title">' + t('profile.privacy') + '</h2><p class="sheet-text">' + t(S().mode === 'demo' ? 'profile.privacyText' : 'profile.privacyServer') + '</p><button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>'); };
   MAT.act['prof.versions'] = function () {
     var L = MAT.i18n.lang;
     MAT.ui.sheet('<h2 class="sheet-title">' + t('profile.versions') + '</h2><ul class="versions">' + MAT.HISTORY.map(function (v) { return '<li><b>' + esc(v.version) + '</b><span>' + esc(v.date) + '</span><p>' + esc(v[L] || v.nl) + '</p></li>'; }).join('') + '</ul><button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>');
