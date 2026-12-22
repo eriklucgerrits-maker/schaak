@@ -2,7 +2,7 @@
 var CACHE = 'mat-0.6.0';
 var CORE = ['./', 'index.html', 'css/app.css?v=0.6.0', 'config.js?v=0.6.0', 'js/version.js?v=0.6.0', 'js/history.js?v=0.6.0', 'js/i18n.js?v=0.6.0', 'js/core.js?v=0.6.0',
   'js/rules.js?v=0.6.0', 'js/referee.js?v=0.6.0', 'js/store-pb.js?v=0.6.0', 'js/demo-seed.js?v=0.6.0', 'js/engine-lite.js?v=0.6.0', 'js/store.js?v=0.6.0', 'js/board3d.js?v=0.6.0', 'js/cinematic.js?v=0.6.0', 'js/menu.js?v=0.6.0', 'js/pages.js?v=0.6.0', 'js/app.js?v=0.6.0',
-  'manifest.webmanifest?v=0.6.0', 'icons/icon-192.png?v=0.6.0', 'icons/apple-touch-icon.png?v=0.6.0'];
+  'manifest.webmanifest?v=0.6.0', 'icons/icon-192.png?v=0.6.0', 'icons/apple-touch-icon.png?v=0.6.0', 'js/pull-refresh.js?v=0.6.0'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).catch(function () {})); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('message', function (e) { if (e.data === 'skipWaiting') self.skipWaiting(); });
