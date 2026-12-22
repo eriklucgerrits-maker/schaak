@@ -144,7 +144,7 @@
     opt = opt || {};
     this.el = container; this.onTap = opt.onTap || function () {};
     this.orientation = 'w'; this.state = { pieces: [], targets: [], selected: null, last: null, check: null };
-    this.pieces = []; this.fx = []; this.anim = null; this.raf = 0;
+    this.pieces = []; this.fx = []; this.anim = null; this.raf = 0; this._victimAnim = null; this._timers = []; this._destroyed = false;
     var cv = this.cv = document.createElement('canvas'); cv.className = 'b3-canvas'; cv.setAttribute('aria-label', 'Schaakbord');
     var lab = this.labels = document.createElement('div'); lab.className = 'b3-labels'; lab.setAttribute('aria-hidden', 'true');
     container.appendChild(cv); container.appendChild(lab);
@@ -323,8 +323,9 @@
     var V = this._victimAnim;
     if (V) {
       busy = true; var vk = Math.min(1, (now - V.t0) / V.dur);
+      if (V.style === 'split' || V.style === 'melt' || V.style === 'dust' || V.style === 'cubes') { V.p.s = Math.max(0, 1 - ease(vk)); V.p.ry = vk * (V.style === 'split' ? 3 : 0.6); }
       if (V.style === 'implode') { V.p.s = 1 - ease(vk); V.p.ry = vk * 6; }
-      if (V.style === 'sink') { V.p.y = -1.1 * ease(vk); }
+      if (V.style === 'sink' || V.style === 'melt') { V.p.y = -1.1 * ease(vk); }
       if (vk >= 1) { V.p.hidden = true; if (V.after) V.after(); this._victimAnim = null; }
     }
     if (this.fx.length) {
@@ -355,18 +356,24 @@
           sx: (rnd() - 0.5) * 18, sy: (rnd() - 0.5) * 18, sz: (rnd() - 0.5) * 18, s: s0, s0: s0, age: 0, life: 0.9 + rnd() * 0.5 });
       }
     }
-    if (style === 'shatter') { victim.hidden = true; burst(46, false, [0.8, 2.6]); burst(14, true, [1.2, 3]); }
+    if (style === 'shatter' || style === 'split' || style === 'cubes' || style === 'dust' || style === 'sparks') {
+      victim.hidden = true;
+      var counts = {shatter:46, split:12, cubes:36, dust:70, sparks:8};
+      burst(counts[style], style === 'sparks', style === 'dust' ? [0.2,1] : [0.8,2.6]);
+      if (style !== 'dust') burst(style === 'sparks' ? 42 : 14, true, [1.2,3]);
+    }
     else if (style === 'implode') { this._victimAnim = { p: victim, style: 'implode', t0: performance.now(), dur: 380, after: function () { burst(34, true, [1.5, 3.4]); self.fx.push({ kind: 'halo', x: x, z: z, s0: 0.2, s1: 1.2, s: 0.2, a0: 1, a: 1, age: 0, life: 0.6 }); } }; }
+    else if (style === 'melt') { this._victimAnim = { p: victim, style: 'melt', t0: performance.now(), dur: 780 }; burst(22, true, [0.2,0.9]); }
     else { this._victimAnim = { p: victim, style: 'sink', t0: performance.now(), dur: 720 }; self.fx.push({ kind: 'halo', x: x, z: z, s0: 0.3, s1: 1.25, s: 0.3, a0: 1, a: 1, age: 0, life: 0.9 }); burst(18, false, [0.3, 0.9]); }
   };
-  Board.prototype.STYLES = ['shatter', 'implode', 'sink'];
+  Board.prototype.STYLES = ['shatter', 'implode', 'sink', 'split', 'melt', 'dust', 'cubes', 'sparks'];
   /* mv: {from,to,flags,captured,color}; next: nieuwe state. Resolve na afloop (altijd, ook als tab verborgen is). */
   Board.prototype.animateMove = function (mv, next, seed) {
     var self = this;
     return new Promise(function (resolve) {
-      if (self.failed) { self.set(next); return resolve(); }
+      if (self.failed || self._destroyed) { if (!self._destroyed) self.set(next); return resolve(); }
       var finished = false;
-      function done() { if (finished) return; finished = true; self.anim = null; self.fx = []; self._victimAnim = null; self.set(next); resolve(); }
+      function done() { if (finished) return; finished = true; self.skipAnimation = null; self.anim = null; self.fx = []; self._victimAnim = null; if (!self._destroyed) self.set(next); resolve(); }
       var mover = self.pieces.find(function (p) { return p.sq === mv.from; });
       if (!mover || reduced) return done();
       var capSq = mv.flags === 'e' ? mv.to[0] + mv.from[1] : (mv.captured ? mv.to : null);
@@ -379,14 +386,17 @@
       }
       var rnd = MAT.engine.rng(seed >>> 0 || 1);
       var style = self.STYLES[(seed >>> 0) % self.STYLES.length];
-      self.anim = { t0: performance.now(), dur: victim ? 420 : 340, items: items, victim: victim, hitAt: 0.78, hit: false, style: style, rnd: rnd, done: done };
+      if (mv.flags === 'e') style = 'implode';
+      if (mv.promotion) style = 'sparks';
+      self.anim = { t0: performance.now(), dur: victim ? 520 : 340, items: items, victim: victim, hitAt: 0.78, hit: false, style: style, rnd: rnd, done: done };
       self.lastStyle = victim ? style : null;
       self._last = performance.now();
       self.draw();
-      setTimeout(done, victim ? 2600 : 900); /* vangnet */
+      var tid = setTimeout(done, victim ? 2600 : 900); self._timers.push(tid); /* vangnet */
+      self.skipAnimation = done;
     });
   };
-  Board.prototype.destroy = function () { if (this._ro) this._ro.disconnect(); if (this.raf) cancelAnimationFrame(this.raf); var ext = this.gl && this.gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); this.el.innerHTML = ''; };
+  Board.prototype.destroy = function () { this._destroyed = true; this._timers.forEach(clearTimeout); this._timers = []; if (this.skipAnimation) this.skipAnimation(); if (this._ro) this._ro.disconnect(); if (this.raf) cancelAnimationFrame(this.raf); var ext = this.gl && this.gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); this.el.innerHTML = ''; };
 
   MAT.board3d = { create: function (el, opt) { return new Board(el, opt); }, _math: { mul: mul, inv: inv, xf: xf } };
 })();

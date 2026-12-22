@@ -210,3 +210,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .g-actions .btn{padding:0 12px}
 @media (max-width:400px){.g-actions{grid-template-columns:1fr}}
+
+/* MAT 0.3 Cinematic HUD: compact and readable on an iPhone */
+.cinematic-hud{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .18s ease;background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.36) 100%)}
+.cinematic-hud.visible{opacity:1}.cinematic-label{position:absolute;top:12px;left:20px;display:flex;flex-direction:column;gap:1px;text-shadow:0 2px 8px #000}
+.cinematic-kicker{font-size:9px;font-weight:700;letter-spacing:.2em;color:#d49a45}.cinematic-label strong{font-size:22px;letter-spacing:.16em;font-weight:800}
+.cinematic-skip{position:absolute;bottom:16px;right:18px;pointer-events:auto;border:1px solid rgba(255,255,255,.35);background:rgba(15,15,17,.88);padding:10px 17px;border-radius:24px;font-size:13px;min-height:44px}
+.cinematic-progress{position:absolute;bottom:0;left:0;width:100%;height:2px;background:#d49a45;transform-origin:left;animation:cin-progress 2.6s linear both}
+@keyframes cin-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.cin-select{display:block;width:100%;background:#262629;color:#f3efe7;border:1px solid #555;border-radius:12px;padding:13px;margin-top:8px;min-height:48px;font:inherit}
+@media(prefers-reduced-motion:reduce){.cinematic-hud{display:none}}

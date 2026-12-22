@@ -274,7 +274,14 @@
     var prevDoc = GS.doc; GS.doc = res.game; GS.rules = MAT.rules.replay(res.game.fen0, res.game.moves);
     var next = boardState(); GS.doc = prevDoc;
     var seed = MAT.util.hash(res.game.id + ':' + res.game.ply);
-    await GS.board.animateMove(res.move, next, seed);
+    var hud = MAT.cinematic.overlay(GS.board, res.move);
+    var settings = MAT.cinematic.read();
+    if (settings.effects === 'off' || (settings.effects === 'special' && res.move.flags !== 'e' && !res.move.promotion)) {
+      GS.board.set(next);
+    } else {
+      await GS.board.animateMove(res.move, next, seed);
+    }
+    if (hud) MAT.cinematic.close();
   }
   async function doMove(from, to) {
     var opts = GS.rules.moves({ square: from, verbose: true }).filter(function (m) { return m.to === to; });
@@ -344,7 +351,7 @@
       refresh();
     },
     update: function () { if (!GS || GS.busy) return; var prevPly = GS.doc.ply, d = S().games.get(GS.id); if (d && d.ply === prevPly + 1 && d.last) { GS.busy = true; var res = { game: d, move: d.last }; GS.sel = null; playOut(res).then(function () { if (GS) { GS.busy = false; refresh(); } }); } else refresh(); },
-    leave: function () { if (GS) { clearTimeout(GS.cpuT); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
+    leave: function () { if (GS) { clearTimeout(GS.cpuT); if (MAT.cinematic) MAT.cinematic.close(); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
   };
   MAT.act['game.respond'] = async function (el) { try { await S().games.respond(GS.id, el.getAttribute('data-a') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); } if (el.getAttribute('data-a') === '1') refresh(); else MAT.go('home'); };
   MAT.act['game.draw'] = async function () {
@@ -408,6 +415,12 @@
       h += '<p class="version-line">MAT ' + esc(V.version) + ' · ' + esc(V.date) + ' · ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
       return h;
     }
+  };
+  MAT.act['cinematic.settings'] = function () {
+    var st=MAT.cinematic.read();
+    var sh=MAT.ui.sheet('<h2 class="sheet-title">Cinematic Chess</h2><p class="sheet-text">Kies wanneer je de 3D-gevechten ziet.</p><div class="btn-stack"><label>Gevechten<select id="cin-effects" class="cin-select"><option value="all">Bij iedere slag</option><option value="special">Alleen bijzondere slagen</option><option value="off">Uit</option></select></label><button type="button" class="btn btn-primary" id="cin-save">Opslaan</button></div>');
+    sh.querySelector('#cin-effects').value=st.effects;
+    sh.querySelector('#cin-save').addEventListener('click',function(){st.effects=sh.querySelector('#cin-effects').value;MAT.cinematic.save(st);MAT.ui.closeSheet(true);MAT.ui.toast('Instellingen opgeslagen');});
   };
   MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
   MAT.act['prof.logout'] = function () { S().logout(); MAT.go('login'); };

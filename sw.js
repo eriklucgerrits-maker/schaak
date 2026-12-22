@@ -1,8 +1,8 @@
 /* MAT service worker: netwerk eerst, cache als vangnet. Verhoog CACHE bij elke release. */
-var CACHE = 'mat-0.2.1';
-var CORE = ['./', 'index.html', 'css/app.css?v=0.2.1', 'config.js?v=0.2.1', 'js/version.js?v=0.2.1', 'js/history.js?v=0.2.1', 'js/i18n.js?v=0.2.1', 'js/core.js?v=0.2.1',
-  'js/rules.js?v=0.2.1', 'js/referee.js?v=0.2.1', 'js/store-pb.js?v=0.2.1', 'js/demo-seed.js?v=0.2.1', 'js/engine-lite.js?v=0.2.1', 'js/store.js?v=0.2.1', 'js/board3d.js?v=0.2.1', 'js/pages.js?v=0.2.1', 'js/app.js?v=0.2.1',
-  'manifest.webmanifest?v=0.2.1', 'icons/icon-192.png?v=0.2.1', 'icons/apple-touch-icon.png?v=0.2.1'];
+var CACHE = 'mat-0.3.0';
+var CORE = ['./', 'index.html', 'css/app.css?v=0.3.0', 'config.js?v=0.3.0', 'js/version.js?v=0.3.0', 'js/history.js?v=0.3.0', 'js/i18n.js?v=0.3.0', 'js/core.js?v=0.3.0',
+  'js/rules.js?v=0.3.0', 'js/referee.js?v=0.3.0', 'js/store-pb.js?v=0.3.0', 'js/demo-seed.js?v=0.3.0', 'js/engine-lite.js?v=0.3.0', 'js/store.js?v=0.3.0', 'js/board3d.js?v=0.3.0', 'js/cinematic.js?v=0.3.0', 'js/pages.js?v=0.3.0', 'js/app.js?v=0.3.0',
+  'manifest.webmanifest?v=0.3.0', 'icons/icon-192.png?v=0.3.0', 'icons/apple-touch-icon.png?v=0.3.0'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).catch(function () {})); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('message', function (e) { if (e.data === 'skipWaiting') self.skipWaiting(); });
