@@ -1,0 +1,423 @@
+/* Pagina's: login, home, new (uitdagen), game, profile */
+(function () {
+  'use strict';
+  var MAT = window.MAT, t = MAT.t, esc = MAT.util.esc, I = MAT.icon, S = function () { return MAT.store; };
+
+  function avatar(u, extra) {
+    if (u && u.id === 'cpu') return '<span class="av av-cpu ' + (extra || '') + '">' + I('chip') + '</span>';
+    return '<span class="av ' + (extra || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
+  }
+  function oppOf(g, me) { return g.w === me ? g.b : g.w; }
+  function myColor(g, me) { return g.w === me ? 'w' : g.b === me ? 'b' : null; }
+  function turnOf(g) { return g.ply % 2 === 0 ? 'w' : 'b'; }
+  function lvlName(l) { return t('lvl.' + (l || 1)); }
+  function userName(id) { var u = S().user(id); return u ? u.name : '?'; }
+  function errMsg(e, p) { var k = 'err.' + (e && e.code); var m = t(k, p); return m === k ? t('err.generic') : m; }
+
+  function miniBoard(fen, flip) {
+    var rows = fen.split(' ')[0].split('/'), s = '<svg class="mini" viewBox="0 0 32 32" aria-hidden="true">';
+    for (var r = 0; r < 8; r++) {
+      var f = 0;
+      for (var k = 0; k < rows[r].length; k++) {
+        var ch = rows[r][k];
+        if (/\d/.test(ch)) { f += +ch; continue; }
+        var rr = flip ? 7 - r : r, ff = flip ? 7 - f : f;
+        s += '<circle cx="' + (ff * 4 + 2) + '" cy="' + (rr * 4 + 2) + '" r="' + (/[kq]/i.test(ch) ? 1.6 : 1.25) + '" class="' + (ch === ch.toUpperCase() ? 'mw' : 'mb') + '"/>';
+        f++;
+      }
+    }
+    var sq = '';
+    for (r = 0; r < 8; r++) for (f = 0; f < 8; f++) if ((r + f) % 2) sq += '<rect x="' + f * 4 + '" y="' + r * 4 + '" width="4" height="4"/>';
+    return s.replace('aria-hidden="true">', 'aria-hidden="true"><rect class="ml" width="32" height="32"/><g class="md">' + sq + '</g>') + '</svg>';
+  }
+
+  /* ================= LOGIN ================= */
+  MAT.routes.login = {
+    html: function () {
+      var us = S().users();
+      return '<div class="login">' +
+        '<div class="brand"><div class="wordmark">MAT</div><div class="brand-line"></div><p class="tagline">' + t('app.tagline') + '</p></div>' +
+        '<h1 class="h-section center">' + t('login.title') + '</h1>' +
+        '<div class="player-grid">' + us.map(function (u) {
+          return '<button type="button" class="player-tile" data-act="login.pick" data-id="' + esc(u.id) + '">' + avatar(u, 'av-lg') + '<span class="pt-name">' + esc(u.name) + '</span><span class="pt-sub">' + u.rating + '</span></button>';
+        }).join('') + '</div>' +
+        '<p class="fine center">' + t('login.demo') + '</p></div>';
+    }
+  };
+  MAT.act['login.pick'] = function (el) {
+    var uid = el.getAttribute('data-id'), u = S().user(uid), pin = '';
+    var sh = MAT.ui.sheet('<div class="pin">' + avatar(u, 'av-lg') + '<h2 class="sheet-title center">' + esc(u.name) + '</h2><p class="sheet-text center" id="pin-msg">' + t('login.pin') + '</p>' +
+      '<div class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="keypad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" class="key" data-k="' + n + '">' + n + '</button>'; }).join('') +
+      '<span></span><button type="button" class="key" data-k="0">0</button><button type="button" class="key key-del" data-k="del" aria-label="' + t('common.erase') + '">' + I('del') + '</button></div></div>', { noFocus: true });
+    var dots = sh.querySelectorAll('.pin-dots i'), msg = sh.querySelector('#pin-msg'), busy = false;
+    function paint() { dots.forEach(function (d, i) { d.classList.toggle('on', i < pin.length); }); }
+    var left = S().lockLeft(uid); if (left) { msg.textContent = t('login.locked', { s: left }); msg.classList.add('err'); }
+    async function tryLogin() {
+      busy = true;
+      try { await S().login(uid, pin); MAT.ui.closeSheet(true); MAT.go('home'); }
+      catch (e) {
+        msg.textContent = e.code === 'locked' ? t('login.locked', { s: e.seconds }) : t('login.wrong'); msg.classList.add('err');
+        sh.querySelector('.pin-dots').classList.add('shake'); setTimeout(function () { var d = sh.querySelector('.pin-dots'); if (d) d.classList.remove('shake'); }, 450);
+        pin = ''; paint();
+      }
+      busy = false;
+    }
+    sh.querySelectorAll('.key').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        var k = b.getAttribute('data-k');
+        if (k === 'del') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+        paint(); if (pin.length === 4) tryLogin();
+      });
+    });
+  };
+
+  /* ================= HOME ================= */
+  function greet() { var h = new Date().getHours(); return t(h < 12 ? 'greet.morning' : h < 18 ? 'greet.afternoon' : 'greet.evening'); }
+  function gameCard(g, me) {
+    var opp = S().user(oppOf(g, me)), mc = myColor(g, me), mine = turnOf(g) === mc;
+    var line = mine ? '<span class="dot-amber"></span>' + t('home.yourTurn') : t('home.waitFor', { name: esc(opp.name) });
+    if (g.draw && g.draw.by !== me) line = '<span class="dot-amber"></span>' + t('home.drawOffered');
+    return '<a class="gcard' + (mine ? ' is-turn' : '') + '" href="#/game/' + esc(g.id) + '">' + miniBoard(g.fen, mc === 'b') +
+      '<span class="gc-main"><span class="gc-name">' + esc(opp.id === 'cpu' ? t('common.computer') + ' · ' + lvlName(g.level) : opp.name) + '</span>' +
+      '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + t('home.youPlay', { color: t('color.' + mc) }) + ' · ' + t('home.moves', { n: Math.ceil(g.ply / 2) }) + '</span></span>' +
+      I('chevron', 'gc-chev') + '</a>';
+  }
+  MAT.routes.home = {
+    html: function () {
+      var me = S().me(), list = S().games.list();
+      var active = list.filter(function (g) { return g.status === 'active'; });
+      active.sort(function (a, b) { var ta = turnOf(a) === myColor(a, me.id) ? 0 : 1, tb = turnOf(b) === myColor(b, me.id) ? 0 : 1; return ta - tb || b.updated - a.updated; });
+      var mineN = active.filter(function (g) { return turnOf(g) === myColor(g, me.id); }).length;
+      var pend = list.filter(function (g) { return g.status === 'pending'; });
+      var done = list.filter(function (g) { return g.status === 'finished'; }).slice(0, 5);
+      var h = '<header class="home-head"><div><p class="eyebrow">' + greet() + '</p><h1 class="h-title">' + esc(me.name) + '</h1></div>' +
+        '<a class="me-chip" href="#/profile" aria-label="' + t('profile.title') + '">' + avatar(me) + '<span class="rating">' + me.rating + '</span></a></header>';
+      h += '<button type="button" class="btn btn-primary btn-block" data-act="home.new">' + I('swords') + '<span>' + t('home.challenge') + '</span></button>';
+      if (pend.length) {
+        h += '<h2 class="h-section">' + t('home.invites') + '</h2><div class="group">';
+        pend.forEach(function (g) {
+          var opp = S().user(oppOf(g, me.id)), incoming = g.challenger !== me.id;
+          h += '<div class="row invite">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.name) + '</div><div class="row-sub">' + t(incoming ? 'home.gotSub' : 'home.sentSub', { color: t('color.' + myColor(g, me.id)) }) + '</div></div></div>' +
+            '<div class="row-actions">' + (incoming
+              ? '<button type="button" class="btn btn-primary btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.decline') + '</button>'
+              : '<button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.withdraw') + '</button>') + '</div>';
+        });
+        h += '</div>';
+      }
+      h += '<h2 class="h-section">' + t('home.games') + (mineN ? ' <span class="badge" aria-label="' + t('home.yourTurn') + '">' + mineN + '</span>' : '') + '</h2>';
+      if (!active.length) h += '<div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
+      else h += '<div class="cards">' + active.map(function (g) { return gameCard(g, me.id); }).join('') + '</div>';
+      if (done.length) {
+        h += '<h2 class="h-section">' + t('home.recent') + '</h2><div class="group">';
+        done.forEach(function (g) {
+          var opp = S().user(oppOf(g, me.id)), mc = myColor(g, me.id);
+          var res = g.result === '1/2-1/2' ? 'd' : ((g.result === '1-0') === (mc === 'w') ? 'w' : 'l');
+          h += '<a class="row" href="#/game/' + g.id + '">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.id === 'cpu' ? t('common.computer') + ' · ' + lvlName(g.level) : opp.name) + '</div><div class="row-sub">' + t('reason.' + g.reason) + '</div></div><span class="res res-' + res + '">' + (res === 'w' ? '1' : res === 'l' ? '0' : '½') + '</span></a>';
+        });
+        h += '</div>';
+      }
+      return h;
+    }
+  };
+  MAT.act['home.new'] = function () { MAT.go('new'); };
+  MAT.act['home.respond'] = async function (el) {
+    var id = el.getAttribute('data-id'), a = el.getAttribute('data-a') === '1';
+    try { await S().games.respond(id, a); if (a) MAT.go('game/' + id); } catch (e) { MAT.ui.toast(errMsg(e)); MAT.render({ keepScroll: true }); }
+  };
+
+  /* ================= NIEUWE PARTIJ ================= */
+  var NEW = { opp: null, color: 'r', level: 1 };
+  function seg(name, opts, val) {
+    return '<div class="segment" role="radiogroup">' + opts.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (o[0] == val) + '" class="seg' + (o[0] == val ? ' on' : '') + '" data-act="new.set" data-k="' + name + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  }
+  MAT.routes['new'] = {
+    html: function () {
+      var me = S().me(), us = S().users().filter(function (u) { return u.id !== me.id; }).concat([S().user('cpu')]);
+      var h = '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title">' + t('new.title') + '</h1><span class="icon-btn-sp"></span></header>';
+      h += '<h2 class="h-section">' + t('new.opponent') + '</h2><div class="group" role="radiogroup">';
+      us.forEach(function (u) {
+        var busy = S().games.activeWith(u.id);
+        var sub = u.id === 'cpu' ? t('profile.cpuNote') : String(u.rating);
+        if (busy) h += '<a class="row" href="#/game/' + busy.id + '" aria-label="' + esc(t('new.busyHint', { name: u.name })) + '">' + avatar(u) + '<div class="row-main"><div class="row-title">' + esc(u.name) + '</div><div class="row-sub">' + t('new.busySub') + '</div></div><span class="chip">' + t('new.busy') + '</span></a>';
+        else h += '<button type="button" role="radio" aria-checked="' + (NEW.opp === u.id) + '" class="row row-btn' + (NEW.opp === u.id ? ' on' : '') + '" data-act="new.set" data-k="opp" data-v="' + u.id + '">' + avatar(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(sub) + '</span></span><span class="radio" aria-hidden="true">' + I('check') + '</span></button>';
+      });
+      h += '</div>';
+      h += '<h2 class="h-section">' + t('new.color') + '</h2>' + seg('color', [['w', t('new.white')], ['r', t('new.random')], ['b', t('new.black')]], NEW.color);
+      if (NEW.opp === 'cpu') h += '<h2 class="h-section">' + t('new.level') + '</h2>' + seg('level', [[1, t('lvl.1')], [2, t('lvl.2')], [3, t('lvl.3')]], NEW.level);
+      h += '<div class="sticky-cta"><button type="button" class="btn btn-primary btn-block" data-act="new.go"' + (NEW.opp ? '' : ' aria-disabled="true"') + '>' + (NEW.opp === 'cpu' ? t('new.start') : t('new.send')) + '</button></div>';
+      return h;
+    },
+    mount: function () {
+      var me = S().me();
+      if (NEW.opp && (NEW.opp === me.id || S().games.activeWith(NEW.opp))) { NEW.opp = null; MAT.render({ keepScroll: true }); }
+    }
+  };
+  MAT.act['new.set'] = function (el) {
+    var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+    NEW[k] = k === 'level' ? parseInt(v, 10) : v;
+    var y = window.scrollY; document.querySelector('#view').innerHTML = '<div class="page page-new">' + MAT.routes['new'].html() + '</div>'; window.scrollTo(0, y);
+  };
+  MAT.act['new.go'] = async function () {
+    if (!NEW.opp) { MAT.ui.toast(t('new.pick')); return; }
+    try {
+      var g = await S().games.challenge(NEW.opp, NEW.color, NEW.level);
+      var opp = NEW.opp; NEW.opp = null;
+      if (opp === 'cpu') MAT.go('game/' + g.id); else { MAT.ui.toast(t('new.sent')); MAT.go('home'); }
+    } catch (e) {
+      if (e.code === 'pair_busy') { MAT.ui.toast(t('err.pair_busy', { name: userName(NEW.opp) })); MAT.go('game/' + e.gameId); }
+      else MAT.ui.toast(errMsg(e));
+    }
+  };
+
+  /* ================= PARTIJ ================= */
+  var GS = null;
+  function capturedBy(rules) {
+    var start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, cnt = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
+    rules.board().forEach(function (row) { row.forEach(function (p) { if (p && p.type !== 'k') cnt[p.color][p.type]++; }); });
+    var v = { p: 1, n: 3, b: 3, r: 5, q: 9 }, out = { w: [], b: [], mat: { w: 0, b: 0 } };
+    ['w', 'b'].forEach(function (c) { var other = c === 'w' ? 'b' : 'w'; 'qrbnp'.split('').forEach(function (ty) { var lost = Math.max(0, start[ty] - cnt[other][ty]); for (var i = 0; i < lost; i++) out[c].push(ty); out.mat[c] += lost * v[ty]; }); });
+    return out; /* out.w = stukken die wit heeft geslagen */
+  }
+  function boardState() {
+    var r = GS.rules, pcs = [];
+    r.board().forEach(function (row) { row.forEach(function (p) { if (p) pcs.push({ sq: p.square, type: p.type, color: p.color }); }); });
+    var chk = null;
+    if (r.inCheck()) { var turn = r.turn(); pcs.forEach(function (p) { if (p.type === 'k' && p.color === turn) chk = p.sq; }); }
+    var targets = [];
+    if (GS.sel) { var seen = {}; r.moves({ square: GS.sel, verbose: true }).forEach(function (m) { if (seen[m.to]) return; seen[m.to] = 1; targets.push({ sq: m.to, capture: !!m.captured }); }); }
+    return { pieces: pcs, targets: targets, selected: GS.sel, last: GS.doc.last ? { from: GS.doc.last.from, to: GS.doc.last.to } : null, check: chk };
+  }
+  function load() {
+    var doc = S().games.get(GS.id);
+    if (!doc) return false;
+    GS.doc = doc; GS.rules = MAT.rules.replay(doc.fen0, doc.moves);
+    GS.me = S().me().id; GS.mc = myColor(doc, GS.me); GS.oppId = oppOf(doc, GS.me); GS.opp = S().user(GS.oppId);
+    return true;
+  }
+  function playerRow(u, color, isMe) {
+    var doc = GS.doc, cap = capturedBy(GS.rules), active = doc.status === 'active' && turnOf(doc) === color;
+    var diff = cap.mat[color] - cap.mat[color === 'w' ? 'b' : 'w'];
+    var sub = u.id === 'cpu' ? lvlName(doc.level) : String(u.rating);
+    return avatar(u, active ? 'av-turn' : '') + '<div class="pr-main"><div class="pr-name">' + esc(isMe ? t('common.you') : u.name) + ' <span class="pr-rating">' + esc(sub) + '</span></div>' +
+      '<div class="pr-cap">' + cap[color].map(function (ty) { return MAT.pieceIcon(ty, color === 'w' ? 'b' : 'w'); }).join('') + (diff > 0 ? '<span class="pr-diff">+' + diff + '</span>' : '') + '</div></div>' +
+      (active ? '<span class="turn-dot" aria-hidden="true"></span>' : '');
+  }
+  function statusText() {
+    var d = GS.doc, r = GS.rules;
+    if (d.status === 'pending') return d.challenger === GS.me ? t('game.pending') : t('home.invitedYou', { name: esc(GS.opp.name) });
+    if (d.status === 'declined') return t('err.not_active');
+    if (d.status === 'finished') return overTitle() + ' · ' + t('reason.' + d.reason);
+    var mine = r.turn() === GS.mc, s = '';
+    if (r.inCheck()) s = '<b class="st-check">' + t('game.check') + '</b> ';
+    s += mine ? t('game.yourTurn') : (GS.oppId === 'cpu' ? t('game.thinking') : t('game.waitFor', { name: esc(GS.opp.name) }));
+    if (d.draw && d.draw.by === GS.me) s += '<span class="st-sub">' + t('game.drawSent', { name: esc(GS.opp.name) }) + '</span>';
+    var hint = r.status().hint;
+    if (hint && mine) s += '<span class="st-sub">' + t('game.hint.' + hint) + '</span>';
+    return s;
+  }
+  function overTitle() {
+    var d = GS.doc; if (d.result === '1/2-1/2') return t('over.draw');
+    var win = (d.result === '1-0') === (GS.mc === 'w');
+    return win ? t('over.win') : t('over.loss', { name: esc(GS.oppId === 'cpu' ? t('common.computer') : GS.opp.name) });
+  }
+  function actions() {
+    var d = GS.doc;
+    if (d.status === 'pending') {
+      if (d.challenger === GS.me) return '<button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.withdraw') + '</button>';
+      return '<button type="button" class="btn btn-primary" data-act="game.respond" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.decline') + '</button>';
+    }
+    if (d.status === 'finished') return '<button type="button" class="btn btn-primary" data-act="game.rematch">' + t('over.rematch') + '</button><a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
+    if (d.status !== 'active') return '<a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
+    return '<button type="button" class="btn btn-tonal" data-act="game.draw">' + I('half') + '<span>' + t('game.offerDraw') + '</span></button><button type="button" class="btn btn-ghost" data-act="game.more">' + I('more') + '<span>' + t('common.more') + '</span></button>';
+  }
+  function paint() {
+    var root = document.querySelector('.page-game'); if (!root || !GS) return;
+    var top = GS.mc === 'b' ? 'w' : 'b';
+    root.querySelector('#g-title').textContent = GS.oppId === 'cpu' ? t('common.computer') + ' · ' + lvlName(GS.doc.level) : t('game.vs', { name: GS.opp.name });
+    root.querySelector('#g-opp').innerHTML = playerRow(GS.opp, top, false);
+    root.querySelector('#g-me').innerHTML = playerRow(S().user(GS.me), GS.mc || 'w', true);
+    root.querySelector('#g-status').innerHTML = statusText();
+    root.querySelector('#g-actions').innerHTML = actions();
+  }
+  function refresh() {
+    if (!GS || !load()) { MAT.go('home'); return; }
+    GS.board.setOrientation(GS.mc || 'w');
+    if (GS.sel && GS.rules.turn() !== GS.mc) GS.sel = null;
+    GS.board.set(boardState()); paint(); afterRefresh();
+  }
+  function afterRefresh() {
+    var d = GS.doc;
+    if (d.status === 'active' && d.draw && d.draw.by !== GS.me && GS.drawSeen !== d.draw.ply + ':' + d.draw.by) { GS.drawSeen = d.draw.ply + ':' + d.draw.by; showDrawIncoming(); }
+    if (d.status === 'finished') { var k = 'mat.seen.' + d.id; var seen = false; try { seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch (e) {} if (!seen && !GS.busy) setTimeout(showOver, 250); }
+    scheduleCpu();
+  }
+  function scheduleCpu() {
+    var d = GS.doc;
+    if (GS.oppId !== 'cpu' || d.status !== 'active' || GS.busy || GS.rules.turn() === GS.mc || GS.cpuT) return;
+    GS.cpuT = setTimeout(async function () {
+      GS.cpuT = 0; if (!GS) return;
+      GS.busy = true;
+      try {
+        await MAT.util.sleep(30);
+        var uci = MAT.engine.bestMove(GS.rules, d.level, MAT.util.hash(d.id + ':' + d.ply));
+        var res = await S().moves.submit(d.id, uci, d.ply, true);
+        await playOut(res);
+      } catch (e) { console.error(e); MAT.ui.toast(errMsg(e)); }
+      GS && (GS.busy = false); GS && refresh();
+    }, 420);
+  }
+  async function playOut(res) {
+    var prevDoc = GS.doc; GS.doc = res.game; GS.rules = MAT.rules.replay(res.game.fen0, res.game.moves);
+    var next = boardState(); GS.doc = prevDoc;
+    var seed = MAT.util.hash(res.game.id + ':' + res.game.ply);
+    await GS.board.animateMove(res.move, next, seed);
+  }
+  async function doMove(from, to) {
+    var opts = GS.rules.moves({ square: from, verbose: true }).filter(function (m) { return m.to === to; });
+    if (!opts.length) return;
+    var promo = null;
+    if (opts.some(function (m) { return m.promotion; })) { promo = await askPromotion(GS.mc); if (!promo) return; }
+    GS.sel = null; GS.busy = true;
+    var uci = from + to + (promo || '');
+    try { var res = await S().moves.submit(GS.id, uci, GS.doc.ply); await playOut(res); }
+    catch (e) { MAT.ui.toast(errMsg(e)); }
+    if (GS) { GS.busy = false; refresh(); }
+  }
+  function askPromotion(color) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var sh = MAT.ui.sheet('<h2 class="sheet-title">' + t('game.promote') + '</h2><div class="promo">' + ['q', 'r', 'b', 'n'].map(function (p) { return '<button type="button" class="promo-btn" data-p="' + p + '" aria-label="' + p + '">' + MAT.pieceIcon(p, color) + '</button>'; }).join('') + '</div>',
+        { onClose: function () { if (!done) { done = true; resolve(null); } } });
+      sh.querySelectorAll('[data-p]').forEach(function (b) { b.addEventListener('click', function () { done = true; MAT.ui.closeSheet(true); resolve(b.getAttribute('data-p')); }); });
+    });
+  }
+  var lastNudge = 0;
+  function onTap(sq) {
+    if (!GS || GS.busy) return;
+    var d = GS.doc, r = GS.rules;
+    if (d.status !== 'active') { if (d.status === 'pending') MAT.ui.toast(t('game.pending')); return; }
+    if (!GS.mc) return;
+    if (r.turn() !== GS.mc) { if (Date.now() - lastNudge > 1500) { lastNudge = Date.now(); MAT.ui.toast(t('game.notYourTurn', { name: GS.oppId === 'cpu' ? t('common.computer') : GS.opp.name })); } return; }
+    if (GS.sel && GS.sel !== sq) {
+      var legal = r.moves({ square: GS.sel, verbose: true }).some(function (m) { return m.to === sq; });
+      if (legal) { doMove(GS.sel, sq); return; }
+    }
+    var p = r.get(sq);
+    if (p && p.color === GS.mc && GS.sel !== sq && r.moves({ square: sq }).length) GS.sel = sq; else GS.sel = null;
+    GS.board.set(boardState());
+  }
+  function showDrawIncoming() {
+    var sh = MAT.ui.sheet('<h2 class="sheet-title">' + t('game.drawIncoming', { name: esc(GS.opp.name) }) + '</h2><p class="sheet-text">' + t('game.drawIncomingSub') + '</p>' +
+      '<div class="btn-stack"><button type="button" class="btn btn-primary" data-r="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost" data-r="0">' + t('game.keepPlaying') + '</button></div>');
+    sh.querySelectorAll('[data-r]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        MAT.ui.closeSheet(true);
+        try { await S().games.answerDraw(GS.id, b.getAttribute('data-r') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); }
+        refresh();
+      });
+    });
+  }
+  function showOver() {
+    if (!GS) return;
+    var d = GS.doc, rt = d.rating && d.rating[GS.me];
+    var delta = rt ? (rt.to - rt.from) : 0;
+    var sh = MAT.ui.sheet('<div class="over"><div class="over-mark ' + (d.result === '1/2-1/2' ? 'is-draw' : ((d.result === '1-0') === (GS.mc === 'w') ? 'is-win' : 'is-loss')) + '">' + I(d.result === '1/2-1/2' ? 'half' : 'crown') + '</div>' +
+      '<h2 class="sheet-title center">' + overTitle() + '</h2><p class="sheet-text center">' + t('reason.' + d.reason) + (d.reason === 'resign' && d.resignedBy !== GS.me ? ' · ' + esc(GS.opp.name) : '') + '</p>' +
+      (rt ? '<p class="over-rating center">' + t('over.rating', { from: rt.from, to: rt.to }) + ' <span class="' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span></p>' : '') +
+      '<div class="btn-stack"><button type="button" class="btn btn-primary" data-act="game.rematch">' + t('over.rematch') + '</button><button type="button" class="btn btn-ghost" data-act="ui.closeSheet">' + t('over.view') + '</button></div></div>');
+  }
+  MAT.routes.game = {
+    html: function () {
+      return '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title" id="g-title"></h1><button type="button" class="icon-btn" data-act="game.notation" aria-label="' + t('game.notation') + '">' + I('list') + '</button></header>' +
+        '<div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="player-row" id="g-me"></div>' +
+        '<p class="g-status" id="g-status" aria-live="polite"></p><div class="g-actions" id="g-actions"></div>';
+    },
+    mount: function (root, r) {
+      GS = { id: r.id, sel: null, busy: false, cpuT: 0 };
+      if (!load()) { MAT.go('home'); return; }
+      GS.board = MAT.board3d.create(root.querySelector('#g-board'), { onTap: onTap });
+      window.__MAT_BOARD = GS.board;
+      refresh();
+    },
+    update: function () { if (!GS || GS.busy) return; var prevPly = GS.doc.ply, d = S().games.get(GS.id); if (d && d.ply === prevPly + 1 && d.last) { GS.busy = true; var res = { game: d, move: d.last }; GS.sel = null; playOut(res).then(function () { if (GS) { GS.busy = false; refresh(); } }); } else refresh(); },
+    leave: function () { if (GS) { clearTimeout(GS.cpuT); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
+  };
+  MAT.act['game.respond'] = async function (el) { try { await S().games.respond(GS.id, el.getAttribute('data-a') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); } if (el.getAttribute('data-a') === '1') refresh(); else MAT.go('home'); };
+  MAT.act['game.draw'] = async function () {
+    try {
+      var r = await S().games.offerDraw(GS.id);
+      if (r.cpu) MAT.ui.toast(r.accepted ? t('game.cpuAccepts') : t('game.cpuDeclines'));
+      else MAT.ui.toast(t('game.drawSent', { name: GS.opp.name }));
+    } catch (e) {
+      if (e.code === 'draw_cooldown') MAT.ui.toast(t('game.drawCooldown', { n: e.left }));
+      else if (e.code === 'draw_open') MAT.ui.toast(t('game.drawOpen'));
+      else if (e.code === 'draw_incoming') showDrawIncoming();
+      else MAT.ui.toast(errMsg(e));
+    }
+    refresh();
+  };
+  MAT.act['game.more'] = function () {
+    MAT.ui.sheet('<div class="menu"><button type="button" class="menu-item" data-act="game.notation">' + I('list') + '<span>' + t('game.notation') + '</span></button></div>' +
+      '<div class="menu menu-danger"><button type="button" class="menu-item danger" data-act="game.resign">' + I('flag') + '<span>' + t('game.resign') + '</span></button></div>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>');
+  };
+  MAT.act['game.resign'] = async function () {
+    MAT.ui.closeSheet(true);
+    await MAT.util.sleep(240);
+    var ok = await MAT.ui.confirmDlg({ title: t('game.resign'), text: t('game.resignQ'), ok: t('game.resign'), danger: true });
+    if (!ok) return;
+    try { await S().games.resign(GS.id); } catch (e) { MAT.ui.toast(errMsg(e)); }
+    refresh();
+  };
+  MAT.act['game.notation'] = function () {
+    var sans = GS.doc.sans || [], rows = '';
+    for (var i = 0; i < sans.length; i += 2) rows += '<li><span class="n-no">' + (i / 2 + 1) + '.</span><span>' + esc(sans[i]) + '</span><span>' + esc(sans[i + 1] || '') + '</span></li>';
+    MAT.ui.sheet('<h2 class="sheet-title">' + t('game.notation') + '</h2>' + (rows ? '<ol class="notation">' + rows + '</ol>' : '<p class="sheet-text">' + t('game.noMoves') + '</p>') + '<button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>');
+  };
+  MAT.act['game.rematch'] = async function () {
+    MAT.ui.closeSheet(true);
+    var opp = GS.oppId, col = GS.mc === 'w' ? 'b' : 'w', lvl = GS.doc.level;
+    try { var g = await S().games.challenge(opp, col, lvl); if (opp === 'cpu') MAT.go('game/' + g.id); else { MAT.ui.toast(t('new.sent')); MAT.go('home'); } }
+    catch (e) { if (e.code === 'pair_busy') { MAT.go('game/' + e.gameId); } else MAT.ui.toast(errMsg(e)); }
+  };
+
+  /* ================= PROFIEL ================= */
+  MAT.routes.profile = {
+    html: function () {
+      var me = S().me(), st = S().stats(me.id), V = MAT.VERSION;
+      var h = '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title">' + t('profile.title') + '</h1><span class="icon-btn-sp"></span></header>';
+      h += '<div class="prof-head">' + avatar(me, 'av-xl') + '<h2 class="h-title">' + esc(me.name) + '</h2><p class="prof-rating"><span>' + me.rating + '</span> ' + t('profile.rating') + '</p></div>';
+      h += '<div class="stats"><div><b>' + st.w + '</b><span>' + t('profile.wins') + '</span></div><div><b>' + st.d + '</b><span>' + t('profile.draws') + '</span></div><div><b>' + st.l + '</b><span>' + t('profile.losses') + '</span></div></div>';
+      var opps = S().users().filter(function (u) { return u.id !== me.id; });
+      h += '<h2 class="h-section">' + t('profile.h2h') + '</h2><div class="group">';
+      opps.forEach(function (u) {
+        var x = st.h2h[u.id] || { w: 0, d: 0, l: 0, last: [] };
+        h += '<div class="row">' + avatar(u) + '<div class="row-main"><div class="row-title">' + esc(u.name) + '</div><div class="row-sub">' + x.w + '–' + x.d + '–' + x.l + '</div></div><span class="form">' + x.last.map(function (r) { return '<i class="f-' + r + '"></i>'; }).join('') + '</span></div>';
+      });
+      h += '<div class="row">' + avatar({ id: 'cpu' }) + '<div class="row-main"><div class="row-title">' + t('profile.cpu') + '</div><div class="row-sub">' + st.cpu.w + '–' + st.cpu.d + '–' + st.cpu.l + ' · ' + t('profile.cpuNote') + '</div></div></div></div>';
+      h += '<h2 class="h-section">' + t('profile.lang') + '</h2><div class="segment" role="radiogroup"><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'nl') + '" class="seg' + (MAT.i18n.lang === 'nl' ? ' on' : '') + '" data-act="prof.lang" data-v="nl">Nederlands</button><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'en') + '" class="seg' + (MAT.i18n.lang === 'en' ? ' on' : '') + '" data-act="prof.lang" data-v="en">English</button></div>';
+      h += '<div class="group mt"><button type="button" class="row row-btn" data-act="prof.privacy">' + '<span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('profile.privacy') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
+        '<button type="button" class="row row-btn" data-act="prof.versions"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + t('profile.versions') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
+        '<button type="button" class="row row-btn" data-act="prof.reload"><span class="row-ic">' + I('refresh') + '</span><span class="row-main"><span class="row-title">' + t('profile.reload') + '</span></span></button>' +
+        '<button type="button" class="row row-btn" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
+      if (me.role === 'admin') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
+      h += '<p class="version-line">MAT ' + esc(V.version) + ' · ' + esc(V.date) + ' · demo</p>';
+      return h;
+    }
+  };
+  MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
+  MAT.act['prof.logout'] = function () { S().logout(); MAT.go('login'); };
+  MAT.act['prof.reload'] = function () { MAT.fullReload(); };
+  MAT.act['prof.privacy'] = function () { MAT.ui.sheet('<h2 class="sheet-title">' + t('profile.privacy') + '</h2><p class="sheet-text">' + t('profile.privacyText') + '</p><button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>'); };
+  MAT.act['prof.versions'] = function () {
+    var L = MAT.i18n.lang;
+    MAT.ui.sheet('<h2 class="sheet-title">' + t('profile.versions') + '</h2><ul class="versions">' + MAT.HISTORY.map(function (v) { return '<li><b>' + esc(v.version) + '</b><span>' + esc(v.date) + '</span><p>' + esc(v[L] || v.nl) + '</p></li>'; }).join('') + '</ul><button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>');
+  };
+  MAT.act['prof.reset'] = async function () {
+    var ok = await MAT.ui.confirmDlg({ title: t('profile.reset'), text: t('profile.resetQ'), ok: t('common.delete'), danger: true });
+    if (!ok) return;
+    try { S().resetDemo(); MAT.ui.toast('OK'); MAT.render(); } catch (e) { MAT.ui.toast(errMsg(e)); }
+  };
+})();
