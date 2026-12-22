@@ -228,4 +228,5 @@ body.mat-has-nav #app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 104p
 
 .av-online{position:relative}.av-online:after{content:"";position:absolute;right:-2px;bottom:-2px;width:10px;height:10px;border-radius:50%;background:#4bd47d;border:2px solid #17171a;box-shadow:0 0 8px rgba(75,212,125,.6)}
 
+/* MAT 0.6 pull-to-refresh */
 #mat-pull{position:fixed;z-index:70;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-60px);opacity:0;background:#292521;color:#e8b468;border:1px solid rgba(232,180,104,.4);padding:10px 16px;border-radius:22px;font-size:13px;transition:transform .18s,opacity .18s;pointer-events:none;white-space:nowrap}#mat-pull.visible{transform:translate(-50%,0);opacity:1}

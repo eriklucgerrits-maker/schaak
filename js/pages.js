@@ -435,9 +435,48 @@
     sh.querySelector('#design-save').onclick=function(){try{localStorage.setItem('mat.board.design',sh.querySelector('#design-choice').value);}catch(e){} MAT.ui.closeSheet(true);MAT.ui.toast('Design opgeslagen');};
   };
   MAT.act['prof.avatar'] = function () {
-    var me=S().me(), sh=MAT.ui.sheet('<h2 class="sheet-title">Mijn profielfoto</h2><p class="sheet-text">Je foto is zichtbaar voor andere spelers wanneer je online speelt.</p><input type="file" id="avatar-file" accept="image/*" aria-label="Kies profielfoto"><button type="button" class="btn btn-ghost btn-block mt" id="avatar-clear">Foto verwijderen</button>');
-    sh.querySelector('#avatar-file').onchange=function(ev){var f=ev.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){MAT.ui.toast('Kies een afbeelding');return;}var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=160;x.drawImage(img,0,0,img.width,img.height,0,0,160,160);try{var data=c.toDataURL('image/jpeg',.72);if(S().mode==='server'&&S().avatar){S().avatar.save(data).then(function(){try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}).catch(function(){MAT.ui.toast('Upload mislukt');});}else{localStorage.setItem('mat.avatar.'+me.id,data);MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}}catch(e){MAT.ui.toast('Foto opslaan lukt niet');}URL.revokeObjectURL(url);};img.onerror=function(){URL.revokeObjectURL(url);MAT.ui.toast('Afbeelding niet leesbaar');};img.src=url;};
-    sh.querySelector('#avatar-clear').onclick=function(){if(S().mode==='server'&&S().avatar){S().avatar.save('').then(function(){try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}).catch(function(){MAT.ui.toast('Verwijderen mislukt');});}else{try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}};
+    var me = S().me(), busy = false, server = S().mode === 'server' && !!S().avatar;
+    var sh = MAT.ui.sheet('<h2 class="sheet-title">Mijn profielfoto</h2><p class="sheet-text">' + (server ? 'Je foto is zichtbaar voor de andere spelers.' : 'Deze foto blijft alleen op dit apparaat.') + '</p><input type="file" id="avatar-file" accept="image/*" aria-label="Kies profielfoto"><p class="sheet-text" id="avatar-msg" role="status" aria-live="polite"></p><button type="button" class="btn btn-ghost btn-block mt" id="avatar-clear">Foto verwijderen</button>');
+    var msg = sh.querySelector('#avatar-msg'), input = sh.querySelector('#avatar-file'), clear = sh.querySelector('#avatar-clear');
+    function say(t) { msg.textContent = t; }
+    function finish() { MAT.ui.closeSheet(true); MAT.render({ keepScroll: true }); MAT.ui.toast('Profielfoto bijgewerkt'); }
+    function why(e) {
+      var c = e && e.code;
+      if (c === 'network') return 'Geen verbinding met de server. Probeer het zo opnieuw.';
+      if (c === 'auth') return 'Je bent uitgelogd. Log opnieuw in.';
+      if (c === 'unknown_action') return 'De server is nog niet bijgewerkt (mat_lib.js op de iMac).';
+      if (c === 'bad_avatar') return 'De server accepteert deze foto niet. Kies een andere foto.';
+      if (e && e.message === 'storage') return 'Opslaan op dit toestel lukt niet.';
+      return 'Opslaan mislukt' + (c ? ' (' + c + ')' : '') + '.';
+    }
+    async function save(data) {
+      if (server) { await S().avatar.save(data); }
+      else { try { if (data) localStorage.setItem('mat.avatar.' + me.id, data); else localStorage.removeItem('mat.avatar.' + me.id); } catch (e) { throw new Error('storage'); } }
+      if (server) { try { localStorage.removeItem('mat.avatar.' + me.id); } catch (e) {} }
+    }
+    function busyOn(on) { busy = on; input.disabled = on; clear.disabled = on; }
+    input.onchange = function (ev) {
+      var f = ev.target.files && ev.target.files[0]; if (!f || busy) return;
+      if (f.type && f.type.indexOf('image/') !== 0) { say('Kies een afbeelding.'); return; }
+      busyOn(true); say('Foto verwerken\u2026');
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = async function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h), SIZE = 128;
+          if (!w || !h) throw new Error('empty');
+          var c = document.createElement('canvas'); c.width = c.height = SIZE;
+          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, SIZE, SIZE);
+          x.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SIZE, SIZE); /* vierkant uitsnijden, niet vervormen */
+          var data = c.toDataURL('image/jpeg', 0.72);
+          if (data.indexOf('data:image/jpeg;base64,') !== 0) throw new Error('format');
+          say('Opslaan\u2026'); await save(data); finish();
+        } catch (e) { busyOn(false); say(e && e.message === 'format' ? 'Dit toestel kan de foto niet omzetten.' : why(e)); }
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); busyOn(false); say('Deze afbeelding is niet leesbaar. Kies een JPEG of PNG.'); };
+      img.src = url;
+    };
+    clear.onclick = async function () { if (busy) return; busyOn(true); say('Verwijderen\u2026'); try { await save(''); finish(); } catch (e) { busyOn(false); say(why(e)); } };
   };
   MAT.act['admin.add'] = function () {
     if (!S().me() || S().me().role !== 'admin' || !S().admin) return;

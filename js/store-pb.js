@@ -19,7 +19,7 @@
   var POLL_MS = 2500, lastPresence=0;
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
-  var cache = { players: [], games: [] }, sig = '', listeners = [], timer = 0, syncing = null;
+  var cache = { players: [], games: [], avatars: {} }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
 
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
   async function discover() {
@@ -53,6 +53,17 @@
     if (!res.ok) throw err(data.code || 'generic', data);
     return data;
   }
+  /* 0.6.1: foto's apart ophalen, alleen als de handtekening van een speler wijzigt */
+  function withAv(u) { if (u && cache.avatars[u.id]) u.avatarData = cache.avatars[u.id]; return u; }
+  function checkAvatars() {
+    if (!get(TK) || avatarFetch) return;
+    var changed = cache.players.some(function (p) { return (p.avatarSig || '') !== (avatarSeen[p.id] || ''); });
+    if (!changed) return;
+    var sigs = {}; cache.players.forEach(function (p) { sigs[p.id] = p.avatarSig || ''; });
+    avatarFetch = call('avatars').then(function (d) {
+      cache.avatars = d.avatars || {}; avatarSeen = sigs; emit({ type: 'remote' });
+    }).catch(function (e) { if (e.code !== 'auth') console.warn('avatars', e.code); }).then(function () { avatarFetch = null; });
+  }
   function apply(data) {
     if (data.players) cache.players = data.players;
     if (data.games) cache.games = data.games;
@@ -70,7 +81,7 @@
     if (!get(TK)) return;
     if (syncing) return syncing;
     if (Date.now()-lastPresence > 30000) { lastPresence=Date.now();call('presence').catch(function(){}); }
-    syncing = call('sync').then(function (d) { if (apply(d)) emit({ type: 'remote' }); }).catch(function (e) { if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
+    syncing = call('sync').then(function (d) { var changed = apply(d); checkAvatars(); if (changed) emit({ type: 'remote' }); }).catch(function (e) { if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
     return syncing;
   }
   function startPoll() {
@@ -91,10 +102,10 @@
     refresh: sync,
     serverUrl: function () { return BASE || location.origin; },
     subscribe: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
-    users: function () { return cache.players.map(clone); },
+    users: function () { return cache.players.map(clone).map(withAv); },
     user: function (id) {
       if (id === 'cpu') return { id: 'cpu', name: MAT.t('common.computer'), role: 'cpu', rating: null };
-      return clone(cache.players.find(function (u) { return u.id === id; })) || null;
+      return withAv(clone(cache.players.find(function (u) { return u.id === id; })) || null);
     },
     me: function () { var id = get(TK) && get(UK); return id ? (store.user(id) || { id: id, name: '…', role: 'player', rating: 1200 }) : null; },
     lockLeft: function () { return 0; },
@@ -104,7 +115,7 @@
       await sync(); emit({ type: 'auth' });
       return d.user;
     },
-    logout: function () { set(TK, null); set(UK, null); cache.games = []; sig = ''; emit({ type: 'auth' }); },
+    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.avatars = {}; avatarSeen = {}; sig = ''; emit({ type: 'auth' }); },
     games: {
       list: function () { var me = get(UK); return cache.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; }).map(clone); },
       get: function (id) { return clone(cache.games.find(function (g) { return g.id === id; })) || null; },
@@ -130,7 +141,15 @@
     },
     stats: function (uid) { return F.stats(cache.games, uid); },
     admin: { addUser: async function(name,pin){return call('admin_player',{name:name,pin:pin,role:'player'});} },
-      resetDemo: function () { throw err('forbidden'); }
+    /* data = JPEG data-URL, of '' om de foto te verwijderen. Gooit een fout met .code als de server weigert. */
+    avatar: { save: async function (data) {
+      var r = await call('avatar', { data: data || '' });
+      var me = get(UK);
+      if (me) { if (data) cache.avatars[me] = data; else delete cache.avatars[me]; avatarSeen[me] = null; }
+      emit({ type: 'local' }); sync();
+      return r;
+    } },
+    resetDemo: function () { throw err('forbidden'); }
   };
   MAT.store = store;
 })();

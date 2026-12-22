@@ -2,6 +2,8 @@
 (function () {
   window.MAT = window.MAT || {};
   window.MAT.HISTORY = [
+      { version: '0.6.1', date: '2026-12-22', nl: 'Profielfoto werkt nu aan beide kanten (app en server), versiegeschiedenis en cache gelijkgetrokken.', en: 'Profile picture now works on both app and server; version history and cache aligned.' },
+      { version: '0.6.0', date: '2026-12-22', nl: 'Naar beneden trekken om te verversen en de eerste opzet voor gedeelde profielfoto\'s.', en: 'Pull to refresh and the first setup for shared profile pictures.' },
     {version:'0.5.0',date:'2026-12-22',nl:'Geïntegreerd menu, 3D-camera, designs, lokale foto, online-status en admin toevoegen.',en:'Integrated menu, 3D camera, designs, local photo, online presence and admin user creation.'},
     { version:'0.4.0', date:'2026-12-22', nl:'Eerste interactieve 3D-camera, drie materiaalstijlen, lokale profielfoto en experimentele gevechtsscène.', en:'Interactive 3D camera, three material styles, local profile picture and experimental battle scene.' },
     { version: '0.3.0', date: '2026-12-22', nl: 'Cinematic Chess: acht 3D-effecten, overslaan en instellingen.', en: 'Cinematic Chess: eight 3D effects, skip and settings.' },
