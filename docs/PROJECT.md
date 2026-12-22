@@ -1,19 +1,9 @@
-# MAT | PROJECT
+# MAT 0.6.0 | Shared avatars & pull-to-refresh
 
-Versie **0.5.0 integratiepakket (testrelease)**. Samengevoegd uit de aangeleverde 0.3.0 frontend, de 0.3.1-ideeën, de 0.4.0 3D-preview, het 0.4.1 menu en de PocketBase-hooks van Erik.
+Gebaseerd op de acht door Erik aangeleverde 0.5.0-bestanden.
 
-## Inbegrepen
-- Mobiel ondermenu met versiegeschiedenis.
-- Draaibare 3D-camera en zoom; drie kleur-/materiaaldesigns.
-- Experimentele zwaard-overlay en bestaande fragmentanimaties.
-- Lokale profielfoto (nog niet zichtbaar op andere toestellen).
-- Instellingen voor gevechten, snelheid en geluid.
-- Servergebaseerde online-status: heartbeat elke 30 seconden, online bij laatste heartbeat minder dan 90 seconden geleden.
-- Admin kan speler toevoegen met naam en viercijferige pincode, uitsluitend na servercontrole op rol `admin`.
-
-## Nog open
-- **Geen echte pushmeldingen als de app gesloten is**. Hiervoor is iOS web-push met VAPID, abonnementsbeheer en push-server nodig.
-- Geen gedeelde profielfoto: momenteel lokale opslag.
-- Geen volledig gerigged 3D-gevecht; huidige zwaarden zijn een experimentele overlay.
-- Nog niet op de echte PocketBase 0.43.3 of iPhone getest.
-- Bestaande `pb_data`, `.mat_secret`, andere hooks en de schaakregels moeten behouden blijven.
+- Gedeelde JPEG-avatar (maximaal circa 90 KB data URL) opgeslagen in PocketBase `users.avatarData`, alleen de ingelogde gebruiker mag de eigen avatar aanpassen.
+- Naar beneden trekken om actuele gegevens op te halen, niet op het 3D-bord of in modals.
+- Geen wijzigingen aan schaakregels of ratings.
+- Echte 3D-gevechten en pushmeldingen zijn nog open.
+- Praktijktest op PocketBase 0.43.3 en iPhone is vereist.

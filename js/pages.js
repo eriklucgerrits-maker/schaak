@@ -6,7 +6,7 @@
   function localPhoto(u) { try { return u && localStorage.getItem('mat.avatar.' + u.id); } catch (e) { return null; } }
   function boardDesign() { try { return localStorage.getItem('mat.board.design') || 'obsidian'; } catch(e) { return 'obsidian'; } }
   function avatar(u, extra) {
-    var photo=localPhoto(u); if (photo) return '<span class="av av-photo ' + (u && u.online ? 'av-online ' : '') + (extra || '') + '"><img alt="" src="' + esc(photo) + '"></span>';
+    var photo=(u && u.avatarData) || localPhoto(u); if (photo) return '<span class="av av-photo ' + (u && u.online ? 'av-online ' : '') + (extra || '') + '"><img alt="" src="' + esc(photo) + '"></span>';
     if (u && u.id === 'cpu') return '<span class="av av-cpu ' + (extra || '') + '">' + I('chip') + '</span>';
     return '<span class="av ' + (u && u.online ? 'av-online ' : '') + (extra || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
   }
@@ -435,9 +435,9 @@
     sh.querySelector('#design-save').onclick=function(){try{localStorage.setItem('mat.board.design',sh.querySelector('#design-choice').value);}catch(e){} MAT.ui.closeSheet(true);MAT.ui.toast('Design opgeslagen');};
   };
   MAT.act['prof.avatar'] = function () {
-    var me=S().me(), sh=MAT.ui.sheet('<h2 class="sheet-title">Mijn profielfoto</h2><p class="sheet-text">Deze foto wordt alleen op dit apparaat bewaard, niet gedeeld met anderen.</p><input type="file" id="avatar-file" accept="image/*" aria-label="Kies profielfoto"><button type="button" class="btn btn-ghost btn-block mt" id="avatar-clear">Foto verwijderen</button>');
-    sh.querySelector('#avatar-file').onchange=function(ev){var f=ev.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){MAT.ui.toast('Kies een afbeelding');return;}var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=160;x.drawImage(img,0,0,img.width,img.height,0,0,160,160);try{localStorage.setItem('mat.avatar.'+me.id,c.toDataURL('image/jpeg',.76));MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}catch(e){MAT.ui.toast('Foto opslaan lukt niet');}URL.revokeObjectURL(url);};img.onerror=function(){URL.revokeObjectURL(url);MAT.ui.toast('Afbeelding niet leesbaar');};img.src=url;};
-    sh.querySelector('#avatar-clear').onclick=function(){try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});};
+    var me=S().me(), sh=MAT.ui.sheet('<h2 class="sheet-title">Mijn profielfoto</h2><p class="sheet-text">Je foto is zichtbaar voor andere spelers wanneer je online speelt.</p><input type="file" id="avatar-file" accept="image/*" aria-label="Kies profielfoto"><button type="button" class="btn btn-ghost btn-block mt" id="avatar-clear">Foto verwijderen</button>');
+    sh.querySelector('#avatar-file').onchange=function(ev){var f=ev.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){MAT.ui.toast('Kies een afbeelding');return;}var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=160;x.drawImage(img,0,0,img.width,img.height,0,0,160,160);try{var data=c.toDataURL('image/jpeg',.72);if(S().mode==='server'&&S().avatar){S().avatar.save(data).then(function(){try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}).catch(function(){MAT.ui.toast('Upload mislukt');});}else{localStorage.setItem('mat.avatar.'+me.id,data);MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}}catch(e){MAT.ui.toast('Foto opslaan lukt niet');}URL.revokeObjectURL(url);};img.onerror=function(){URL.revokeObjectURL(url);MAT.ui.toast('Afbeelding niet leesbaar');};img.src=url;};
+    sh.querySelector('#avatar-clear').onclick=function(){if(S().mode==='server'&&S().avatar){S().avatar.save('').then(function(){try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}).catch(function(){MAT.ui.toast('Verwijderen mislukt');});}else{try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}};
   };
   MAT.act['admin.add'] = function () {
     if (!S().me() || S().me().role !== 'admin' || !S().admin) return;
