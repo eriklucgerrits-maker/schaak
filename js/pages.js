@@ -12,7 +12,9 @@
   }
   function oppOf(g, me) { return g.w === me ? g.b : g.w; }
   function myColor(g, me) { return g.w === me ? 'w' : g.b === me ? 'b' : null; }
-  function turnOf(g) { return g.ply % 2 === 0 ? 'w' : 'b'; }
+  function turnOf(g) { return (g.pos && g.pos.t) || (g.ply % 2 === 0 ? 'w' : 'b'); }
+  function gtype(g) { return (g && g.type) || 'chess'; }
+  function thumb(g, mc) { return gtype(g) === 'chess' ? miniBoard(g.fen, mc === 'b') : '<span class="gthumb gthumb-' + gtype(g) + '">' + (MAT.boardGames ? MAT.boardGames.icon(gtype(g)) : '') + '</span>'; }
   function lvlName(l) { return t('lvl.' + (l || 1)); }
   function userName(id) { var u = S().user(id); return u ? u.name : '?'; }
   function errMsg(e, p) { var k = 'err.' + (e && e.code); var m = t(k, p); return m === k ? t('err.generic') : m; }
@@ -84,9 +86,9 @@
     var opp = S().user(oppOf(g, me)), mc = myColor(g, me), mine = turnOf(g) === mc;
     var line = mine ? '<span class="dot-amber"></span>' + t('home.yourTurn') : t('home.waitFor', { name: esc(opp.name) });
     if (g.draw && g.draw.by !== me) line = '<span class="dot-amber"></span>' + t('home.drawOffered');
-    return '<a class="gcard' + (mine ? ' is-turn' : '') + '" href="#/game/' + esc(g.id) + '">' + miniBoard(g.fen, mc === 'b') +
+    return '<a class="gcard' + (mine ? ' is-turn' : '') + '" href="#/game/' + esc(g.id) + '">' + thumb(g, mc) +
       '<span class="gc-main"><span class="gc-name">' + esc(opp.id === 'cpu' ? t('common.computer') + ' · ' + lvlName(g.level) : opp.name) + '</span>' +
-      '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + t('home.youPlay', { color: t('color.' + mc) }) + ' · ' + t('home.moves', { n: Math.ceil(g.ply / 2) }) + '</span></span>' +
+      '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + t('home.youPlay', { color: t('color.' + mc) }) + ' · ' + t('home.moves', { n: gtype(g) === 'chess' ? Math.ceil(g.ply / 2) : g.ply }) + '</span></span>' +
       I('chevron', 'gc-chev') + '</a>';
   }
   MAT.routes.home = {
@@ -99,12 +101,14 @@
       var done = list.filter(function (g) { return g.status === 'finished'; }).slice(0, 5);
       var h = '<header class="home-head"><div><p class="eyebrow">' + greet() + '</p><h1 class="h-title">' + esc(me.name) + '</h1></div>' +
         '<a class="me-chip" href="#/profile" aria-label="' + t('profile.title') + '">' + avatar(me) + '<span class="rating">' + me.rating + '</span></a></header>';
+      var stt = S().settings ? S().settings() : null;
+      if (stt && stt.announcement) h += '<div class="notice" role="note">' + esc(stt.announcement) + '</div>';
       h += '<button type="button" class="btn btn-primary btn-block" data-act="home.new">' + I('swords') + '<span>' + t('home.challenge') + '</span></button>';
       if (pend.length) {
         h += '<h2 class="h-section">' + t('home.invites') + '</h2><div class="group">';
         pend.forEach(function (g) {
           var opp = S().user(oppOf(g, me.id)), incoming = g.challenger !== me.id;
-          h += '<div class="row invite">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.name) + '</div><div class="row-sub">' + t(incoming ? 'home.gotSub' : 'home.sentSub', { color: t('color.' + myColor(g, me.id)) }) + '</div></div></div>' +
+          h += '<div class="row invite">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.name) + '</div><div class="row-sub">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + t(incoming ? 'home.gotSub' : 'home.sentSub', { color: t('color.' + myColor(g, me.id)) }) + '</div></div></div>' +
             '<div class="row-actions">' + (incoming
               ? '<button type="button" class="btn btn-primary btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.decline') + '</button>'
               : '<button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.withdraw') + '</button>') + '</div>';
@@ -126,27 +130,28 @@
       return h;
     }
   };
-  MAT.act['home.new'] = function () { MAT.go('new'); };
+  MAT.act['home.new'] = function () { MAT.go('play'); };
   MAT.act['home.respond'] = async function (el) {
     var id = el.getAttribute('data-id'), a = el.getAttribute('data-a') === '1';
     try { await S().games.respond(id, a); if (a) MAT.go('game/' + id); } catch (e) { MAT.ui.toast(errMsg(e)); MAT.render({ keepScroll: true }); }
   };
 
   /* ================= NIEUWE PARTIJ ================= */
-  var NEW = { opp: null, color: 'r', level: 1 };
+  var NEW = { opp: null, color: 'r', level: 1, game: 'chess' };
   function seg(name, opts, val) {
     return '<div class="segment" role="radiogroup">' + opts.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (o[0] == val) + '" class="seg' + (o[0] == val ? ' on' : '') + '" data-act="new.set" data-k="' + name + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
   }
   MAT.routes['new'] = {
-    html: function () {
+    html: function (r) {
+      var gm = (r && r.id) || NEW.game || 'chess'; if (gm !== NEW.game) { NEW.game = gm; NEW.opp = null; }
       var me = S().me(), us = S().users().filter(function (u) { return u.id !== me.id; }).concat([S().user('cpu')]);
-      var h = '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title">' + t('new.title') + '</h1><span class="icon-btn-sp"></span></header>';
+      var h = '<header class="topbar"><a class="icon-btn" href="#/play" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title">' + esc(t('game.name.' + gm)) + '</h1><span class="icon-btn-sp"></span></header>';
       h += '<h2 class="h-section">' + t('new.opponent') + '</h2><div class="group" role="radiogroup">';
       us.forEach(function (u) {
-        var busy = S().games.activeWith(u.id);
-        var sub = u.id === 'cpu' ? t('profile.cpuNote') : String(u.rating);
+        var busy = S().games.activeWith(u.id, gm);
+        var sub = u.id === 'cpu' ? t('profile.cpuNote') : (u.online ? t('chat.online') + ' · ' : '') + (gm === 'chess' ? u.rating : '');
         if (busy) h += '<a class="row" href="#/game/' + busy.id + '" aria-label="' + esc(t('new.busyHint', { name: u.name })) + '">' + avatar(u) + '<div class="row-main"><div class="row-title">' + esc(u.name) + '</div><div class="row-sub">' + t('new.busySub') + '</div></div><span class="chip">' + t('new.busy') + '</span></a>';
-        else h += '<button type="button" role="radio" aria-checked="' + (NEW.opp === u.id) + '" class="row row-btn' + (NEW.opp === u.id ? ' on' : '') + '" data-act="new.set" data-k="opp" data-v="' + u.id + '">' + avatar(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(sub) + '</span></span><span class="radio" aria-hidden="true">' + I('check') + '</span></button>';
+        else h += '<button type="button" role="radio" aria-checked="' + (NEW.opp === u.id) + '" class="row row-btn' + (NEW.opp === u.id ? ' on' : '') + '" data-act="new.set" data-k="opp" data-v="' + u.id + '">' + avatar(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(String(sub || '')) + '</span></span><span class="radio" aria-hidden="true">' + I('check') + '</span></button>';
       });
       h += '</div>';
       h += '<h2 class="h-section">' + t('new.color') + '</h2>' + seg('color', [['w', t('new.white')], ['r', t('new.random')], ['b', t('new.black')]], NEW.color);
@@ -156,18 +161,18 @@
     },
     mount: function () {
       var me = S().me();
-      if (NEW.opp && (NEW.opp === me.id || S().games.activeWith(NEW.opp))) { NEW.opp = null; MAT.render({ keepScroll: true }); }
+      if (NEW.opp && (NEW.opp === me.id || S().games.activeWith(NEW.opp, NEW.game))) { NEW.opp = null; MAT.render({ keepScroll: true }); }
     }
   };
   MAT.act['new.set'] = function (el) {
     var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
     NEW[k] = k === 'level' ? parseInt(v, 10) : v;
-    var y = window.scrollY; document.querySelector('#view').innerHTML = '<div class="page page-new">' + MAT.routes['new'].html() + '</div>'; window.scrollTo(0, y);
+    var y = window.scrollY; document.querySelector('#view').innerHTML = '<div class="page page-new">' + MAT.routes['new'].html({ id: NEW.game }) + '</div>'; window.scrollTo(0, y);
   };
   MAT.act['new.go'] = async function () {
     if (!NEW.opp) { MAT.ui.toast(t('new.pick')); return; }
     try {
-      var g = await S().games.challenge(NEW.opp, NEW.color, NEW.level);
+      var g = await S().games.challenge(NEW.opp, NEW.color, NEW.level, NEW.game);
       var opp = NEW.opp; NEW.opp = null;
       if (opp === 'cpu') MAT.go('game/' + g.id); else { MAT.ui.toast(t('new.sent')); MAT.go('home'); }
     } catch (e) {
@@ -235,7 +240,7 @@
     }
     if (d.status === 'finished') return '<button type="button" class="btn btn-primary" data-act="game.rematch">' + t('over.rematch') + '</button><a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
     if (d.status !== 'active') return '<a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
-    return '<button type="button" class="btn btn-tonal" data-act="game.draw">' + I('half') + '<span>' + t('game.offerDraw') + '</span></button><button type="button" class="btn btn-ghost" data-act="game.more">' + I('more') + '<span>' + t('common.more') + '</span></button>';
+    return '';
   }
   function paint() {
     var root = document.querySelector('.page-game'); if (!root || !GS) return;
@@ -340,11 +345,13 @@
       (rt ? '<p class="over-rating center">' + t('over.rating', { from: rt.from, to: rt.to }) + ' <span class="' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span></p>' : '') +
       '<div class="btn-stack"><button type="button" class="btn btn-primary" data-act="game.rematch">' + t('over.rematch') + '</button><button type="button" class="btn btn-ghost" data-act="ui.closeSheet">' + t('over.view') + '</button></div></div>');
   }
-  MAT.routes.game = {
+  var chessRoute;
+  chessRoute = {
     html: function () {
-      return '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title" id="g-title"></h1><span class="tb-right"><button type="button" class="icon-btn" data-act="chat.game" aria-label="' + t('chat.title') + '" hidden>' + (MAT.chat ? MAT.chat.icon() : '') + '<span class="tb-badge" hidden></span></button><button type="button" class="icon-btn" data-act="game.notation" aria-label="' + t('game.notation') + '">' + I('list') + '</button></span></header>' +
-        '<div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="board-tools"><span>Sleep om te draaien · knijp om te zoomen</span><button type="button" data-act="game.camera.reset">Herstel hoek</button></div><div class="player-row" id="g-me"></div>' +
-        '<p class="g-status" id="g-status" aria-live="polite"></p><div class="g-actions" id="g-actions"></div>';
+      return '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title" id="g-title"></h1><span class="tb-right"><button type="button" class="icon-btn" data-act="game.more" aria-label="' + t('common.more') + '">' + I('more') + '</button></span></header>' +
+        '<div class="game-layout"><div class="game-main"><div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="board-tools"><span>' + t('game.boardHelp') + '</span><button type="button" data-act="game.camera.reset">' + t('game.resetView') + '</button></div><div class="player-row" id="g-me"></div>' +
+        '<p class="g-status" id="g-status" aria-live="polite"></p><div class="g-actions" id="g-actions"></div></div>' +
+        '<aside class="game-side"><section class="game-chat" id="g-chat" hidden></section></aside></div>';
     },
     mount: function (root, r) {
       GS = { id: r.id, sel: null, busy: false, cpuT: 0 };
@@ -352,9 +359,10 @@
       GS.board = MAT.board3d.create(root.querySelector('#g-board'), { onTap: onTap }); GS.board.setDesign(boardDesign());
       window.__MAT_BOARD = GS.board;
       refresh();
+      if (MAT.chat && MAT.chat.mountInline && GS && GS.oppId !== 'cpu') { var cb = root.querySelector('#g-chat'); if (cb) { cb.hidden = false; MAT.chat.mountInline(cb, GS.oppId); } }
     },
     update: function () { if (!GS || GS.busy) return; var prevPly = GS.doc.ply, d = S().games.get(GS.id); if (d && d.ply === prevPly + 1 && d.last) { GS.busy = true; var res = { game: d, move: d.last }; GS.sel = null; playOut(res).then(function () { if (GS) { GS.busy = false; refresh(); } }); } else refresh(); },
-    leave: function () { if (GS) { clearTimeout(GS.cpuT); if (MAT.cinematic) MAT.cinematic.close(); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
+    leave: function () { if (MAT.chat && MAT.chat.destroyInline) MAT.chat.destroyInline(); if (GS) { clearTimeout(GS.cpuT); if (MAT.cinematic) MAT.cinematic.close(); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
   };
   MAT.act['game.camera.reset'] = function () { if(GS && GS.board) GS.board.resetCamera(); };
   MAT.act['game.respond'] = async function (el) { try { await S().games.respond(GS.id, el.getAttribute('data-a') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); } if (el.getAttribute('data-a') === '1') refresh(); else MAT.go('home'); };
@@ -372,10 +380,14 @@
     refresh();
   };
   MAT.act['game.more'] = function () {
-    MAT.ui.sheet('<div class="menu"><button type="button" class="menu-item" data-act="game.notation">' + I('list') + '<span>' + t('game.notation') + '</span></button></div>' +
-      '<div class="menu menu-danger"><button type="button" class="menu-item danger" data-act="game.resign">' + I('flag') + '<span>' + t('game.resign') + '</span></button></div>' +
+    var d = GS && GS.doc, act = d && d.status === 'active', human = GS && GS.oppId !== 'cpu';
+    MAT.ui.sheet('<div class="menu">' + (act ? '<button type="button" class="menu-item" data-act="game.drawMenu">' + I('half') + '<span>' + t('game.offerDraw') + '</span></button>' : '') +
+      '<button type="button" class="menu-item" data-act="game.notation">' + I('list') + '<span>' + t('game.notation') + '</span></button>' +
+      (human ? '<button type="button" class="menu-item" data-act="pick.game" data-opp="' + esc(GS.oppId) + '">' + I('swords') + '<span>' + esc(t('game.otherWith', { name: GS.opp.name })) + '</span></button>' : '') + '</div>' +
+      (act ? '<div class="menu menu-danger"><button type="button" class="menu-item danger" data-act="game.resign">' + I('flag') + '<span>' + t('game.resign') + '</span></button></div>' : '') +
       '<button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>');
   };
+  MAT.act['game.drawMenu'] = function () { MAT.ui.closeSheet(true); setTimeout(function () { MAT.act['game.draw'](); }, 120); };
   MAT.act['game.resign'] = async function () {
     MAT.ui.closeSheet(true);
     await MAT.util.sleep(240);
@@ -397,6 +409,15 @@
   };
 
   /* ================= PROFIEL ================= */
+  var curRoute = null;
+  function routeFor(r) { var d = S().games.get(r.id), ty = (d && d.type) || 'chess'; return ty === 'chess' ? chessRoute : ((MAT.boardGames && MAT.boardGames.routes[ty]) || chessRoute); }
+  MAT.routes.game = {
+    html: function (r) { curRoute = routeFor(r); return curRoute.html(r); },
+    mount: function (root, r) { if (curRoute && curRoute.mount) curRoute.mount(root, r); },
+    update: function (r) { if (curRoute && curRoute.update) curRoute.update(r); },
+    leave: function () { var c = curRoute; curRoute = null; if (c && c.leave) c.leave(); }
+  };
+
   MAT.routes.profile = {
     html: function () {
       var me = S().me(), st = S().stats(me.id), V = MAT.VERSION;
@@ -412,13 +433,17 @@
       h += '<div class="row">' + avatar({ id: 'cpu' }) + '<div class="row-main"><div class="row-title">' + t('profile.cpu') + '</div><div class="row-sub">' + st.cpu.w + '–' + st.cpu.d + '–' + st.cpu.l + ' · ' + t('profile.cpuNote') + '</div></div></div></div>';
       h += '<h2 class="h-section">' + t('profile.lang') + '</h2><div class="segment" role="radiogroup"><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'nl') + '" class="seg' + (MAT.i18n.lang === 'nl' ? ' on' : '') + '" data-act="prof.lang" data-v="nl">Nederlands</button><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'en') + '" class="seg' + (MAT.i18n.lang === 'en' ? ' on' : '') + '" data-act="prof.lang" data-v="en">English</button></div>';
       h += '<div class="group mt"><button type="button" class="row row-btn" data-act="cinematic.settings"><span class="row-main"><span class="row-title">Gevechten en geluid</span><span class="row-sub">Effecten, snelheid en geluid</span></span></button></div>';
+      if (S().mode === 'server') {
+        var gl = ['checkers', 'backgammon'].filter(function (x) { return S().gameOn(x); });
+        if (gl.length) { h += '<h2 class="h-section">' + t('profile.games') + '</h2><div class="group">' + gl.map(function (x) { var q = S().stats(me.id, x); return '<div class="row"><span class="row-ic">' + (MAT.boardGames ? MAT.boardGames.icon(x) : '') + '</span><div class="row-main"><div class="row-title">' + esc(t('game.name.' + x)) + '</div><div class="row-sub">' + q.w + '–' + q.d + '–' + q.l + (q.cpu.w + q.cpu.d + q.cpu.l ? ' · ' + t('common.computer') + ' ' + q.cpu.w + '–' + q.cpu.d + '–' + q.cpu.l : '') + '</div></div></div>'; }).join('') + '</div>'; }
+      }
       h += '<h2 class="h-section">' + t('theme.title') + '</h2><div class="segment" role="radiogroup" aria-label="' + t('theme.title') + '">' + [['auto', t('theme.auto')], ['day', t('theme.day')], ['night', t('theme.night')]].map(function (o) { var on = (MAT.theme ? MAT.theme.get() : 'auto') === o[0]; return '<button type="button" role="radio" aria-checked="' + on + '" class="seg' + (on ? ' on' : '') + '" data-act="theme.set" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
       h += '<h2 class="h-section">Persoonlijk</h2><div class="group"><button type="button" class="row row-btn" data-act="prof.design"><span class="row-main"><span class="row-title">Schaakstukken en design</span><span class="row-sub">Obsidiaan, marmer of koninklijk</span></span></button><button type="button" class="row row-btn" data-act="prof.avatar"><span class="row-main"><span class="row-title">Mijn profielfoto</span><span class="row-sub">Kies een foto op dit apparaat</span></span></button></div>';
       h += '<div class="group mt"><button type="button" class="row row-btn" data-act="prof.privacy">' + '<span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('profile.privacy') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.versions"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + t('profile.versions') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.reload"><span class="row-ic">' + I('refresh') + '</span><span class="row-main"><span class="row-title">' + t('profile.reload') + '</span></span></button>' +
         '<button type="button" class="row row-btn" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
-      if (me.role === 'admin' && S().mode === 'server') h += '<h2 class="h-section">Beheer</h2><div class="group"><button type="button" class="row row-btn" data-act="admin.add"><span class="row-main"><span class="row-title">Speler toevoegen</span><span class="row-sub">Naam en persoonlijke 4-cijferige pincode</span></span></button></div>';
+      if (me.role === 'admin' && S().mode === 'server') h += '<h2 class="h-section">' + t('admin.title') + '</h2><div class="group"><a class="row row-btn" href="#/admin"><span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('admin.open') + '</span><span class="row-sub">' + t('admin.openSub') + '</span></span>' + I('chevron', 'gc-chev') + '</a></div>';
       if (me.role === 'admin' && S().mode === 'demo') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
       h += '<p class="version-line">MAT ' + esc(V.version) + ' · ' + esc(V.date) + ' · ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
       return h;

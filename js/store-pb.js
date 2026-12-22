@@ -20,7 +20,7 @@
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
   var chat = { msgs: [], ids: {}, cursor: 0, loaded: false, read: {} };
-  var cache = { players: [], games: [], avatars: {} }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
+  var cache = { players: [], games: [], avatars: {}, settings: null }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
 
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
   async function discover() {
@@ -82,7 +82,8 @@
   function apply(data) {
     if (data.players) cache.players = data.players;
     if (data.games) cache.games = data.games;
-    var s = JSON.stringify([cache.players, cache.games]);
+    if (data.settings) cache.settings = data.settings;
+    var s = JSON.stringify([cache.players, cache.games, cache.settings]);
     if (s !== sig) { sig = s; return true; }
     return false;
   }
@@ -141,11 +142,11 @@
     games: {
       list: function () { var me = get(UK); return cache.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; }).map(clone); },
       get: function (id) { return clone(cache.games.find(function (g) { return g.id === id; })) || null; },
-      activeWith: function (opp) {
-        var key = F.pairKey(get(UK), opp);
+      activeWith: function (opp, type) {
+        var key = F.pairKey(get(UK), opp) + (type && type !== 'chess' ? '|' + type : '');
         return clone(cache.games.find(function (g) { return g.pairKey === key && (g.status === 'active' || g.status === 'pending'); })) || null;
       },
-      challenge: async function (opp, color, level) { var d = await call('challenge', { opp: opp, color: color, level: level }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      challenge: async function (opp, color, level, game) { var d = await call('challenge', { opp: opp, color: color, level: level, game: game || 'chess' }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
       respond: async function (id, accept) { var d = await call('respond', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
       offerDraw: async function (id) { var d = await call('draw', { id: id }); upsert(d.game); emit({ type: 'local' }); return { cpu: d.cpu, accepted: d.accepted, game: clone(d.game) }; },
       answerDraw: async function (id, accept) { var d = await call('answer', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
@@ -154,15 +155,33 @@
     moves: {
       submit: async function (id, uci, ply, asCpu) {
         try {
-          var d = await call('move', { id: id, uci: uci, ply: ply, cpu: !!asCpu });
+          var cg = cache.games.find(function (x) { return x.id === id; }), other = cg && cg.type && cg.type !== 'chess';
+          var d = await call('move', other ? { id: id, mv: uci, ply: ply, cpu: !!asCpu } : { id: id, uci: uci, ply: ply, cpu: !!asCpu });
           upsert(d.game); emit({ type: 'local' });
           if (d.game.status === 'finished') sync(); /* ratings bijwerken */
           return { move: d.move, game: clone(d.game) };
         } catch (e) { if (e.code === 'stale') await sync(); throw e; }
       }
     },
-    stats: function (uid) { return F.stats(cache.games, uid); },
-    admin: { addUser: async function(name,pin){return call('admin_player',{name:name,pin:pin,role:'player'});} },
+    stats: function (uid, type) { return F.stats(cache.games.filter(function (g) { return (g.type || 'chess') === (type || 'chess'); }), uid); },
+    /* 0.8: instellingen van de beheerder (aan/uit per spel, limieten, mededeling) */
+    settings: function () { return cache.settings ? clone(cache.settings) : null; },
+    gameOn: function (id) { var st = cache.settings; return !st || !st.games || st.games[id] !== false; },
+    scores: {
+      top: async function (game) { return call('scores', { game: game }); },
+      submit: async function (game, mode, score, extra) { return call('score_submit', { game: game, mode: mode, score: score, extra: extra || '' }); }
+    },
+    admin: {
+      addUser: async function (name, pin, role) { var r = await call('admin_player', { name: name, pin: pin, role: role === 'admin' ? 'admin' : 'player' }); await sync(); return r; },
+      players: async function () { return (await call('admin_players')).players; },
+      updatePlayer: async function (id, f) { var r = await call('admin_update_player', Object.assign({ id: id }, f)); await sync(); return r; },
+      games: async function () { return (await call('admin_games')).games; },
+      closeGame: async function (id) { var r = await call('admin_close_game', { id: id }); await sync(); return r; },
+      settings: async function () { return (await call('admin_settings_get')).settings; },
+      saveSettings: async function (st) { var r = await call('admin_settings_set', { settings: st }); cache.settings = r.settings; emit({ type: 'remote' }); return r.settings; },
+      resetScores: async function (game, user) { return call('admin_scores_reset', { game: game || '', user: user || '' }); },
+      deleteMessage: async function (id) { return call('admin_chat_delete', { id: id }); }
+    },
     chat: {
       thread: function (oid) { var me = get(UK); return chat.msgs.filter(function (m) { return (m.a === me && m.b === oid) || (m.b === me && m.a === oid); }); },
       last: function (oid) { var t = store.chat.thread(oid); return t.length ? t[t.length - 1] : null; },

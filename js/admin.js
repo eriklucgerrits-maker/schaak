@@ -1,0 +1,95 @@
+/* MAT 0.8 – beheer (#/admin): spelers, spellen, partijen en instellingen. Alleen voor beheerders; de server controleert elke actie. */
+(function () {
+  'use strict';
+  var MAT = window.MAT = window.MAT || {}, t = function (k, p) { return MAT.t(k, p); }, esc = function (s) { return MAT.util.esc(s); }, S = function () { return MAT.store; };
+  var A = { tab: 'players', players: null, games: null, settings: null, busy: false };
+  var GAMES = ['chess', 'checkers', 'backgammon', 'snake', 'tetris', 'sudoku', 'solitaire'];
+  function errMsg(e) { var k = 'err.' + (e && e.code), m = t(k); return m === k ? t('err.generic') : m; }
+  function isAdmin() { var me = S().me(); return !!(me && me.role === 'admin' && S().mode === 'server' && S().admin); }
+  function av(u) { var ph = u && u.avatarData; return ph ? '<span class="av av-photo"><img alt="" src="' + esc(ph) + '"></span>' : '<span class="av" data-h="' + (MAT.util.hash(u.id) % 5) + '">' + esc(MAT.util.initials(u.name)) + '</span>'; }
+  function ago(ts) { if (!ts) return t('adm.never'); var m = Math.round((Date.now() - ts) / 60000); if (m < 2) return t('chat.online'); if (m < 60) return t('adm.minAgo', { n: m }); if (m < 1440) return t('adm.hrAgo', { n: Math.round(m / 60) }); return t('adm.dayAgo', { n: Math.round(m / 1440) }); }
+  function nameOf(id) { if (id === 'cpu') return t('common.computer'); var u = (A.players || []).filter(function (x) { return x.id === id; })[0] || S().user(id); return u ? u.name : '?'; }
+  function field(label, id, v, attrs) { return '<label>' + esc(label) + '<input class="cin-select" id="' + id + '" value="' + esc(v == null ? '' : v) + '" ' + (attrs || '') + '></label>'; }
+  function tabsHtml() { return '<div class="segment adm-tabs" role="tablist">' + [['players', 'adm.players'], ['games', 'adm.games'], ['matches', 'adm.matches'], ['settings', 'adm.settings']].map(function (x) { return '<button type="button" role="tab" aria-selected="' + (A.tab === x[0]) + '" class="seg' + (A.tab === x[0] ? ' on' : '') + '" data-act="adm.tab" data-v="' + x[0] + '">' + esc(t(x[1])) + '</button>'; }).join('') + '</div>'; }
+  function body() {
+    if (A.tab === 'players') {
+      if (!A.players) return '<p class="fine center">' + t('solo.loading') + '</p>';
+      return '<button type="button" class="btn btn-primary btn-block" data-act="adm.addPlayer">' + MAT.icon('plus') + '<span>' + esc(t('adm.addPlayer')) + '</span></button><div class="group mt">' + A.players.map(function (u) {
+        return '<button type="button" class="row row-btn" data-act="adm.player" data-id="' + esc(u.id) + '">' + av(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(ago(u.lastSeen)) + ' · ' + u.rating + '</span></span>' + (u.blocked ? '<span class="chip chip-bad">' + esc(t('adm.blocked')) + '</span>' : u.role === 'admin' ? '<span class="chip">' + esc(t('adm.admin')) + '</span>' : (u.online ? '<span class="chip chip-ok">' + esc(t('chat.online')) + '</span>' : '')) + '</button>'; }).join('') + '</div>';
+    }
+    if (A.tab === 'games') {
+      if (!A.settings) return '<p class="fine center">' + t('solo.loading') + '</p>';
+      return '<p class="adm-note">' + esc(t('adm.gamesNote')) + '</p><div class="group">' + GAMES.map(function (g) { return '<label class="row adm-switch"><span class="row-title">' + esc(t('game.name.' + g)) + '</span><input type="checkbox" data-g="' + g + '"' + (A.settings.games[g] ? ' checked' : '') + '></label>'; }).join('') + '</div>';
+    }
+    if (A.tab === 'matches') {
+      if (!A.games) return '<p class="fine center">' + t('solo.loading') + '</p>';
+      if (!A.games.length) return '<div class="empty"><p>' + esc(t('home.empty')) + '</p></div>';
+      return '<div class="group">' + A.games.map(function (g) { var live = g.status === 'active' || g.status === 'pending'; return '<div class="row"><div class="row-main"><div class="row-title">' + esc(t('game.name.' + (g.type || 'chess'))) + ' · ' + esc(nameOf(g.w)) + ' – ' + esc(nameOf(g.b)) + '</div><div class="row-sub">' + esc(t('adm.status.' + g.status)) + (g.reason ? ' · ' + esc(t('reason.' + g.reason)) : '') + ' · ' + g.ply + '</div></div>' + (live ? '<button type="button" class="btn btn-ghost btn-sm" data-act="adm.close" data-id="' + esc(g.id) + '">' + esc(t('adm.close')) + '</button>' : '') + '</div>'; }).join('') + '</div>';
+    }
+    var st = A.settings; if (!st) return '<p class="fine center">' + t('solo.loading') + '</p>';
+    var so = st.solo;
+    return '<div class="adm-form"><label>' + esc(t('adm.announcement')) + '<textarea class="cin-select" id="s-ann" maxlength="300">' + esc(st.announcement) + '</textarea></label><p class="adm-note">' + esc(t('adm.announcementNote')) + '</p>' +
+      '<h3 class="rank-mode">' + esc(t('chat.title')) + '</h3><label class="adm-switch group"><span>' + esc(t('adm.chatOn')) + '</span><input type="checkbox" id="s-chat" ' + (st.chat.enabled ? 'checked' : '') + '></label><div class="adm-grid">' + field(t('adm.chatMax'), 's-cmax', st.chat.max, 'type="number" min="20" max="2000" inputmode="numeric"') + field(t('adm.chatRate'), 's-crate', st.chat.perMin, 'type="number" min="1" max="120" inputmode="numeric"') + '</div>' +
+      '<h3 class="rank-mode">' + esc(t('game.name.tetris')) + '</h3><div class="adm-grid">' + field(t('adm.tStart'), 's-tstart', so.tetris.startLevel, 'type="number" min="1" max="15" inputmode="numeric"') + field(t('adm.tMax'), 's-tmax', so.tetris.maxLevel, 'type="number" min="1" max="30" inputmode="numeric"') + field(t('adm.tLines'), 's-tlines', so.tetris.linesPerLevel, 'type="number" min="3" max="30" inputmode="numeric"') + '</div>' +
+      '<h3 class="rank-mode">' + esc(t('game.name.snake')) + '</h3><div class="adm-grid">' + field(t('adm.sSpeed'), 's-sspeed', so.snake.speed, 'type="number" min="1" max="3" inputmode="numeric"') + '</div>' +
+      '<h3 class="rank-mode">' + esc(t('game.name.sudoku')) + ' · ' + esc(t('adm.sdHints')) + '</h3><div class="adm-grid">' + ['easy', 'medium', 'hard', 'expert'].map(function (d) { return field(t('solo.mode.sudoku.' + d), 's-sd-' + d, so.sudoku[d], 'type="number" min="17" max="60" inputmode="numeric"'); }).join('') + '</div>' +
+      '<h3 class="rank-mode">' + esc(t('game.name.solitaire')) + '</h3><div class="adm-grid">' + field(t('adm.slDraw'), 's-sl', so.solitaire.draw, 'type="number" min="1" max="3" step="2" inputmode="numeric"') + '</div>' +
+      '<button type="button" class="btn btn-primary btn-block mt" data-act="adm.saveSettings">' + esc(t('adm.save')) + '</button>' +
+      '<h3 class="rank-mode">' + esc(t('adm.scores')) + '</h3><div class="group"><button type="button" class="row row-btn danger" data-act="adm.resetScores" data-g=""><span class="row-main"><span class="row-title">' + esc(t('adm.resetAll')) + '</span></span></button>' + ['snake', 'tetris', 'sudoku', 'solitaire'].map(function (g) { return '<button type="button" class="row row-btn danger" data-act="adm.resetScores" data-g="' + g + '"><span class="row-main"><span class="row-title">' + esc(t('adm.resetOne', { g: t('game.name.' + g) })) + '</span></span></button>'; }).join('') + '</div></div>';
+  }
+  function paint() { var el = document.getElementById('adm-body'); if (el) el.innerHTML = body(); var tb = document.getElementById('adm-tabs'); if (tb) tb.innerHTML = tabsHtml(); }
+  async function loadTab() {
+    try {
+      if (A.tab === 'players') A.players = await S().admin.players();
+      else if (A.tab === 'games' || A.tab === 'settings') { A.settings = await S().admin.settings(); if (!A.players) A.players = await S().admin.players(); }
+      else if (A.tab === 'matches') { A.players = await S().admin.players(); A.games = await S().admin.games(); }
+    } catch (e) { MAT.ui.toast(errMsg(e)); }
+    paint();
+  }
+  MAT.routes.admin = {
+    html: function () {
+      var h = '<header class="topbar"><a class="icon-btn" href="#/profile" aria-label="' + t('common.back') + '">' + MAT.icon('back') + '</a><h1 class="tb-title">' + esc(t('admin.title')) + '</h1><span class="icon-btn-sp"></span></header>';
+      if (!isAdmin()) return h + '<div class="empty"><p>' + esc(t('adm.noAccess')) + '</p></div>';
+      return h + '<div id="adm-tabs">' + tabsHtml() + '</div><div id="adm-body">' + body() + '</div>';
+    },
+    mount: function () { if (isAdmin()) loadTab(); }, update: function () {}
+  };
+  MAT.act['adm.tab'] = function (el) { A.tab = el.getAttribute('data-v'); paint(); loadTab(); };
+  MAT.act['adm.addPlayer'] = function () {
+    var sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(t('adm.addPlayer')) + '</h2><div class="adm-form">' + field(t('adm.name'), 'n-name', '', 'maxlength="30" autocomplete="off"') + field(t('adm.pin'), 'n-pin', '', 'type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"') + '<label class="adm-switch group"><span>' + esc(t('adm.makeAdmin')) + '</span><input type="checkbox" id="n-admin"></label><button type="button" class="btn btn-primary btn-block" id="n-save">' + esc(t('adm.add')) + '</button></div>');
+    sh.querySelector('#n-save').onclick = async function () {
+      var n = sh.querySelector('#n-name').value.trim(), p = sh.querySelector('#n-pin').value; if (!n || !/^\d{4}$/.test(p)) { MAT.ui.toast(t('adm.fill')); return; }
+      this.disabled = true; try { await S().admin.addUser(n, p, sh.querySelector('#n-admin').checked ? 'admin' : 'player'); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.added')); A.players = null; loadTab(); } catch (e) { this.disabled = false; MAT.ui.toast(errMsg(e)); }
+    };
+  };
+  MAT.act['adm.player'] = function (el) {
+    var u = (A.players || []).filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (!u) return;
+    var sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(u.name) + '</h2><p class="sheet-text">' + esc(ago(u.lastSeen)) + '</p><div class="adm-form">' + field(t('adm.name'), 'u-name', u.name, 'maxlength="30"') + '<div class="adm-grid">' + field(t('profile.rating'), 'u-rating', u.rating, 'type="number" min="100" max="3500" inputmode="numeric"') + field(t('adm.newPin'), 'u-pin', '', 'type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"') + '</div>' +
+      '<label class="adm-switch group"><span>' + esc(t('adm.admin')) + '</span><input type="checkbox" id="u-admin"' + (u.role === 'admin' ? ' checked' : '') + '></label><label class="adm-switch group"><span>' + esc(t('adm.blocked')) + '</span><input type="checkbox" id="u-block"' + (u.blocked ? ' checked' : '') + '></label><p class="adm-note">' + esc(t('adm.blockNote')) + '</p>' +
+      '<button type="button" class="btn btn-primary btn-block" id="u-save">' + esc(t('adm.save')) + '</button><button type="button" class="btn btn-ghost btn-block" id="u-unlock">' + esc(t('adm.unlock')) + '</button></div>');
+    function q(i) { return sh.querySelector(i); }
+    q('#u-save').onclick = async function () {
+      var f = {}, nm = q('#u-name').value.trim(), rt = parseInt(q('#u-rating').value, 10), pin = q('#u-pin').value;
+      if (nm !== u.name) f.name = nm; if (!isNaN(rt) && rt !== u.rating) f.rating = rt; if (pin) { if (!/^\d{4}$/.test(pin)) { MAT.ui.toast(t('adm.pin4')); return; } f.pin = pin; }
+      if (q('#u-admin').checked !== (u.role === 'admin')) f.role = q('#u-admin').checked ? 'admin' : 'player'; if (q('#u-block').checked !== !!u.blocked) f.blocked = q('#u-block').checked;
+      if (!Object.keys(f).length) { MAT.ui.closeSheet(true); return; }
+      this.disabled = true; try { await S().admin.updatePlayer(u.id, f); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.saved')); A.players = null; loadTab(); } catch (e) { this.disabled = false; MAT.ui.toast(errMsg(e)); }
+    };
+    q('#u-unlock').onclick = async function () { try { await S().admin.updatePlayer(u.id, { unlock: true }); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.saved')); } catch (e) { MAT.ui.toast(errMsg(e)); } };
+  };
+  MAT.act['adm.close'] = async function (el) {
+    if (!(await MAT.ui.confirmDlg({ title: t('adm.close'), text: t('adm.closeQ'), ok: t('adm.close'), danger: true }))) return;
+    try { await S().admin.closeGame(el.getAttribute('data-id')); MAT.ui.toast(t('adm.saved')); A.games = await S().admin.games(); paint(); } catch (e) { MAT.ui.toast(errMsg(e)); }
+  };
+  async function saveSettings(patch) { try { A.settings = await S().admin.saveSettings(patch); MAT.ui.toast(t('adm.saved')); paint(); } catch (e) { MAT.ui.toast(errMsg(e)); } }
+  document.addEventListener('change', function (e) { var c = e.target; if (c && c.matches && c.matches('#adm-body input[data-g]') && A.settings) { var g = {}; g[c.getAttribute('data-g')] = c.checked; saveSettings({ games: g }); } });
+  MAT.act['adm.saveSettings'] = function () {
+    function v(id) { var e = document.getElementById(id); return e ? e.value : ''; }
+    saveSettings({ announcement: v('s-ann'), chat: { enabled: document.getElementById('s-chat').checked, max: v('s-cmax'), perMin: v('s-crate') },
+      solo: { tetris: { startLevel: v('s-tstart'), maxLevel: v('s-tmax'), linesPerLevel: v('s-tlines') }, snake: { speed: v('s-sspeed') }, sudoku: { easy: v('s-sd-easy'), medium: v('s-sd-medium'), hard: v('s-sd-hard'), expert: v('s-sd-expert') }, solitaire: { draw: v('s-sl') } } });
+  };
+  MAT.act['adm.resetScores'] = async function (el) {
+    var g = el.getAttribute('data-g'); if (!(await MAT.ui.confirmDlg({ title: t('adm.resetTitle'), text: t('adm.resetQ'), ok: t('common.delete'), danger: true }))) return;
+    try { await S().admin.resetScores(g); MAT.ui.toast(t('adm.saved')); } catch (e) { MAT.ui.toast(errMsg(e)); }
+  };
+})();

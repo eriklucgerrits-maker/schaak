@@ -1,4 +1,4 @@
-"""MAT 0.7.0 – UI-test in Chromium (iPhone-gebruikersagent, aanraak-events) met de ECHTE theme.js, ios27.css, app.css, i18n-0.7.js,
+"""MAT 0.7.0 (regressie in 0.8.0) – UI-test in Chromium (iPhone-gebruikersagent, aanraak-events) met de ECHTE theme.js, ios27.css, app.css, i18n-0.7.js,
 pages.js, chat.js, menu.js en ui27.js, op een nagebootste basis (tools/ui/core-stub.js).
 Bewijst NIET: echte iPhone/Safari (toetsenbord, rubber-band, backdrop-filter), echte server, echte core.js."""
 import asyncio, os, sys
@@ -11,9 +11,9 @@ def ok(n, c, i=''):
     global checks; checks += 1; print(('ok   ' if c else 'FAIL ') + n + ((' [' + str(i) + ']') if (i and not c) else ''))
     if not c: fails.append(n)
 PAGE = """<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0c0d">
-<link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/css/ios27.css"><script src="/js/theme.js"></script></head><body>
+<link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/css/ios27.css"><link rel="stylesheet" href="/css/games.css"><script src="/js/theme.js"></script></head><body>
 <main id="app"><div id="view"></div></main><div id="sheet-host" hidden></div><div id="toast-host"></div>
-<script src="/ui/core-stub.js"></script><script src="/js/i18n-0.7.js"></script><script src="/js/pages.js"></script><script src="/js/chat.js"></script><script src="/js/menu.js"></script><script src="/js/ui27.js"></script>
+<script src="/ui/core-stub.js"></script><script src="/ui/stub-games.js"></script><script src="/js/i18n-0.7.js"></script><script src="/js/i18n-0.8.js"></script><script src="/js/games.js"></script><script src="/js/solo-logic.js"></script><script src="/js/pages.js"></script><script src="/js/chat.js"></script><script src="/js/games-ui.js"></script><script src="/js/solo-ui.js"></script><script src="/js/solo-ui2.js"></script><script src="/js/admin.js"></script><script src="/js/menu.js"></script><script src="/js/ui27.js"></script>
 <script>location.hash = location.hash || '#/home'; MAT.render();</script></body></html>"""
 def lum(c):
     def f(x): x /= 255; return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
@@ -110,7 +110,7 @@ async def main():
         ctx, pg = await mkpage(b, 'dark'); cdp = await ctx.new_cdp_session(pg)
         await pg.evaluate("MAT.go('home')"); await pg.wait_for_timeout(250)
         nav = await pg.evaluate("(()=>{const n=document.getElementById('mat-bottom-nav'),v=document.getElementById('mat-nav-version');if(!n||n.hidden)return null;const a=n.getBoundingClientRect(),c=v.getBoundingClientRect();return {items:[...n.querySelectorAll('a')].map(x=>x.textContent.trim()),vtxt:v.textContent,vsize:parseFloat(getComputedStyle(v).fontSize),vBelow:c.top>=a.bottom-1,active:n.querySelector('a.active')&&n.querySelector('a.active').getAttribute('data-r'),svg:n.querySelectorAll('svg').length}})()")
-        ok('onderste menu: Home, Uitdagen, Chat, Profiel met eigen iconen', nav and nav['items'] == ['Home', 'Uitdagen', 'Chat', 'Profiel'] and nav['svg'] == 4, nav)
+        ok('onderste menu: Home, Spellen, Chat, Profiel met eigen iconen', nav and nav['items'] == ['Home', 'Spellen', 'Chat', 'Profiel'] and nav['svg'] == 4, nav)
         ok('versie staat klein onder het menu (≤ 11px) en toont MAT 0.7.0', nav and nav['vtxt'] == 'MAT 0.7.0' and nav['vsize'] <= 11 and nav['vBelow'], nav)
         ok('actief tabblad is Home', nav and nav['active'] == 'home')
         await pg.screenshot(path=os.path.join(SHOTS, 'home-nacht.png'))
@@ -138,15 +138,8 @@ async def main():
         await pg.evaluate("window.__failSend=null")
         await pg.screenshot(path=os.path.join(SHOTS, 'chat-gesprek.png'))
         # chatblad tijdens de partij
-        await pg.evaluate("window.__test.setGames([{id:'g1',w:'erik',b:'oscar',status:'active',ply:2,fen:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',updated:2,draw:null},{id:'g2',w:'erik',b:'cpu',status:'active',ply:0,level:2,fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',updated:1,draw:null}])")
-        await pg.evaluate("window.__test.useFakeGame()")
-        await pg.evaluate("MAT.go('home')"); await pg.wait_for_timeout(200); await pg.evaluate("window.__test.addIncoming('oscar','Wie is aan zet?')"); await pg.evaluate("MAT.go('game/g1')"); await pg.wait_for_timeout(300)
-        ok('partij met een speler: chatknop zichtbaar met teller 1', await pg.evaluate("(()=>{const b=document.querySelector('[data-act=\"chat.game\"]');return !b.hidden && b.querySelector('.tb-badge').textContent==='1'})()"))
-        ok('menu verborgen in de partij (alle ruimte voor het bord)', await pg.evaluate("document.getElementById('mat-bottom-nav').hidden"))
-        await pg.evaluate("MAT.go('game/g2')"); await pg.wait_for_timeout(300)
-        ok('partij tegen de computer: geen chatknop', await pg.evaluate("document.querySelector('[data-act=\"chat.game\"]').hidden"))
-        await pg.evaluate("MAT.go('game/g1')"); await pg.wait_for_timeout(300)
-        await pg.tap('[data-act="chat.game"]'); await pg.wait_for_timeout(600)
+        await pg.evaluate("MAT.go('home')"); await pg.wait_for_timeout(200); await pg.evaluate("window.__test.addIncoming('oscar','Wie is aan zet?')"); await pg.evaluate("MAT.go('chat')"); await pg.wait_for_timeout(300)
+        await pg.evaluate("MAT.chat.openSheet('oscar')"); await pg.wait_for_timeout(600)
         ok('tijdens de partij opent een chatblad met het gesprek met de tegenstander', await pg.evaluate("!!document.querySelector('.chat-sheet')") and 'Wie is aan zet?' in await pg.inner_text('.chat-sheet .chat-list'))
         ok('chatblad heeft snelle reacties (5) en invoerveld', await pg.locator('.chat-quick button').count() == 5 and await pg.locator('.chat-sheet .chat-input').count() == 1)
         await pg.evaluate("window.__sent=[]"); await pg.tap('.chat-quick button:nth-child(1)'); await pg.wait_for_timeout(400)

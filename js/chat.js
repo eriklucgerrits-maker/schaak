@@ -27,15 +27,18 @@
     try { return new Date(ts).toLocaleDateString(lang(), { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return k; }
   }
   function errMsg(e) { var k = 'chat.err.' + (e && e.code), m = t(k); return m === k ? t('chat.err.generic') : m; }
-  function msgsHtml(oid) {
-    var me = S().me().id, list = api().thread(oid), out = '', lastDay = '', prev = null;
+  function msgsHtml(oid, rev) {
+    var me = S().me().id, list = api().thread(oid), out = '', prev = null, rows = [];
     if (!list.length) return '<p class="chat-empty">' + esc(t('chat.empty')) + '</p>';
     list.forEach(function (m) {
-      var dk = dayKey(m.ts); if (dk !== lastDay) { lastDay = dk; out += '<div class="chat-day">' + esc(dayLabel(m.ts)) + '</div>'; prev = null; }
-      var mine = m.from === me, cont = prev && prev.from === m.from && m.ts - prev.ts < 120000;
-      out += '<div class="chat-row ' + (mine ? 'mine' : 'theirs') + (cont ? ' cont' : '') + '"><div class="chat-bubble">' + esc(m.text) + '<span class="chat-time">' + esc(hhmm(m.ts)) + '</span></div></div>';
-      prev = m;
+      var dk = dayKey(m.ts), first = !prev || dayKey(prev.ts) !== dk, mine = m.from === me, cont = !first && prev.from === m.from && m.ts - prev.ts < 120000;
+      rows.push({ m: m, dk: dk, first: first, cont: cont, mine: mine }); prev = m;
     });
+    function one(r) { return '<div class="chat-row ' + (r.mine ? 'mine' : 'theirs') + (r.cont ? ' cont' : '') + '"><div class="chat-bubble">' + esc(r.m.text) + '<span class="chat-time">' + esc(hhmm(r.m.ts)) + '</span></div></div>'; }
+    function day(r) { return '<div class="chat-day">' + esc(dayLabel(r.m.ts)) + '</div>'; }
+    if (!rev) { rows.forEach(function (r) { if (r.first) out += day(r); out += one(r); }); return out; }
+    /* nieuwste bovenaan: de dagkop komt onder de berichten van die dag */
+    for (var i = rows.length - 1; i >= 0; i--) { out += one(rows[i]); if (rows[i].first) out += day(rows[i]); }
     return out;
   }
   function status(u) { return '<span class="chat-head-sub' + (u && u.online ? ' on' : '') + '">' + esc(t(u && u.online ? 'chat.online' : 'chat.offline')) + '</span>'; }
@@ -124,7 +127,28 @@
     if (box.getAttribute('data-sig') !== s) { var stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 60 || !box.getAttribute('data-sig'); box.innerHTML = msgsHtml(CS.oid); box.setAttribute('data-sig', s); if (stick) listScroll(); }
     api().markRead(CS.oid); if (MAT.menu) MAT.menu.refresh();
   }
+  /* ---------- chat onder het bord (nieuwste bovenaan, invoer bovenaan) ---------- */
+  var INL = null;
+  function inlineHtml(oid) {
+    var u = S().user(oid), quick = [1, 2, 3, 4, 5].map(function (i) { var q = t('chat.q' + i); return '<button type="button" data-quick="' + esc(q) + '">' + esc(q) + '</button>'; }).join('');
+    return '<div class="chat-inline"><div class="chat-inline-head"><span class="chat-inline-ic">' + SVG.chat + '</span><span class="chat-inline-title">' + esc(t('chat.with', { name: u ? u.name : '?' })) + '</span>' + status(u) + '<a class="chat-expand" href="#/chat/' + esc(oid) + '" aria-label="' + esc(t('chat.open')) + '">' + SVG.chev + '</a></div>' +
+      composer() + '<div class="chat-quick">' + quick + '</div><div class="chat-list chat-list-inline" data-sig="" data-noswipe>' + msgsHtml(oid, true) + '</div></div>';
+  }
+  function updateInline() {
+    if (!INL || !api()) return; var box = INL.box;
+    if (!box || !document.body.contains(box)) { INL = null; return; }
+    var list = box.querySelector('.chat-list'), s = sigOf(INL.oid), u = S().user(INL.oid), sub = box.querySelector('.chat-head-sub');
+    if (u && sub) sub.outerHTML = status(u);
+    if (list.getAttribute('data-sig') !== s) { list.innerHTML = msgsHtml(INL.oid, true); list.setAttribute('data-sig', s); list.scrollTop = 0; }
+    if (document.visibilityState === 'visible') api().markRead(INL.oid);
+    if (MAT.menu) MAT.menu.refresh();
+  }
   MAT.chat = {
+    mountInline: function (box, oid) {
+      if (!api() || !oid || oid === 'cpu' || !S().user(oid)) { if (box) box.hidden = true; return; }
+      box.innerHTML = inlineHtml(oid); box.hidden = false; INL = { box: box, oid: oid }; bindComposer(box, oid); updateInline();
+    },
+    destroyInline: function () { INL = null; },
     icon: function () { return SVG.chat; },
     openSheet: function (oid) {
       if (!api()) { MAT.ui.toast(t('chat.demo')); return; }
@@ -150,10 +174,11 @@
   /* nieuw bericht: bijwerken, of een korte melding als je er niet naar kijkt */
   if (S() && S().subscribe) S().subscribe(function (ev) {
     if (CS) updateSheet();
+    if (INL) updateInline();
     if (!ev || ev.type !== 'chat' || !ev.msgs) return;
     var r = MAT.route(), shown = {};
     ev.msgs.forEach(function (m) {
-      var oid = m.from; if ((CS && CS.oid === oid) || (r.name === 'chat' && r.id === oid)) return;
+      var oid = m.from; if ((CS && CS.oid === oid) || (INL && INL.oid === oid && document.body.contains(INL.box)) || (r.name === 'chat' && r.id === oid)) return;
       var u = S().user(oid), txt = String(m.text || ''); if (txt.length > 60) txt = txt.slice(0, 57) + '…';
       if (!shown[oid]) { shown[oid] = 1; MAT.ui.toast((u ? u.name : '?') + ': ' + txt); }
     });
