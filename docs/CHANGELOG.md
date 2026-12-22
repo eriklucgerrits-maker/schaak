@@ -1,17 +1,21 @@
 # MAT – changelog
 
-## 0.6.1 – 22 december 2026 (correctie)
-- **Profielfoto werkt nu echt.** In 0.6.0 ontbraken de opslagfunctie in de app (`store-pb.js`) en de bijbehorende actie op de server (`mat_lib.js`). Beide zijn toegevoegd.
-- Foto wordt vierkant uitgesneden (niet meer vervormd), 128×128, JPEG. De server accepteert alleen kleine JPEG's en alleen voor je eigen account.
-- Foto's worden niet meer bij elke 2,5-seconden-poll meegestuurd: alleen een korte handtekening; de foto's zelf worden opgehaald zodra er één wijzigt.
-- Duidelijke meldingen als opslaan mislukt (geen verbinding, server niet bijgewerkt, foto geweigerd).
-- Nieuwe databasemigratie zorgt dat `users.avatarData` bestaat en groot genoeg is (herhaalbaar, raakt geen gegevens).
-- **Versiegeschiedenis** bevat nu 0.6.0 en 0.6.1; versie, cache en `?v=` overal gelijk (0.6.1).
-- `pull-refresh.js` staat nu ook in `index.html` en in de offline-lijst van `sw.js`; de bijbehorende stijl staat in `app.css`.
-- Ongewijzigd: schaakregels, scheidsrechter, partijen, ratings, online-status, admin, 3D-bord.
+## 0.7.0 – 22 december 2026
+**Nieuw uiterlijk (iOS-stijl)**
+- Doorzichtig "glas", grote ronde vormen, veerachtige animaties, zwevend tabmenu en zwevende pop-ups. Nieuw stijlblad `css/ios27.css` bovenop `app.css`.
+- **Dag en Nacht**: Profiel > Weergave: Automatisch (volgt de iPhone), Dag of Nacht. Keuze wordt bewaard; geen flits bij opstarten.
+- **Pop-ups naar beneden wegvegen** (greep, titel of lege ruimte). Vergrendelde pop-ups blijven staan; lijsten in een pop-up blijven scrollen.
+- **Menu**: Home, Uitdagen, Chat (met teller) en Profiel; de **versie staat klein eronder** (tik = versiegeschiedenis). Het menu verbergt zich in een partij en in een gesprek.
+**Chat**
+- Chat tussen spelers: Chat-tabblad met gesprekken, laatste bericht, ongelezen-teller en online-bolletje.
+- **Tijdens de partij**: chatknop in de partij-kop opent een chatblad met snelle reacties (Goede zet!, Au!, Hmm…, Goed gespeeld, Revanche?). Het is hetzelfde gesprek als in het Chat-tabblad (één gesprek per speler).
+- Melding bovenin als er een bericht komt terwijl je er niet naar kijkt. Geen chat met de computer.
+- Server: nieuwe collectie `messages` (alleen via de server bereikbaar), maximaal 500 tekens, maximaal 20 berichten per minuut per speler, afzender komt altijd van de login.
+**Server (iMac)**: `mat_lib.js` (chat-acties), `mat.pb.js` (opslag), migratie `1766800000_mat_chat.js`.
+Ongewijzigd: schaakregels, partijen, ratings, profielfoto's, online-status, beheer, 3D-bord.
 
-## 0.6.0 – 22 december 2026
-Naar beneden trekken om te verversen; eerste opzet gedeelde profielfoto's (onvolledig, hersteld in 0.6.1).
+## 0.6.1 – 22 december 2026
+Profielfoto werkt aan beide kanten; versiegeschiedenis en cache gelijkgetrokken.
 
-## 0.5.0 – 0.1.0
+## 0.6.0 – 0.1.0
 Zie de versiegeschiedenis in de app (Profiel > Versies).

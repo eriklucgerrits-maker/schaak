@@ -19,6 +19,7 @@
   var POLL_MS = 2500, lastPresence=0;
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
+  var chat = { msgs: [], ids: {}, cursor: 0, loaded: false, read: {} };
   var cache = { players: [], games: [], avatars: {} }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
 
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
@@ -64,6 +65,20 @@
       cache.avatars = d.avatars || {}; avatarSeen = sigs; emit({ type: 'remote' });
     }).catch(function (e) { if (e.code !== 'auth') console.warn('avatars', e.code); }).then(function () { avatarFetch = null; });
   }
+  /* ---- chat (0.7) ---- */
+  function readKey() { return 'mat.chat.read.' + get(UK); }
+  function loadRead() { try { chat.read = JSON.parse(localStorage.getItem(readKey()) || '{}') || {}; } catch (e) { chat.read = {}; } }
+  function saveRead() { try { localStorage.setItem(readKey(), JSON.stringify(chat.read)); } catch (e) {} }
+  function resetChat() { chat = { msgs: [], ids: {}, cursor: 0, loaded: false, read: {} }; }
+  function mergeChat(list) {
+    var added = [];
+    (list || []).forEach(function (m) {
+      if (!m || !m.id || chat.ids[m.id]) return;
+      chat.ids[m.id] = 1; chat.msgs.push(m); added.push(m); if (m.ts > chat.cursor) chat.cursor = m.ts;
+    });
+    if (added.length) chat.msgs.sort(function (x, y) { return x.ts - y.ts; });
+    return added;
+  }
   function apply(data) {
     if (data.players) cache.players = data.players;
     if (data.games) cache.games = data.games;
@@ -81,7 +96,14 @@
     if (!get(TK)) return;
     if (syncing) return syncing;
     if (Date.now()-lastPresence > 30000) { lastPresence=Date.now();call('presence').catch(function(){}); }
-    syncing = call('sync').then(function (d) { var changed = apply(d); checkAvatars(); if (changed) emit({ type: 'remote' }); }).catch(function (e) { if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
+    syncing = call('sync', { chatSince: Math.max(0, chat.cursor - 3000) }).then(function (d) {
+      var changed = apply(d), added = mergeChat(d.messages), me = get(UK);
+      var incoming = added.filter(function (m) { return m.from !== me; });
+      var first = !chat.loaded; chat.loaded = true;
+      checkAvatars();
+      if (changed || added.length) emit({ type: 'remote' });
+      if (!first && incoming.length) emit({ type: 'chat', msgs: incoming });
+    }).catch(function (e) { if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
     return syncing;
   }
   function startPoll() {
@@ -96,7 +118,7 @@
       store.offline = false;
       if (DISCOVER) { try { await discover(); } catch (e) { /* laatst bekende adres blijft staan */ } }
       try { apply(await call('players')); } catch (e) { store.offline = true; }
-      if (get(TK)) await sync();
+      if (get(TK)) { loadRead(); await sync(); }
       startPoll();
     },
     refresh: sync,
@@ -112,10 +134,10 @@
     login: async function (uid, pin) {
       var d = await call('login', { uid: uid, pin: String(pin) });
       set(TK, d.token); set(UK, d.user.id);
-      await sync(); emit({ type: 'auth' });
+      resetChat(); loadRead(); await sync(); emit({ type: 'auth' });
       return d.user;
     },
-    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.avatars = {}; avatarSeen = {}; sig = ''; emit({ type: 'auth' }); },
+    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.avatars = {}; avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); },
     games: {
       list: function () { var me = get(UK); return cache.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; }).map(clone); },
       get: function (id) { return clone(cache.games.find(function (g) { return g.id === id; })) || null; },
@@ -141,6 +163,18 @@
     },
     stats: function (uid) { return F.stats(cache.games, uid); },
     admin: { addUser: async function(name,pin){return call('admin_player',{name:name,pin:pin,role:'player'});} },
+    chat: {
+      thread: function (oid) { var me = get(UK); return chat.msgs.filter(function (m) { return (m.a === me && m.b === oid) || (m.b === me && m.a === oid); }); },
+      last: function (oid) { var t = store.chat.thread(oid); return t.length ? t[t.length - 1] : null; },
+      unread: function (oid) { var me = get(UK), r = chat.read[oid] || 0; return store.chat.thread(oid).filter(function (m) { return m.from !== me && m.ts > r; }).length; },
+      totalUnread: function () { var me = get(UK), n = 0; chat.msgs.forEach(function (m) { if (m.from !== me && m.ts > (chat.read[m.a === me ? m.b : m.a] || 0)) n++; }); return n; },
+      markRead: function (oid) { var l = store.chat.last(oid); if (l && (chat.read[oid] || 0) < l.ts) { chat.read[oid] = l.ts; saveRead(); } },
+      send: async function (oid, text) {
+        var d = await call('chat_send', { to: oid, text: String(text || '').trim() });
+        mergeChat([d.message]); chat.read[oid] = Math.max(chat.read[oid] || 0, d.message.ts); saveRead();
+        emit({ type: 'local' }); return d.message;
+      }
+    },
     /* data = JPEG data-URL, of '' om de foto te verwijderen. Gooit een fout met .code als de server weigert. */
     avatar: { save: async function (data) {
       var r = await call('avatar', { data: data || '' });

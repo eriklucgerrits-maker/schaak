@@ -14,15 +14,17 @@ rd = lambda p: open(os.path.join(G, p), encoding='utf8').read()
 ver = re.search(r"version: '([\d.]+)'", rd('js/version.js')).group(1)
 hist = re.findall(r"version:\s*'([\d.]+)'", rd('js/history.js'))
 ix, sw = rd('index.html'), rd('sw.js')
-ok(f'versie is {ver}', ver == '0.6.1')
-ok('geschiedenis begint met de huidige versie en bevat 0.6.0 en alle oudere versies', hist[:2] == ['0.6.1', '0.6.0'] and hist[2:] == ['0.5.0', '0.4.0', '0.3.0', '0.2.1', '0.2.0', '0.1.0'], hist)
+ok(f'versie is {ver}', ver == '0.7.0')
+ok('geschiedenis begint met de huidige versie en bevat 0.6.0 en alle oudere versies', hist[:3] == ['0.7.0', '0.6.1', '0.6.0'] and hist[3:] == ['0.5.0', '0.4.0', '0.3.0', '0.2.1', '0.2.0', '0.1.0'], hist)
 ok('alle ?v= in index.html zijn de huidige versie', set(re.findall(r'\?v=([\d.]+)', ix)) == {ver})
 ok('cache-naam en alle ?v= in sw.js kloppen', f"'mat-{ver}'" in sw and set(re.findall(r'\?v=([\d.]+)', sw)) == {ver})
 scripts = re.findall(r'src="([^"?]+)\?v=', ix)
-missing = [s for s in scripts if f"'{s}?v={ver}'" not in sw and s != 'config.js']
-ok('elk script uit index.html staat in de offline-lijst van sw.js', not missing or missing == [], missing)
+missing = [s for s in scripts + re.findall(r'href="(css/[^"?]+)\?v=', ix) if f"'{s}?v={ver}'" not in sw and s != 'config.js']
+ok('elk script en stijlblad uit index.html staat in de offline-lijst van sw.js', not missing, missing)
 order = scripts
-ok('laadvolgorde: store-pb vóór pages, pages vóór app, pull-refresh aanwezig', order.index('js/store-pb.js') < order.index('js/pages.js') < order.index('js/app.js') and 'js/pull-refresh.js' in order)
+ok('laadvolgorde: i18n-0.7 na i18n, store-pb vóór pages, pages vóór chat, menu, ui27 en app', order.index('js/i18n.js') < order.index('js/i18n-0.7.js') < order.index('js/core.js') and order.index('js/store-pb.js') < order.index('js/pages.js') < order.index('js/chat.js') < order.index('js/menu.js') < order.index('js/ui27.js') < order.index('js/app.js') and 'js/pull-refresh.js' in order, order)
+head = ix.split('</head>')[0]
+ok('thema-script staat in <head> en ios27.css komt na app.css', 'js/theme.js' in head and head.index('css/app.css') < head.index('css/ios27.css'))
 secrets = [f for f in ['.mat_secret', 'pb_data', 'server.json', 'config.js'] if os.path.exists(os.path.join(G, f))]
 ok('GITHUB-map bevat geen geheimen, server.json of config.js', not secrets, secrets)
 ok('mat_lib.js en store-pb.js kennen dezelfde actienamen avatar/avatars', all(x in open(os.path.join(ROOT, 'IMAC/pb_hooks/mat_lib.js')).read() for x in ["case 'avatar'", "case 'avatars'"]) and "call('avatar'" in rd('js/store-pb.js') and "call('avatars'" in rd('js/store-pb.js'))

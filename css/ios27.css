@@ -1,0 +1,176 @@
+/* MAT 0.7 – iOS-stijl (glas, ronde vormen, veer-animaties) met Dag en Nacht.
+   Wordt NA app.css geladen en overschrijft vooral variabelen en componenten. Verwijderen = terug naar 0.6.1-uiterlijk. */
+:root{
+  --bg:#09090b; --bg2:#111114; --card:rgba(255,255,255,.065); --card2:rgba(255,255,255,.10);
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.17);
+  --text:#f5f2ec; --muted:#a8a398; --faint:#7a756c;
+  --amber:#e0a14c; --amber2:#f2c07a; --amber-ink:#1d1306; --amber-soft:rgba(224,161,76,.17);
+  --danger:#ff6b61; --ok:#6fd08c;
+  --r-lg:28px; --r:20px; --r-sm:14px;
+  --shadow:0 22px 60px rgba(0,0,0,.6);
+  --glass:rgba(30,30,35,.62); --glass-hi:rgba(255,255,255,.11); --sheet:rgba(28,28,33,.86); --field:rgba(255,255,255,.08);
+  --blur:saturate(175%) blur(26px);
+  --theirs:rgba(255,255,255,.10); --av-bg:#2c2924; --mini-l:#6b665d; --mini-d:#2a2826; --pc-w:#efe8da; --pc-b:#0b0b0d;
+  --glow1:rgba(224,161,76,.20); --glow2:rgba(96,126,214,.16); --kb:0px;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#f3f1ec; --bg2:#ffffff; --card:rgba(255,255,255,.74); --card2:rgba(0,0,0,.055);
+  --line:rgba(0,0,0,.08); --line2:rgba(0,0,0,.15);
+  --text:#1a1917; --muted:#66625a; --faint:#8f8a7f;
+  --amber:#e5a24a; --amber2:#935606; --amber-ink:#1d1306; --amber-soft:rgba(200,126,28,.16);
+  --danger:#d33a2f; --ok:#2c8a49;
+  --shadow:0 22px 60px rgba(70,50,15,.20);
+  --glass:rgba(255,255,255,.74); --glass-hi:rgba(255,255,255,.95); --sheet:rgba(251,250,247,.9); --field:rgba(0,0,0,.05);
+  --theirs:rgba(0,0,0,.06); --av-bg:#e5e0d6; --mini-l:#bdb6a7; --mini-d:#8f887a; --pc-w:#fbf7ee; --pc-b:#1b1b1f;
+  --glow1:rgba(229,162,74,.24); --glow2:rgba(110,140,220,.14);
+  color-scheme:light;
+}
+html{background:var(--bg)}
+body{background:var(--bg)!important;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,sans-serif;transition:background-color .3s,color .3s}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(90% 55% at 10% -8%,var(--glow1),transparent 62%),radial-gradient(75% 50% at 100% 108%,var(--glow2),transparent 62%)}
+#app{padding-top:calc(var(--sa-t) + 6px)}
+
+/* ---------- glasvlakken ---------- */
+.group,.gcard,.empty,.stats div,.player-tile,.me-chip,.segment,.menu,.promo-btn{
+  background:var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--glass-hi),0 10px 30px rgba(0,0,0,.10)}
+.group,.gcard,.empty,.player-tile,.menu{border-radius:var(--r-lg)}
+.stats div{border-radius:var(--r)}
+.gcard.is-turn{border-color:rgba(224,161,76,.55);background:linear-gradient(180deg,var(--amber-soft),var(--card))}
+.row{border-top-color:var(--line)}
+.row-btn:active,.gcard:active,.player-tile:active{transform:scale(.985);transition:transform .25s var(--spring)}
+.row-btn.on{background:var(--amber-soft)}
+.row-ic{background:var(--card2)}
+.chip{background:var(--card2);border-color:var(--line)}
+.res-d{background:var(--card2);color:var(--text)}.res-l{background:var(--card2)}
+
+/* ---------- typografie ---------- */
+.h-title{font-size:34px;letter-spacing:-.035em;font-weight:800}
+.h-section{font-size:20px;letter-spacing:-.015em;text-transform:none;color:var(--text);font-weight:750;margin:30px 4px 12px}
+.eyebrow{color:var(--muted);font-size:15px}
+.fine,.version-line{color:var(--faint)}
+.sheet-title{font-size:23px;letter-spacing:-.02em}
+
+/* ---------- knoppen ---------- */
+.btn{min-height:54px;border-radius:999px;font-weight:650;letter-spacing:-.01em;transition:transform .3s var(--spring),filter .2s,background .2s}
+.btn:active{transform:scale(.965)}
+.btn-primary{background:linear-gradient(180deg,color-mix(in srgb,var(--amber) 88%,#fff),var(--amber));box-shadow:0 10px 26px rgba(224,161,76,.34),inset 0 1px 0 rgba(255,255,255,.45)}
+.btn-tonal{background:var(--amber-soft);color:var(--amber2)}
+.btn-ghost{background:var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-color:var(--line);color:var(--text)}
+.btn-danger{background:var(--danger);color:#fff}
+.icon-btn{background:var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-color:var(--line);box-shadow:inset 0 1px 0 var(--glass-hi);position:relative;color:var(--text)}
+.icon-btn:active{transform:scale(.92);transition:transform .25s var(--spring)}
+.tb-right{display:flex;gap:8px}
+.tb-badge{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--amber);color:var(--amber-ink);font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg)}
+.tb-badge[hidden]{display:none}
+
+/* ---------- topbar: vast, doorzichtig ---------- */
+.topbar{position:sticky;top:0;z-index:30;margin:0 -18px 14px;padding:calc(var(--sa-t) * 0 + 6px) 18px 8px;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);background:linear-gradient(var(--bg),transparent)}
+.tb-title{font-size:17px;font-weight:700;letter-spacing:-.01em}
+
+/* ---------- segment (iOS) ---------- */
+.segment{border-radius:999px;padding:4px}
+.seg{border-radius:999px;color:var(--muted);transition:background .25s,color .25s,transform .3s var(--spring)}
+.seg.on{background:var(--bg2);color:var(--text);box-shadow:0 2px 10px rgba(0,0,0,.18),inset 0 0 0 1px var(--line)}
+:root[data-theme="light"] .seg.on{background:#fff}
+
+/* ---------- velden ---------- */
+.cin-select,#avatar-file,.chat-input{font-size:16px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:16px;min-height:50px}
+label{color:var(--muted);font-size:14px;font-weight:600}
+
+/* ---------- avatars en spelstukjes ---------- */
+.av{background:var(--av-bg);border-color:var(--line2);color:var(--text)}
+.av-cpu{background:var(--amber-soft);color:var(--amber2)}
+.av-online:after{border-color:var(--bg2)}
+.mini .ml{fill:var(--mini-l)}.mini .md rect{fill:var(--mini-d)}
+.pc-w{fill:var(--pc-w)}.pc-b{fill:var(--pc-b)}
+.promo-btn{border-radius:20px}
+.key{background:var(--card2);color:var(--text);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);transition:transform .25s var(--spring),background .15s}
+.key:active{background:var(--amber-soft);transform:scale(.92)}
+.pin-dots i{border-color:var(--muted)}.pin-dots i.on{background:var(--amber);border-color:var(--amber)}
+.form i{background:var(--card2)}.form .f-d{background:var(--faint)}.form .f-l{background:var(--line2)}
+.badge{background:var(--amber);color:var(--amber-ink)}
+.turn-dot{box-shadow:0 0 0 5px var(--amber-soft)}
+
+/* ---------- pop-ups: zwevend blad, weg te vegen ---------- */
+#sheet-host .sheet-backdrop{background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.sheet{left:8px;right:8px;bottom:calc(var(--sa-b) + 8px);border:1px solid var(--line2);border-radius:38px;background:var(--sheet);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  padding:6px 20px 22px;transform:translateY(calc(100% + 40px));transition:transform .42s var(--spring);box-shadow:var(--shadow),inset 0 1px 0 var(--glass-hi);max-height:calc(var(--vvh,100vh) - var(--sa-t) - 24px);touch-action:pan-y;overscroll-behavior:contain}
+#sheet-host.open .sheet{transform:none}
+.sheet-grab{width:42px;height:5px;margin:6px auto 16px;background:var(--line2);position:relative}
+.sheet-grab:before{content:"";position:absolute;inset:-14px -40px}
+.menu-item{min-height:56px}
+.toast{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);border:1px solid var(--line2);border-radius:999px;padding:12px 20px;box-shadow:var(--shadow)}
+#update-bar{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:999px;color:var(--text)}
+#mat-pull{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--amber2)}
+.notation li{border-bottom-color:var(--line)}
+
+/* ---------- onderste menu: zwevend glas ---------- */
+body.mat-has-nav #app{padding-bottom:calc(var(--sa-b) + 140px)}
+#mat-bottom-nav{left:16px;right:16px;bottom:calc(var(--sa-b) + 32px);max-width:440px;margin:0 auto;padding:6px;border:1px solid var(--line2);border-radius:999px;
+  background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow),inset 0 1px 0 var(--glass-hi);display:grid;grid-template-columns:repeat(4,1fr);gap:2px;border-top:1px solid var(--line2)}
+#mat-bottom-nav a{position:relative;min-height:56px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:11px;font-weight:650;transition:color .2s,background .3s,transform .3s var(--spring)}
+#mat-bottom-nav a:active{transform:scale(.93)}
+#mat-bottom-nav a.active{color:var(--amber2);background:var(--amber-soft)}
+#mat-bottom-nav .ic{width:25px;height:25px}
+.mn-badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--amber);color:var(--amber-ink);font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg2)}
+.mn-badge[hidden]{display:none}
+#mat-nav-version{position:fixed;z-index:44;left:0;right:0;bottom:calc(var(--sa-b) + 8px);margin:0 auto;width:max-content;font-size:10px;letter-spacing:.06em;color:var(--faint);padding:4px 12px;min-height:0;opacity:.9}
+#mat-nav-version[hidden],#mat-bottom-nav[hidden]{display:none!important}
+body.mat-has-nav .sticky-cta{bottom:calc(var(--sa-b) + 118px)}
+
+/* ---------- home ---------- */
+.home-head{margin:10px 0 20px}
+.me-chip{border-radius:999px}
+.gcard{padding:14px}
+.mini{border-radius:14px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.btn-block{width:100%}
+
+/* ---------- chat ---------- */
+.chat-inbox .row{min-height:68px}
+.chat-prev{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-prev.unread{color:var(--text);font-weight:650}
+.chat-meta{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:12px;color:var(--faint)}
+.chat-count{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--amber);color:var(--amber-ink);font-weight:800;font-size:12px;display:grid;place-items:center}
+.chat-head{display:flex;align-items:center;gap:10px;flex:1;min-width:0;justify-content:center}
+.chat-head .av{width:36px;height:36px;font-size:14px}
+.chat-head-text{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.chat-head-name{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-head-sub{font-size:12px;color:var(--muted)}
+.chat-head-sub.on{color:var(--ok)}
+.chat-list{display:flex;flex-direction:column;gap:3px;padding:6px 0 100px}
+.chat-empty{text-align:center;color:var(--muted);padding:40px 20px}
+.chat-day{align-self:center;font-size:12px;font-weight:650;color:var(--faint);margin:14px 0 6px}
+.chat-row{display:flex;max-width:82%}
+.chat-row.mine{align-self:flex-end}.chat-row.theirs{align-self:flex-start}
+.chat-row:not(.cont){margin-top:8px}
+.chat-bubble{padding:10px 14px;border-radius:22px;font-size:16px;line-height:1.3;white-space:pre-wrap;word-break:break-word;position:relative}
+.mine .chat-bubble{background:linear-gradient(180deg,color-mix(in srgb,var(--amber) 90%,#fff),var(--amber));color:var(--amber-ink);border-bottom-right-radius:8px}
+.theirs .chat-bubble{background:var(--theirs);color:var(--text);border-bottom-left-radius:8px}
+.chat-row.cont.mine .chat-bubble{border-top-right-radius:8px}.chat-row.cont.theirs .chat-bubble{border-top-left-radius:8px}
+.chat-time{font-size:10.5px;opacity:.6;margin-left:8px;white-space:nowrap;float:right;margin-top:6px}
+.chat-composer{display:flex;gap:8px;align-items:center}
+.page-chat .chat-composer{position:fixed;left:14px;right:14px;max-width:492px;margin:0 auto;bottom:calc(var(--kb) + var(--sa-b) + 12px);padding:6px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--line2);box-shadow:var(--shadow);z-index:35}
+.chat-composer .chat-input{flex:1;min-width:0;border:0;background:transparent;padding:0 14px;min-height:46px;outline:none}
+.chat-send{width:46px;height:46px;border-radius:50%;background:var(--amber);color:var(--amber-ink);display:grid;place-items:center;flex:none;transition:transform .3s var(--spring),opacity .2s}
+.chat-send:disabled{opacity:.35}.chat-send:not(:disabled):active{transform:scale(.88)}
+.chat-sheet{display:flex;flex-direction:column;height:min(640px,calc(var(--vvh,100vh) - var(--sa-t) - 24px));bottom:calc(var(--kb) + var(--sa-b) + 8px)}
+.chat-sheet .chat-list{flex:1;overflow-y:auto;padding:4px 2px 8px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.chat-sheet-head{display:flex;align-items:center;gap:12px;padding:0 2px 10px;border-bottom:1px solid var(--line)}
+.chat-quick{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.chat-quick::-webkit-scrollbar{display:none}
+.chat-quick button{flex:none;min-height:44px;padding:0 15px;border-radius:999px;background:var(--card2);color:var(--text);font-size:14px;font-weight:600;border:1px solid var(--line)}
+.chat-quick button:active{transform:scale(.94);transition:transform .25s var(--spring)}
+.chat-sheet .chat-composer{background:var(--field);border-radius:999px;padding:5px}
+.chat-link{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--amber2);background:var(--amber-soft);padding:6px 12px;border-radius:999px;margin-top:2px}
+
+/* ---------- bord-hulp en cinematic ---------- */
+.board-tools{color:var(--muted)}
+.board-tools button{background:var(--card);border-color:var(--line);color:var(--amber2);border-radius:999px;padding:8px 14px}
+.cinematic-skip{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);border-radius:999px}
+.cinematic-label strong{color:#fff}
+
+@media (prefers-reduced-motion:reduce){.sheet,.btn,.seg,.key,#mat-bottom-nav a,.chat-send{transition:none!important}}
+@media (prefers-reduced-transparency:reduce){:root{--blur:none;--glass:var(--bg2);--card:var(--bg2);--sheet:var(--bg2)}}
