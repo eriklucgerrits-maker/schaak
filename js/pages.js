@@ -3,7 +3,10 @@
   'use strict';
   var MAT = window.MAT, t = MAT.t, esc = MAT.util.esc, I = MAT.icon, S = function () { return MAT.store; };
 
+  function localPhoto(u) { try { return u && localStorage.getItem('mat.avatar.' + u.id); } catch (e) { return null; } }
+  function boardDesign() { try { return localStorage.getItem('mat.board.design') || 'obsidian'; } catch(e) { return 'obsidian'; } }
   function avatar(u, extra) {
+    var photo=localPhoto(u); if (photo) return '<span class="av av-photo ' + (extra || '') + '"><img alt="" src="' + esc(photo) + '"></span>';
     if (u && u.id === 'cpu') return '<span class="av av-cpu ' + (extra || '') + '">' + I('chip') + '</span>';
     return '<span class="av ' + (extra || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
   }
@@ -340,19 +343,20 @@
   MAT.routes.game = {
     html: function () {
       return '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title" id="g-title"></h1><button type="button" class="icon-btn" data-act="game.notation" aria-label="' + t('game.notation') + '">' + I('list') + '</button></header>' +
-        '<div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="player-row" id="g-me"></div>' +
+        '<div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="board-tools"><span>Sleep om te draaien · knijp om te zoomen</span><button type="button" data-act="game.camera.reset">Herstel hoek</button></div><div class="player-row" id="g-me"></div>' +
         '<p class="g-status" id="g-status" aria-live="polite"></p><div class="g-actions" id="g-actions"></div>';
     },
     mount: function (root, r) {
       GS = { id: r.id, sel: null, busy: false, cpuT: 0 };
       if (!load()) { MAT.go('home'); return; }
-      GS.board = MAT.board3d.create(root.querySelector('#g-board'), { onTap: onTap });
+      GS.board = MAT.board3d.create(root.querySelector('#g-board'), { onTap: onTap }); GS.board.setDesign(boardDesign());
       window.__MAT_BOARD = GS.board;
       refresh();
     },
     update: function () { if (!GS || GS.busy) return; var prevPly = GS.doc.ply, d = S().games.get(GS.id); if (d && d.ply === prevPly + 1 && d.last) { GS.busy = true; var res = { game: d, move: d.last }; GS.sel = null; playOut(res).then(function () { if (GS) { GS.busy = false; refresh(); } }); } else refresh(); },
     leave: function () { if (GS) { clearTimeout(GS.cpuT); if (MAT.cinematic) MAT.cinematic.close(); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
   };
+  MAT.act['game.camera.reset'] = function () { if(GS && GS.board) GS.board.resetCamera(); };
   MAT.act['game.respond'] = async function (el) { try { await S().games.respond(GS.id, el.getAttribute('data-a') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); } if (el.getAttribute('data-a') === '1') refresh(); else MAT.go('home'); };
   MAT.act['game.draw'] = async function () {
     try {
@@ -407,6 +411,7 @@
       });
       h += '<div class="row">' + avatar({ id: 'cpu' }) + '<div class="row-main"><div class="row-title">' + t('profile.cpu') + '</div><div class="row-sub">' + st.cpu.w + '–' + st.cpu.d + '–' + st.cpu.l + ' · ' + t('profile.cpuNote') + '</div></div></div></div>';
       h += '<h2 class="h-section">' + t('profile.lang') + '</h2><div class="segment" role="radiogroup"><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'nl') + '" class="seg' + (MAT.i18n.lang === 'nl' ? ' on' : '') + '" data-act="prof.lang" data-v="nl">Nederlands</button><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'en') + '" class="seg' + (MAT.i18n.lang === 'en' ? ' on' : '') + '" data-act="prof.lang" data-v="en">English</button></div>';
+      h += '<h2 class="h-section">Persoonlijk</h2><div class="group"><button type="button" class="row row-btn" data-act="prof.design"><span class="row-main"><span class="row-title">Schaakstukken en design</span><span class="row-sub">Obsidiaan, marmer of koninklijk</span></span></button><button type="button" class="row row-btn" data-act="prof.avatar"><span class="row-main"><span class="row-title">Mijn profielfoto</span><span class="row-sub">Kies een foto op dit apparaat</span></span></button></div>';
       h += '<div class="group mt"><button type="button" class="row row-btn" data-act="prof.privacy">' + '<span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('profile.privacy') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.versions"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + t('profile.versions') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.reload"><span class="row-ic">' + I('refresh') + '</span><span class="row-main"><span class="row-title">' + t('profile.reload') + '</span></span></button>' +
@@ -421,6 +426,16 @@
     var sh=MAT.ui.sheet('<h2 class="sheet-title">Cinematic Chess</h2><p class="sheet-text">Kies wanneer je de 3D-gevechten ziet.</p><div class="btn-stack"><label>Gevechten<select id="cin-effects" class="cin-select"><option value="all">Bij iedere slag</option><option value="special">Alleen bijzondere slagen</option><option value="off">Uit</option></select></label><button type="button" class="btn btn-primary" id="cin-save">Opslaan</button></div>');
     sh.querySelector('#cin-effects').value=st.effects;
     sh.querySelector('#cin-save').addEventListener('click',function(){st.effects=sh.querySelector('#cin-effects').value;MAT.cinematic.save(st);MAT.ui.closeSheet(true);MAT.ui.toast('Instellingen opgeslagen');});
+  };
+  MAT.act['prof.design'] = function () {
+    var sh=MAT.ui.sheet('<h2 class="sheet-title">Design</h2><p class="sheet-text">Kies de uitstraling van jouw schaakstukken.</p><select class="cin-select" id="design-choice"><option value="obsidian">Obsidiaan</option><option value="marble">Marmer</option><option value="royal">Koninklijk goud</option></select><button type="button" class="btn btn-primary btn-block mt" id="design-save">Opslaan</button>');
+    sh.querySelector('#design-choice').value=boardDesign();
+    sh.querySelector('#design-save').onclick=function(){try{localStorage.setItem('mat.board.design',sh.querySelector('#design-choice').value);}catch(e){} MAT.ui.closeSheet(true);MAT.ui.toast('Design opgeslagen');};
+  };
+  MAT.act['prof.avatar'] = function () {
+    var me=S().me(), sh=MAT.ui.sheet('<h2 class="sheet-title">Mijn profielfoto</h2><p class="sheet-text">Deze foto wordt alleen op dit apparaat bewaard, niet gedeeld met anderen.</p><input type="file" id="avatar-file" accept="image/*" aria-label="Kies profielfoto"><button type="button" class="btn btn-ghost btn-block mt" id="avatar-clear">Foto verwijderen</button>');
+    sh.querySelector('#avatar-file').onchange=function(ev){var f=ev.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){MAT.ui.toast('Kies een afbeelding');return;}var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=160;x.drawImage(img,0,0,img.width,img.height,0,0,160,160);try{localStorage.setItem('mat.avatar.'+me.id,c.toDataURL('image/jpeg',.76));MAT.ui.closeSheet(true);MAT.render({keepScroll:true});}catch(e){MAT.ui.toast('Foto opslaan lukt niet');}URL.revokeObjectURL(url);};img.onerror=function(){URL.revokeObjectURL(url);MAT.ui.toast('Afbeelding niet leesbaar');};img.src=url;};
+    sh.querySelector('#avatar-clear').onclick=function(){try{localStorage.removeItem('mat.avatar.'+me.id);}catch(e){}MAT.ui.closeSheet(true);MAT.render({keepScroll:true});};
   };
   MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
   MAT.act['prof.logout'] = function () { S().logout(); MAT.go('login'); };

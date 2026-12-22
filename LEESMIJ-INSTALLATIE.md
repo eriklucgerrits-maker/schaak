@@ -1,11 +1,9 @@
-# MAT 0.3.0 installeren vanaf deze computer
+# MAT 0.4.0 frontend-preview
 
-Dit is een **updatepakket**, geen volledige app. Maak eerst een back-up van de GitHub-repository.
+**Niet direct live publiceren** als je huidige GitHub al op 0.3.1 staat: dit pakket is op de aangeleverde 0.3.0 gebaseerd en kan nieuwere wijzigingen overschrijven. Maak eerst een back-up.
 
-1. Pak het zipbestand uit.
-2. Open `https://github.com/eriklucgerrits-maker/schaak` en upload de bestanden uit dit pakket met behoud van de mappenstructuur (`js/`, `css/`, `docs/`). Commit op `main`.
-3. Laat alle bestaande andere bestanden op GitHub staan, met name `config.js`, `server.json`, `js/rules.js`, `js/referee.js`, `js/store-pb.js`, `js/i18n.js`, `js/store.js` en de iconen.
-4. Wacht tot GitHub Pages is gepubliceerd. Open `https://eriklucgerrits-maker.github.io/schaak/` opnieuw. Bij een oude weergave: sluit de iPhone-webapp en open hem opnieuw.
-5. Test login, zetten, slaan, overslaan, instellingen, opnieuw openen en serververbinding.
+Om te testen: maak een aparte GitHub-branch of testkopie van de bestaande app, vervang daarin alleen de bestanden in dit pakket met behoud van mappenstructuur, en laat alle overige bestanden staan. Upload nooit `pb_data`, `.mat_secret`, tokens of tunnelgegevens.
 
-PocketBase op de iMac hoeft voor deze frontend-update niet te worden herstart. Upload **nooit** `.mat_secret`, `pb_data`, tokens of tunnelconfiguratie.
+Test op iPhone: aantikken om te zetten, slepen om te draaien, knijpen om te zoomen, herstelknop, wisselen van design, foto kiezen, een slag en Overslaan. Controleer dat de server en alle zetten blijven werken.
+
+Serverwerk (presence, push, admin, gedeelde avatars) vereist aanvullende PocketBase-bestanden.

@@ -11,7 +11,7 @@
  function overlay(board,move){
    close();var s=read();if(!move.captured||s.effects==='off'||(s.effects==='special'&&move.flags!=='e'&&!move.promotion))return null;
    var el=document.createElement('div');el.className='cinematic-hud';el.setAttribute('aria-live','polite');
-   el.innerHTML='<div class="cinematic-label"><span class="cinematic-kicker">MAT / CINEMATIC</span><strong>SLAG</strong></div><button type="button" class="cinematic-skip">Overslaan</button><div class="cinematic-progress"></div>';
+   el.innerHTML='<div class="battle-scene" aria-hidden="true"><span class="battle-sword sword-left">⚔</span><span class="battle-impact">✦</span><span class="battle-sword sword-right">⚔</span><span class="battle-shards">✧ ✦ ✧</span></div><div class="cinematic-label"><span class="cinematic-kicker">MAT / CINEMATIC</span><strong>SLAG</strong></div><button type="button" class="cinematic-skip">Overslaan</button><div class="cinematic-progress"></div>';
    board.el.appendChild(el);current=el;
    var btn=el.querySelector('button');btn.addEventListener('click',function(){if(board.skipAnimation)board.skipAnimation();close();});
    requestAnimationFrame(function(){el.classList.add('visible');});return el;

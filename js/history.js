@@ -2,6 +2,7 @@
 (function () {
   window.MAT = window.MAT || {};
   window.MAT.HISTORY = [
+    { version:'0.4.0', date:'2026-12-22', nl:'Eerste interactieve 3D-camera, drie materiaalstijlen, lokale profielfoto en experimentele gevechtsscène.', en:'Interactive 3D camera, three material styles, local profile picture and experimental battle scene.' },
     { version: '0.3.0', date: '2026-12-22', nl: 'Cinematic Chess: acht 3D-effecten, overslaan en instellingen.', en: 'Cinematic Chess: eight 3D effects, skip and settings.' },
     { version: '0.2.1', date: '2026-12-22',
       nl: 'De app kan nu ook vanaf een vast adres op GitHub Pages draaien. Hij leest het actuele serveradres uit server.json en schakelt vanzelf over als het tunneladres wijzigt.',

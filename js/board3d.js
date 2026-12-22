@@ -143,7 +143,7 @@
   function Board(container, opt) {
     opt = opt || {};
     this.el = container; this.onTap = opt.onTap || function () {};
-    this.orientation = 'w'; this.state = { pieces: [], targets: [], selected: null, last: null, check: null };
+    this.yawOffset = 0; this.pitch = 55 * Math.PI / 180; this.distance = 15; this.design = 'obsidian'; this.orientation = 'w'; this.state = { pieces: [], targets: [], selected: null, last: null, check: null };
     this.pieces = []; this.fx = []; this.anim = null; this.raf = 0; this._victimAnim = null; this._timers = []; this._destroyed = false;
     var cv = this.cv = document.createElement('canvas'); cv.className = 'b3-canvas'; cv.setAttribute('aria-label', 'Schaakbord');
     var lab = this.labels = document.createElement('div'); lab.className = 'b3-labels'; lab.setAttribute('aria-hidden', 'true');
@@ -153,13 +153,28 @@
     this._initGL();
     var self = this;
     this._ro = new ResizeObserver(function () { self.resize(); }); this._ro.observe(container);
-    var down = null;
-    cv.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
-    cv.addEventListener('pointerup', function (e) {
-      if (!down) return; var d = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
-      if (d > 12) return;
-      var sq = self.pick(e.clientX, e.clientY); if (sq) self.onTap(sq);
+    var touches = new Map(), gesture = false, pinchDist = 0;
+    cv.addEventListener('pointerdown', function (e) { touches.set(e.pointerId, {x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY}); gesture = touches.size > 1; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+    cv.addEventListener('pointermove', function (e) {
+      var t = touches.get(e.pointerId); if (!t) return;
+      var dx = e.clientX-t.x, dy = e.clientY-t.y;
+      if (touches.size === 1) {
+        if (Math.hypot(e.clientX-t.sx,e.clientY-t.sy)>9) gesture=true;
+        if (gesture) { self.yawOffset += dx*.009; self.pitch = Math.max(.36,Math.min(1.36,self.pitch+dy*.006)); self._camera(); self._labels(); self.draw(); }
+      } else if (touches.size === 2) {
+        gesture=true; var other=Array.from(touches.entries()).find(function(a){return a[0]!==e.pointerId;})[1];
+        var dist=Math.hypot(e.clientX-other.x,e.clientY-other.y);
+        if (pinchDist) self.distance=Math.max(10,Math.min(24,self.distance*pinchDist/Math.max(1,dist)));
+        pinchDist=dist; self._camera();self._labels();self.draw();
+      }
+      t.x=e.clientX;t.y=e.clientY;
     });
+    cv.addEventListener('pointerup', function (e) {
+      var t=touches.get(e.pointerId), isTap=t && !gesture && touches.size===1 && Math.hypot(e.clientX-t.sx,e.clientY-t.sy)<9;
+      touches.delete(e.pointerId);if (!touches.size) {gesture=false;pinchDist=0;} else if(touches.size===1) pinchDist=0;
+      if (isTap) {var sq=self.pick(e.clientX,e.clientY);if(sq)self.onTap(sq);}
+    });
+    cv.addEventListener('pointercancel', function(e){touches.delete(e.pointerId);gesture=false;pinchDist=0;});
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); self.lost = true; });
     cv.addEventListener('webglcontextrestored', function () { self.lost = false; self._initGL(); self.resize(); });
     this.resize();
@@ -187,8 +202,8 @@
     this._camera(); this._labels(); this.draw();
   };
   Board.prototype._camera = function () {
-    var asp = this.cssW / this.cssH, el = 55 * Math.PI / 180, d = 15, sgn = this.orientation === 'w' ? 1 : -1;
-    var eye = [0, Math.sin(el) * d, Math.cos(el) * d * sgn];
+    var asp = this.cssW / this.cssH, el = this.pitch, d = this.distance, sgn = this.orientation === 'w' ? 1 : -1;
+    var angle = this.yawOffset + (sgn < 0 ? Math.PI : 0); var eye = [Math.sin(angle)*Math.cos(el)*d, Math.sin(el)*d, Math.cos(angle)*Math.cos(el)*d];
     this.eye = eye;
     var P = persp(26 * Math.PI / 180, asp, 1, 60), V = lookAt(eye, [0, 0, 0], [0, 1, 0]);
     var PV = mul(P, V), pts = [], mx = Infinity, Mx = -Infinity, my = Infinity, My = -Infinity;
@@ -209,6 +224,8 @@
     }
     this.labels.innerHTML = html;
   };
+  Board.prototype.setDesign = function (d) { this.design = ['obsidian','marble','royal'].indexOf(d)>=0?d:'obsidian'; this.draw(); };
+  Board.prototype.resetCamera = function () { this.yawOffset=0;this.pitch=55*Math.PI/180;this.distance=15;this._camera();this._labels();this.draw(); };
   Board.prototype.setOrientation = function (o) { if (o !== this.orientation) { this.orientation = o; this._camera(); this._labels(); this.draw(); } };
 
   /* state: {pieces:[{sq,type,color}], targets:[{sq,capture}], selected, last:{from,to}, check} */
@@ -276,7 +293,7 @@
     var st = this.state;
     for (var i = 0; i < this.pieces.length; i++) {
       var p = this.pieces[i]; if (p.hidden || p.s <= 0.001) continue;
-      var mt = p.color === 'w' ? MAT_IVORY : MAT_OBS, lift = (st.selected === p.sq && !this.anim) ? 0.14 : 0;
+      var mt = this.design === 'marble' ? (p.color === 'w' ? {c:[.96,.95,.92],spec:.55,shin:60,rim:.1} : {c:[.22,.26,.30],spec:.65,shin:45,rim:.15}) : this.design === 'royal' ? (p.color === 'w' ? {c:[.94,.77,.43],spec:.9,shin:85,rim:.32} : {c:[.12,.21,.32],spec:.9,shin:80,rim:.5}) : (p.color === 'w' ? MAT_IVORY : MAT_OBS), lift = (st.selected === p.sq && !this.anim) ? 0.14 : 0;
       var face = (p.color === 'w' ? 0 : Math.PI) + (p.type === 'n' ? (p.color === 'w' ? Math.PI / 2 : -Math.PI / 2) : 0) + p.ry;
       this._draw1(p.type, model(p.x, p.y + lift, p.z, 0, face, 0, 1.12 * p.s), mt.c, { spec: mt.spec, shin: mt.shin, rim: mt.rim });
     }
@@ -372,8 +389,9 @@
     var self = this;
     return new Promise(function (resolve) {
       if (self.failed || self._destroyed) { if (!self._destroyed) self.set(next); return resolve(); }
-      var finished = false;
-      function done() { if (finished) return; finished = true; self.skipAnimation = null; self.anim = null; self.fx = []; self._victimAnim = null; if (!self._destroyed) self.set(next); resolve(); }
+      var finished = false, originalDistance = self.distance;
+      if (mv.captured && !reduced) { self.distance=Math.max(10,self.distance*.83);self._camera();self._labels(); }
+      function done() { if (finished) return; finished = true; self.skipAnimation = null; self.distance=originalDistance; if(!self._destroyed && !self.failed){self._camera();self._labels();} self.anim = null; self.fx = []; self._victimAnim = null; if (!self._destroyed) self.set(next); resolve(); }
       var mover = self.pieces.find(function (p) { return p.sq === mv.from; });
       if (!mover || reduced) return done();
       var capSq = mv.flags === 'e' ? mv.to[0] + mv.from[1] : (mv.captured ? mv.to : null);
