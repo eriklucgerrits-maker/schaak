@@ -2,6 +2,12 @@
 (function () {
   window.MAT = window.MAT || {};
   window.MAT.HISTORY = [
+    { version: '0.2.1', date: '2026-12-22',
+      nl: 'De app kan nu ook vanaf een vast adres op GitHub Pages draaien. Hij leest het actuele serveradres uit server.json en schakelt vanzelf over als het tunneladres wijzigt.',
+      en: 'The app can now run from a fixed GitHub Pages address. It reads the current server address from server.json and switches automatically when the tunnel address changes.' },
+    { version: '0.2.0', date: '2026-12-22',
+      nl: 'Spelen tussen iPhones via PocketBase op de iMac. De server is de scheidsrechter (beurt, regels, één partij per tegenstander, remise, rating). Pincode-controle met blokkade op de server.',
+      en: 'Play between iPhones via PocketBase on the iMac. The server is the referee (turn, rules, one game per opponent, draws, rating). PIN check with lockout on the server.' },
     { version: '0.1.0', date: '2026-12-22',
       nl: 'Eerste versie: inloggen met pincode, overzicht, uitdagen, 3D-bord met volledige schaakregels, oefencomputer, remise en opgeven, rating (demo-modus).',
       en: 'First version: PIN login, overview, challenges, 3D board with full chess rules, practice computer, draw and resign, rating (demo mode).' }
