@@ -343,7 +343,8 @@
     for (i = 0; i < this.pieces.length; i++) { p = this.pieces[i]; if (p.hidden || p.y < -0.05) continue; this._draw1('disc', flatM(p.x + 0.06, 0.063, p.z + 0.05, 0.46 * p.s), [0, 0, 0], { mode: 1, a: 0.55 }); }
     if (st.last) [st.last.from, st.last.to].forEach(function (sq) { var xz = sqXZ(sq); this._draw1('box', boxM(xz[0], 0.062, xz[1], 1, 0.002, 1), AMBER, { mode: -1, a: 0.2 }); }, this);
     if (st.selected) { var xs = sqXZ(st.selected); this._draw1('box', boxM(xs[0], 0.064, xs[1], 1, 0.002, 1), AMBER, { mode: -1, a: 0.38 }); }
-    if (st.check) { var xc = sqXZ(st.check); this._draw1('disc', flatM(xc[0], 0.066, xc[1], 0.62), RED, { mode: 1, a: 0.85 }); }
+    if (st.hint) { [st.hint.from, st.hint.to].forEach(function (sq, hi) { var xh = sqXZ(sq); this._draw1('box', boxM(xh[0], 0.065, xh[1], 1, 0.002, 1), [0.36, 0.84, 0.58], { mode: -1, a: hi ? 0.5 : 0.3 }); }, this); var xt2 = sqXZ(st.hint.to); this._draw1('ring', flatM(xt2[0], 0.072, xt2[1], 1), [0.5, 1, 0.7], { mode: -1, a: 0.95 }); }
+      if (st.check) { var xc = sqXZ(st.check); this._draw1('disc', flatM(xc[0], 0.066, xc[1], 0.62), RED, { mode: 1, a: 0.85 }); }
     (st.targets || []).forEach(function (tg) {
       var xt = sqXZ(tg.sq);
       if (tg.capture) this._draw1('ring', flatM(xt[0], 0.07, xt[1], 1), AMBER, { mode: -1, a: 0.85 });
@@ -429,13 +430,18 @@
   var DS = 1.15, DD = 2.0, SW = 1.3;                                           /* schaal van de stukken, afstand tussen de twee */
   /* st = hoek (graden) waar het zwaard begint, gemeten vanuit het midden van het beeld: 0 = rechts, 90 = boven, 180 = links */
   var CUTS = [
-    { id: 'dwars', label: 'DWARSSLAG', st: [0] },
-    { id: 'kloof', label: 'KLOOF', st: [90] },
-    { id: 'schuinL', label: 'SCHUINE HOUW', st: [140] },
-    { id: 'schuinR', label: 'SCHUINE HOUW', st: [40] },
-    { id: 'opwaarts', label: 'OPWAARTSE HOUW', st: [-140] },
-    { id: 'kruis', label: 'KRUISSLAG', st: [40, 140] }
-  ];
+      { id: 'dwars', label: 'DWARSSLAG', st: [0] },
+      { id: 'kloof', label: 'KLOOF', st: [90] },
+      { id: 'schuinL', label: 'SCHOUDERHOUW', st: [140] },
+      { id: 'schuinR', label: 'SCHUINE HOUW', st: [40] },
+      { id: 'opwaarts', label: 'OPWAARTSE HOUW', st: [-140] },
+      { id: 'kruis', label: 'KRUISSLAG', st: [40, 140] },
+      { id: 'kop', label: 'ONTHOOFDING', st: [0], y: 0.8, heavy: true }
+    ];
+    /* 0.9.4: elk stuk heeft zijn eigen houw (geen toeval meer): pion schuin, paard dwars door het middel, loper schuin van schouder naar heup,
+       toren recht van boven, dame een kruisslag, koning een zware klap door de nek (onthoofding). */
+    var CUT_BY = { p: 'schuinR', n: 'dwars', b: 'schuinL', r: 'kloof', q: 'kruis', k: 'kop' };
+    function cutFor(vt) { var id = CUT_BY[vt] || 'dwars', k; for (k = 0; k < CUTS.length; k++) if (CUTS[k].id === id) return CUTS[k]; return CUTS[0]; }
   function vadd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
   function vmul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
   function vlerp(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
@@ -496,9 +502,9 @@
 
   Board.prototype._startDuel = function (mover, victim, mv, seed, speed, rnd, done) {
     var self = this, vt = victim.type, at = mover.type;
-    var cut = vt === 'q' ? CUTS[5] : vt === 'k' ? CUTS[1] : CUTS[(seed >>> 0) % 5];
-    var Hv = PH[vt] * DS, Ha = PH[at] * DS, yc = Hv * 0.5, faceV = vt === 'n' ? Math.PI : 0, faceA = 0;
-    var Ap = [0, 0, DD], cM = [0, PH[vt] * 0.5, 0], Cw = [0, yc, 0], E1 = [0, Math.max(0.5, Ha * 0.9), DD + 0.12];
+    var cut = cutFor(vt), cy = cut.y || 0.5;
+    var Hv = PH[vt] * DS, Ha = PH[at] * DS, yc = Hv * cy, faceV = vt === 'n' ? Math.PI : 0, faceA = 0;
+    var Ap = [0, 0, DD], cM = [0, PH[vt] * cy, 0], Cw = [0, yc, 0], E1 = [0, Math.max(0.5, Ha * 0.9), DD + 0.12];
     var f = norm(sub(Cw, E1)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
     var strikes = cut.st.map(function (deg) {
       var th = deg * Math.PI / 180;
@@ -508,7 +514,7 @@
     /* punten rond het stuk waarmee de grond wordt geraakt (meshruimte) */
     var pts = [], lv = [[0.02, 0.33], [0.2 * PH[vt], 0.22], [0.5 * PH[vt], 0.16], [0.8 * PH[vt], 0.14], [0.97 * PH[vt], 0.08]], i, j, m;
     for (i = 0; i < lv.length; i++) { pts.push([0, lv[i][0], 0]); for (m = 1; m <= 2; m++) for (j = 0; j < 16; j++) pts.push([Math.cos(j * 0.3927) * lv[i][1] * m / 2, lv[i][0], Math.sin(j * 0.3927) * lv[i][1] * m / 2]); }
-    var D = this._duel = { speed: speed || 1, ts: 0, realT: 0, last: performance.now(), hitRealT: null, shake: 0, glint: 0, over: false, done: done, rnd: rnd, cut: cut, vt: vt, at: at, color: victim.color, acolor: mover.color,
+    var D = this._duel = { speed: speed || 1, ts: 0, realT: 0, last: performance.now(), hitRealT: null, shake: 0, glint: 0, over: false, done: done, rnd: rnd, cut: cut, heavy: !!cut.heavy, vt: vt, at: at, color: victim.color, acolor: mover.color,
       faceV: faceV, faceA: faceA, Ap: Ap, cM: cM, Cw: Cw, E1: E1, f: f, r: r, u: u, Dh: 1.1, strikes: strikes, tOut: 1e9, attVis: 1, pts: pts, ended: false,
       parts: [{ planes: [], pos: vadd([0, 0, 0], vmul(m3v(m3ry(faceV), cM), DS)), R: [1, 0, 0, 0, 1, 0, 0, 0, 1], v: [0, 0, 0], w: [0, 0, 0] }] };
     this.anim = null; this.fx = []; this._victimAnim = null;
@@ -519,7 +525,7 @@
   };
   Board.prototype._duelHit = function (i) {
     var D = this._duel, S = D.strikes[i], self = this, last = i === D.strikes.length - 1, el = this._cine, rnd = D.rnd;
-    S.hit = true; S.hitTs = D.ts; D.hitRealT = D.realT; D.shake = last ? 0.075 : 0.05; D.glint = 1;
+    S.hit = true; S.hitTs = D.ts; D.hitRealT = D.realT; D.shake = D.heavy ? 0.12 : (last ? 0.075 : 0.05); D.glint = 1;
     if (i + 1 < D.strikes.length) D.strikes[i + 1].ts = D.ts + 0.45; else D.tOut = D.ts + 0.7;
     var nw = S.n, dw = S.d, np = [], up3 = [0, 1, 0];
     D.parts.forEach(function (p) {
@@ -533,7 +539,7 @@
       });
     });
     D.parts = np;
-    for (var k = 0; k < 70; k++) {
+    for (var k = 0, kn = D.heavy ? 130 : 70; k < kn; k++) {
       var a = (rnd() - 0.5) * 0.7, b = (rnd() - 0.5) * 0.4, sg2 = rnd() < 0.5 ? 1 : -1, sp = 0.8 + rnd() * 2.6, s0 = 0.02 + rnd() * 0.03;
       var pos = vadd(D.Cw, vadd(vmul(dw, a), vmul(D.f, b))), vel = vadd(vmul(nw, sg2 * sp * 0.7), vadd(vmul(dw, -sp * 0.5 * (rnd() - 0.2)), [0, 0.8 + rnd() * 1.6, 0]));
       this.fx.push({ kind: 'shard', spark: true, color: 'w', g: 3.2, x: pos[0], y: pos[1], z: pos[2], vx: vel[0], vy: vel[1], vz: vel[2], rx: rnd() * 6, ry: rnd() * 6, rz: rnd() * 6, sx: 9, sy: 9, sz: 9, s: s0, s0: s0, age: 0, life: 0.7 + rnd() * 0.7 });
@@ -575,7 +581,7 @@
     var gl = this.gl, u = this.u, dtReal = Math.min(0.08, Math.max(0, (now - D.last) / 1000)); D.last = now;
     if (this._fixedDt != null) dtReal = this._fixedDt;
     D.realT += dtReal;
-    var slow = 1; if (D.hitRealT != null) { var rt = D.realT - D.hitRealT; slow = rt < 0.1 ? 0.08 : rt < 0.42 ? 0.08 + 0.92 * sm((rt - 0.1) / 0.32) : 1; }
+    var slow = 1; if (D.hitRealT != null) { var rt = D.realT - D.hitRealT, hs = D.heavy ? 1.7 : 1; slow = rt < 0.1 * hs ? 0.07 : rt < 0.42 * hs ? 0.07 + 0.93 * sm((rt - 0.1 * hs) / (0.32 * hs)) : 1; }
     this._duelStep(this._duelHold ? 0 : dtReal * slow / D.speed);
     if (D.over) return;
     var asp = this.cssW / this.cssH, cam = duelCam(D, D.ts), fov = cam.fov * Math.PI / 180 * (asp < 1 ? 1 + (1 - asp) * 0.32 : 1), E = cam.E.slice();

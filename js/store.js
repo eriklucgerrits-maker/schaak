@@ -53,6 +53,13 @@
     if (W && B) F.applyRating(g, W, B);
   }
 
+  /* 0.9.3: partijen waarvan de tijd voor de zet om is, worden beëindigd zodra ze worden bekeken of opgevraagd */
+  function sweep(db) {
+    var changed = false, now = U.now();
+    db.games.forEach(function (g) { if (g.status === 'active' && F.expire(g, now)) { afterFinish(db, g); changed = true; } });
+    if (changed) save(db, true);
+    return changed;
+  }
   var store = {
     mode: 'demo',
     init: function () { load(); return Promise.resolve(); },
@@ -81,19 +88,20 @@
     games: {
       list: function () {
         var me = meId(); if (!me) return [];
-        return load().games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; });
+        var db = load(); sweep(db);
+        return db.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; });
       },
-      get: function (id) { var g = find(load(), id); return g ? clone(g) : null; },
+      get: function (id) { var db = load(); sweep(db); var g = find(db, id); return g ? clone(g) : null; },
       activeWith: function (oppId) { var me = meId(), db = load(); var gid = db.pairs[F.pairKey(me, oppId)]; return gid ? find(db, gid) || null : null; },
       /* color: 'w'|'b'|'r' (kleur van de uitdager). Tegen 'cpu' start de partij meteen. */
-      challenge: async function (oppId, color, level) {
+      challenge: async function (oppId, color, level, game, opts) {
         var me = meId(); if (!me) throw err('auth');
         if (oppId === me) throw err('self');
         var db = load();
         if (oppId !== 'cpu' && !db.users.some(function (u) { return u.id === oppId; })) throw err('no_user');
         var key = F.pairKey(me, oppId);
         if (db.pairs[key]) throw err('pair_busy', { gameId: db.pairs[key] });
-        var g = F.newGame(U.uid('g'), me, oppId, color, level, U.now());
+        var g = F.newGame(U.uid('g'), me, oppId, color, level, U.now(), undefined, opts);
         db.pairs[key] = g.id; db.games.push(g); save(db);
         return clone(g);
       },
@@ -115,6 +123,18 @@
         if (g.status === 'finished') afterFinish(db, g);
         save(db); return clone(g);
       },
+      /* zet terugnemen: tegen de computer meteen, tegen een speler met toestemming van de ander */
+      requestTakeback: async function (gid) {
+        var me = meId(), db = load(), g = find(db, gid);
+        var r = F.requestTakeback(g, me, U.now()); save(db);
+        return { cpu: r.cpu, accepted: r.accepted, game: clone(g) };
+      },
+      answerTakeback: async function (gid, accept) {
+        var me = meId(), db = load(), g = find(db, gid);
+        F.answerTakeback(g, me, accept, U.now()); save(db); return clone(g);
+      },
+      /* tijd per zet: { tpm, turn, deadline, left } of null als er geen klok loopt */
+      clock: function (g) { return F.clock(g, U.now()); },
       resign: async function (gid) {
         var me = meId(), db = load(), g = find(db, gid);
         F.resign(g, me, U.now()); afterFinish(db, g);
@@ -129,12 +149,14 @@
         var db = load(), g = find(db, gid);
         if (!g || g.status !== 'active') throw err('not_active');
         if (asCpu && g.w !== me && g.b !== me) throw err('forbidden');
+        if (F.expire(g, U.now())) { afterFinish(db, g); save(db); throw err('timeout'); } /* de tijd was al om: dat wordt nu vastgelegd */
         var m = F.move(g, asCpu ? 'cpu' : me, uci, expectedPly, U.now());
         if (g.status === 'finished') afterFinish(db, g);
         save(db);
         return { move: m, game: clone(g) };
       }
     },
+    now: function () { return U.now(); },
     stats: function (uid) { return F.stats(load().games, uid); },
     resetDemo: function () { var me = store.me(); if (!me || me.role !== 'admin') throw err('forbidden'); localStorage.removeItem(KEY); load(); emit({ type: 'local' }); },
     _db: load

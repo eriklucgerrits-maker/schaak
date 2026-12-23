@@ -159,9 +159,9 @@
   };
 
   /* ================= NIEUWE PARTIJ ================= */
-  var NEW = { opp: null, color: 'r', level: 1, game: 'chess' };
+  var NEW = { opp: null, color: 'r', level: 1, game: 'chess', tpm: 0 };
   function seg(name, opts, val) {
-    return '<div class="segment" role="radiogroup">' + opts.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (o[0] == val) + '" class="seg' + (o[0] == val ? ' on' : '') + '" data-act="new.set" data-k="' + name + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    return '<div class="segment' + (opts.length > 3 ? ' seg-many' : '') + '" role="radiogroup">' + opts.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (o[0] == val) + '" class="seg' + (o[0] == val ? ' on' : '') + '" data-act="new.set" data-k="' + name + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
   }
   MAT.routes['new'] = {
     html: function (r) {
@@ -178,7 +178,8 @@
       h += '</div>';
       h += '<h2 class="h-section">' + t('new.color') + '</h2>' + seg('color', [['w', t('new.white')], ['r', t('new.random')], ['b', t('new.black')]], NEW.color);
       if (NEW.opp === 'cpu') h += '<h2 class="h-section">' + t('new.level') + '</h2>' + seg('level', [[1, t('lvl.1')], [2, t('lvl.2')], [3, t('lvl.3')]], NEW.level);
-      h += '<div class="sticky-cta"><button type="button" class="btn btn-primary btn-block" data-act="new.go"' + (NEW.opp ? '' : ' aria-disabled="true"') + '>' + (NEW.opp === 'cpu' ? t('new.start') : t('new.send')) + '</button></div>';
+      if (gm === 'chess' && NEW.opp && NEW.opp !== 'cpu') h += '<h2 class="h-section">' + t('clock.title') + '</h2>' + seg('tpm', [[0, t('clock.0')], [300000, t('clock.300000')], [3600000, t('clock.3600000')], [86400000, t('clock.86400000')], [259200000, t('clock.259200000')]], NEW.tpm) + '<p class="fine">' + t('new.clockHint') + '</p>';
+        h += '<div class="sticky-cta"><button type="button" class="btn btn-primary btn-block" data-act="new.go"' + (NEW.opp ? '' : ' aria-disabled="true"') + '>' + (NEW.opp === 'cpu' ? t('new.start') : t('new.send')) + '</button></div>';
       return h;
     },
     mount: function () {
@@ -188,13 +189,13 @@
   };
   MAT.act['new.set'] = function (el) {
     var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
-    NEW[k] = k === 'level' ? parseInt(v, 10) : v;
+    NEW[k] = (k === 'level' || k === 'tpm') ? parseInt(v, 10) : v;
     var y = window.scrollY; document.querySelector('#view').innerHTML = '<div class="page page-new">' + MAT.routes['new'].html({ id: NEW.game }) + '</div>'; window.scrollTo(0, y);
   };
   MAT.act['new.go'] = async function () {
     if (!NEW.opp) { MAT.ui.toast(t('new.pick')); return; }
     try {
-      var g = await S().games.challenge(NEW.opp, NEW.color, NEW.level, NEW.game);
+      var g = await S().games.challenge(NEW.opp, NEW.color, NEW.level, NEW.game, { tpm: (NEW.game === 'chess' && NEW.opp !== 'cpu') ? NEW.tpm : 0 });
       var opp = NEW.opp; NEW.opp = null;
       if (opp === 'cpu') MAT.go('game/' + g.id); else { MAT.ui.toast(t('new.sent')); MAT.go('home'); }
     } catch (e) {
@@ -213,79 +214,126 @@
     return out; /* out.w = stukken die wit heeft geslagen */
   }
   function boardState() {
-    var r = GS.rules, pcs = [];
-    r.board().forEach(function (row) { row.forEach(function (p) { if (p) pcs.push({ sq: p.square, type: p.type, color: p.color }); }); });
-    var chk = null;
-    if (r.inCheck()) { var turn = r.turn(); pcs.forEach(function (p) { if (p.type === 'k' && p.color === turn) chk = p.sq; }); }
-    var targets = [];
-    if (GS.sel) { var seen = {}; r.moves({ square: GS.sel, verbose: true }).forEach(function (m) { if (seen[m.to]) return; seen[m.to] = 1; targets.push({ sq: m.to, capture: !!m.captured }); }); }
-    return { pieces: pcs, targets: targets, selected: GS.sel, last: GS.doc.last ? { from: GS.doc.last.from, to: GS.doc.last.to } : null, check: chk };
-  }
-  function load() {
+      var vw = GS.view != null, r = vw ? MAT.rules.replay(GS.doc.fen0, GS.doc.moves.slice(0, GS.view)) : GS.rules, pcs = [];
+      r.board().forEach(function (row) { row.forEach(function (p) { if (p) pcs.push({ sq: p.square, type: p.type, color: p.color }); }); });
+      var chk = null;
+      if (r.inCheck()) { var turn = r.turn(); pcs.forEach(function (p) { if (p.type === 'k' && p.color === turn) chk = p.sq; }); }
+      var targets = [], last = null;
+      if (!vw && GS.sel) { var seen = {}; r.moves({ square: GS.sel, verbose: true }).forEach(function (m) { if (seen[m.to]) return; seen[m.to] = 1; targets.push({ sq: m.to, capture: !!m.captured }); }); }
+      if (vw) { var hh = r.history({ verbose: true }), lm = hh.length ? hh[hh.length - 1] : null; last = lm ? { from: lm.from, to: lm.to } : null; }
+      else last = GS.doc.last ? { from: GS.doc.last.from, to: GS.doc.last.to } : null;
+      return { pieces: pcs, targets: targets, selected: vw ? null : GS.sel, last: last, check: chk, hint: (!vw && GS.hint) ? { from: GS.hint.from, to: GS.hint.to } : null };
+    }
+    function load() {
     var doc = S().games.get(GS.id);
     if (!doc) return false;
     GS.doc = doc; GS.rules = MAT.rules.replay(doc.fen0, doc.moves);
     GS.me = S().me().id; GS.mc = myColor(doc, GS.me); GS.oppId = oppOf(doc, GS.me); GS.opp = S().user(GS.oppId);
     return true;
   }
-  function playerRow(u, color, isMe) {
-    var doc = GS.doc, cap = capturedBy(GS.rules), active = doc.status === 'active' && turnOf(doc) === color;
-    var diff = cap.mat[color] - cap.mat[color === 'w' ? 'b' : 'w'];
-    var sub = u.id === 'cpu' ? lvlName(doc.level) : String(u.rating);
-    return avatar(u, active ? 'av-turn' : '') + '<div class="pr-main"><div class="pr-name">' + esc(isMe ? t('common.you') : u.name) + ' <span class="pr-rating">' + esc(sub) + '</span></div>' +
-      '<div class="pr-cap">' + cap[color].map(function (ty) { return MAT.pieceIcon(ty, color === 'w' ? 'b' : 'w'); }).join('') + (diff > 0 ? '<span class="pr-diff">+' + diff + '</span>' : '') + '</div></div>' +
-      (active ? '<span class="turn-dot" aria-hidden="true"></span>' : '');
-  }
-  function statusText() {
-    var d = GS.doc, r = GS.rules;
-    if (d.status === 'pending') return d.challenger === GS.me ? t('game.pending') : t('home.invitedYou', { name: esc(GS.opp.name) });
-    if (d.status === 'declined') return t('err.not_active');
-    if (d.status === 'finished') return overTitle() + ' · ' + t('reason.' + d.reason);
-    var mine = r.turn() === GS.mc, s = '';
-    if (r.inCheck()) s = '<b class="st-check">' + t('game.check') + '</b> ';
-    s += mine ? t('game.yourTurn') : (GS.oppId === 'cpu' ? t('game.thinking') : t('game.waitFor', { name: esc(GS.opp.name) }));
-    if (d.draw && d.draw.by === GS.me) s += '<span class="st-sub">' + t('game.drawSent', { name: esc(GS.opp.name) }) + '</span>';
-    var hint = r.status().hint;
-    if (hint && mine) s += '<span class="st-sub">' + t('game.hint.' + hint) + '</span>';
-    return s;
-  }
-  function overTitle() {
+  /* tijd per zet: resterende tijd leesbaar maken (dagen en uren, uren en minuten, minuten en seconden, seconden) */
+    function fmtLeft(ms) {
+      var s = Math.max(0, Math.ceil(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+      if (d >= 1) return t('clock.d', { n: d }) + ' ' + t('clock.h', { n: h });
+      if (h >= 1) return t('clock.h', { n: h }) + ' ' + t('clock.m', { n: m });
+      if (m >= 1) return t('clock.m', { n: m }) + ' ' + t('clock.s', { n: sec });
+      return t('clock.s', { n: sec });
+    }
+    function clockInfo() { var d = GS && GS.doc; return (d && d.status === 'active' && d.tpm > 0) ? S().games.clock(d) : null; }
+    function clockHtml(color) {
+      var c = clockInfo(); if (!c) return '';
+      if (c.turn !== color) return '<span class="pr-clock idle" data-clock="' + color + '">' + esc(t('clock.' + c.tpm)) + '</span>';
+      return '<span class="pr-clock' + (c.left < Math.min(600000, c.tpm * 0.1) ? ' low' : '') + '" data-clock="' + color + '" title="' + esc(t('clock.title')) + '">' + esc(fmtLeft(c.left)) + '</span>';
+    }
+    function tickClock() {
+      if (!GS) return; var c = clockInfo(); if (!c) return;
+      document.querySelectorAll('.page-game [data-clock]').forEach(function (el) {
+        if (el.getAttribute('data-clock') !== c.turn) return;
+        el.textContent = fmtLeft(c.left); el.classList.toggle('low', c.left < Math.min(600000, c.tpm * 0.1));
+      });
+      if (c.left <= 0 && !GS.clockDone) { GS.clockDone = true; try { if (S().refresh) S().refresh(); } catch (e) {} setTimeout(function () { if (GS) refresh(); }, 700); }
+    }
+    function playerRow(u, color, isMe) {
+      var doc = GS.doc, cap = capturedBy(GS.rules), active = doc.status === 'active' && turnOf(doc) === color;
+      var diff = cap.mat[color] - cap.mat[color === 'w' ? 'b' : 'w'];
+      var sub = u.id === 'cpu' ? lvlName(doc.level) : String(u.rating);
+      return avatar(u, active ? 'av-turn' : '') + '<div class="pr-main"><div class="pr-name">' + esc(isMe ? t('common.you') : u.name) + ' <span class="pr-rating">' + esc(sub) + '</span></div>' +
+        '<div class="pr-cap">' + cap[color].map(function (ty) { return MAT.pieceIcon(ty, color === 'w' ? 'b' : 'w'); }).join('') + (diff > 0 ? '<span class="pr-diff">+' + diff + '</span>' : '') + '</div></div>' +
+        clockHtml(color) + (active ? '<span class="turn-dot" aria-hidden="true"></span>' : '');
+    }
+    /* lijst met gespeelde zetten die je kunt doorlopen: tik op een zet om de stand daarna te zien; het bord tikken brengt je terug naar nu */
+    function movesStrip() {
+      var sans = GS.doc.sans || [], n = sans.length, cur = GS.view != null ? GS.view : n, h = '';
+      h += '<button type="button" class="mv-nav" data-act="game.view.prev" aria-label="' + esc(t('game.prevMove')) + '"' + (cur <= 0 ? ' disabled' : '') + '>' + I('back') + '</button>';
+      h += '<div class="mv-list" role="list">';
+      if (!n) h += '<span class="mv-empty">' + esc(t('game.noMoves')) + '</span>';
+      for (var i = 0; i < n; i++) {
+        if (i % 2 === 0) h += '<span class="mv-no">' + (i / 2 + 1) + '.</span>';
+        h += '<button type="button" role="listitem" class="mv' + (i + 1 === cur ? ' on' : '') + '" data-act="game.view" data-ply="' + (i + 1) + '">' + esc(sans[i]) + '</button>';
+      }
+      h += '</div>';
+      h += GS.view != null ? '<button type="button" class="mv-live" data-act="game.view.live">' + esc(t('game.live')) + '</button>' : '';
+      h += '<button type="button" class="mv-nav" data-act="game.view.next" aria-label="' + esc(t('game.nextMove')) + '"' + (cur >= n ? ' disabled' : '') + '>' + I('chevron') + '</button>';
+      return h;
+    }
+    function statusText() {
+      var d = GS.doc, r = GS.rules;
+      if (GS.view != null) return esc(t('game.viewing', { n: GS.view, m: d.moves.length }));
+      if (d.status === 'pending') return d.challenger === GS.me ? t('game.pending') : t('home.invitedYou', { name: esc(GS.opp.name) });
+      if (d.status === 'declined') return t('err.not_active');
+      if (d.status === 'finished') return overTitle() + ' · ' + t('reason.' + d.reason);
+      var mine = r.turn() === GS.mc, s = '';
+      if (r.inCheck()) s = '<b class="st-check">' + t('game.check') + '</b> ';
+      s += mine ? t('game.yourTurn') : (GS.oppId === 'cpu' ? t('game.thinking') : t('game.waitFor', { name: esc(GS.opp.name) }));
+      if (d.draw && d.draw.by === GS.me) s += '<span class="st-sub">' + t('game.drawSent', { name: esc(GS.opp.name) }) + '</span>';
+      if (d.takeback && d.takeback.by === GS.me) s += '<span class="st-sub">' + t('game.takebackSent', { name: esc(GS.opp.name) }) + '</span>';
+      var hint = r.status().hint;
+      if (hint && mine) s += '<span class="st-sub">' + t('game.hint.' + hint) + '</span>';
+      if (GS.hint && mine) s += '<span class="st-sub st-tip"><b>' + esc(t('tip.on', { san: GS.hint.san })) + '</b>' + (GS.hint.why && GS.hint.why.length ? ' · ' + esc(GS.hint.why.join('. ')) : '') + '</span>';
+      if (GS.cpuNote && mine) s += '<span class="st-sub st-note">' + esc(t('game.cpuPlayed', { san: GS.cpuNote.san })) + (GS.cpuNote.text ? ': ' + esc(GS.cpuNote.text) : '') + '</span>';
+      return s;
+    }
+    function overTitle() {
     var d = GS.doc; if (d.result === '1/2-1/2') return t('over.draw');
     var win = (d.result === '1-0') === (GS.mc === 'w');
     return win ? t('over.win') : t('over.loss', { name: esc(GS.oppId === 'cpu' ? t('common.computer') : GS.opp.name) });
   }
   function actions() {
-    var d = GS.doc;
-    if (d.status === 'pending') {
-      if (d.challenger === GS.me) return '<button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.withdraw') + '</button>';
-      return '<button type="button" class="btn btn-primary" data-act="game.respond" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.decline') + '</button>';
+      var d = GS.doc, rp = (GS.replay && GS.replay.ply === d.ply) ? '<button type="button" class="btn btn-ghost btn-sm" data-act="game.replay">' + I('refresh') + '<span>' + t('game.replay') + '</span></button>' : '';
+      if (d.status === 'pending') {
+        if (d.challenger === GS.me) return '<button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.withdraw') + '</button>';
+        return '<button type="button" class="btn btn-primary" data-act="game.respond" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.decline') + '</button>';
+      }
+      if (d.status === 'finished') return rp + '<button type="button" class="btn btn-primary" data-act="game.rematch">' + t('over.rematch') + '</button><a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
+      if (d.status !== 'active') return '<a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
+      var tip = (GS.oppId === 'cpu' && GS.view == null && GS.rules.turn() === GS.mc && !GS.busy) ? '<button type="button" class="btn btn-ghost btn-sm" data-act="game.tip">' + I('info') + '<span>' + t(GS.hint ? 'tip.hide' : 'tip.button') + '</span></button>' : '';
+      return rp + tip;
     }
-    if (d.status === 'finished') return '<button type="button" class="btn btn-primary" data-act="game.rematch">' + t('over.rematch') + '</button><a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
-    if (d.status !== 'active') return '<a class="btn btn-ghost" href="#/home">' + t('over.home') + '</a>';
-    return '';
-  }
-  function paint() {
-    var root = document.querySelector('.page-game'); if (!root || !GS) return;
-    var top = GS.mc === 'b' ? 'w' : 'b';
-    root.querySelector('#g-title').textContent = GS.oppId === 'cpu' ? t('common.computer') + ' · ' + lvlName(GS.doc.level) : t('game.vs', { name: GS.opp.name });
-    root.querySelector('#g-opp').innerHTML = playerRow(GS.opp, top, false);
-    root.querySelector('#g-me').innerHTML = playerRow(S().user(GS.me), GS.mc || 'w', true);
-    root.querySelector('#g-status').innerHTML = statusText();
-    root.querySelector('#g-actions').innerHTML = actions();
-  }
-  function refresh() {
+    function paint() {
+      var root = document.querySelector('.page-game'); if (!root || !GS) return;
+      var top = GS.mc === 'b' ? 'w' : 'b';
+      root.querySelector('#g-title').textContent = GS.oppId === 'cpu' ? t('common.computer') + ' · ' + lvlName(GS.doc.level) : t('game.vs', { name: GS.opp.name });
+      root.querySelector('#g-opp').innerHTML = playerRow(GS.opp, top, false);
+      root.querySelector('#g-me').innerHTML = playerRow(S().user(GS.me), GS.mc || 'w', true);
+      var mvs = root.querySelector('#g-moves'); if (mvs) { mvs.innerHTML = movesStrip(); var on = mvs.querySelector('.mv.on'), lst = mvs.querySelector('.mv-list'); if (lst) { if (on) lst.scrollLeft = on.offsetLeft - lst.clientWidth / 2 + on.offsetWidth / 2; else lst.scrollLeft = lst.scrollWidth; } }
+      root.querySelector('#g-status').innerHTML = statusText();
+      root.querySelector('#g-actions').innerHTML = actions();
+    }
+    function refresh() {
     if (!GS || !load()) { MAT.go('home'); return; }
     GS.board.setOrientation(GS.mc || 'w');
     if (GS.sel && GS.rules.turn() !== GS.mc) GS.sel = null;
     GS.board.set(boardState()); paint(); afterRefresh();
   }
   function afterRefresh() {
-    var d = GS.doc;
-    if (d.status === 'active' && d.draw && d.draw.by !== GS.me && GS.drawSeen !== d.draw.ply + ':' + d.draw.by) { GS.drawSeen = d.draw.ply + ':' + d.draw.by; showDrawIncoming(); }
-    if (d.status === 'finished') { var k = 'mat.seen.' + d.id; var seen = false; try { seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch (e) {} if (!seen && !GS.busy) setTimeout(showOver, 250); }
-    scheduleCpu();
-  }
-  function scheduleCpu() {
+      var d = GS.doc;
+      if (d.status === 'active' && d.draw && d.draw.by !== GS.me && GS.drawSeen !== d.draw.ply + ':' + d.draw.by) { GS.drawSeen = d.draw.ply + ':' + d.draw.by; showDrawIncoming(); }
+      if (d.status === 'active' && d.takeback && d.takeback.by !== GS.me && GS.tbSeen !== d.takeback.by + ':' + d.takeback.ply + ':' + d.takeback.at) { GS.tbSeen = d.takeback.by + ':' + d.takeback.ply + ':' + d.takeback.at; showTakebackIncoming(); }
+      if (d.status === 'active' && d.takebackDeclined === GS.me && GS.tbDenySeen !== d.updated) { GS.tbDenySeen = d.updated; MAT.ui.toast(t('game.takebackDenied', { name: GS.opp.name })); }
+      if (d.status === 'finished') { var k = 'mat.seen.' + d.id; var seen = false; try { seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch (e) {} if (!seen && !GS.busy) setTimeout(showOver, 250); }
+      scheduleCpu();
+    }
+    function scheduleCpu() {
     var d = GS.doc;
     if (GS.oppId !== 'cpu' || d.status !== 'active' || GS.busy || GS.rules.turn() === GS.mc || GS.cpuT) return;
     GS.cpuT = setTimeout(async function () {
@@ -294,31 +342,38 @@
       try {
         await MAT.util.sleep(30);
         var uci = MAT.engine.bestMove(GS.rules, d.level, MAT.util.hash(d.id + ':' + d.ply));
-        var res = await S().moves.submit(d.id, uci, d.ply, true);
+        var res = await S().moves.submit(d.id, uci, d.ply, true); GS.cpuNote = cpuNote(d.fen, uci, res);
         await playOut(res);
       } catch (e) { console.error(e); MAT.ui.toast(errMsg(e)); }
       GS && (GS.busy = false); GS && refresh();
     }, 420);
   }
-  async function playOut(res) {
-    var prevDoc = GS.doc; GS.doc = res.game; GS.rules = MAT.rules.replay(res.game.fen0, res.game.moves);
-    var next = boardState(); GS.doc = prevDoc;
-    var seed = MAT.util.hash(res.game.id + ':' + res.game.ply);
-    var hud = MAT.cinematic.overlay(GS.board, res.move);
-    var settings = MAT.cinematic.read();
-    if (settings.effects === 'off' || (settings.effects === 'special' && res.move.flags !== 'e' && !res.move.promotion)) {
-      GS.board.set(next);
-    } else {
-      await GS.board.animateMove(res.move, next, seed, settings.speed === 'fast' ? .6 : settings.speed === 'cinematic' ? 1.55 : 1);
+  /* Uitleg van de zet van de computer (feiten uit de stelling), bv. "Pf3: Brengt een stuk in het spel" */
+    function cpuNote(fenBefore, uci, res) {
+      try { var why = MAT.engine.explainText(MAT.engine.explain(fenBefore, uci)), sans = (res && res.game && res.game.sans) || []; return { san: sans.length ? sans[sans.length - 1] : uci, text: why.join('. ') }; } catch (e) { return null; }
     }
-    if (hud) { MAT.cinematic.close(); MAT.cinematic.sound(); }
-  }
-  async function doMove(from, to) {
+    async function playOut(res) {
+      var bs = GS.board.state || {}, before = { pieces: (bs.pieces || []).map(function (p) { return { sq: p.sq, type: p.type, color: p.color }; }), targets: [], selected: null, last: bs.last || null, check: bs.check || null, hint: null };
+      GS.view = null; GS.hint = null;
+      var prevDoc = GS.doc; GS.doc = res.game; GS.rules = MAT.rules.replay(res.game.fen0, res.game.moves);
+      var next = boardState(); GS.doc = prevDoc;
+      var seed = MAT.util.hash(res.game.id + ':' + res.game.ply), sans = res.game.sans || [], san = sans.length ? sans[sans.length - 1] : '';
+      var hud = MAT.cinematic.overlay(GS.board, res.move, san);
+      var settings = MAT.cinematic.read(), speed = settings.speed === 'fast' ? .6 : settings.speed === 'cinematic' ? 1.55 : 1;
+      if (settings.effects === 'off' || (settings.effects === 'special' && res.move.flags !== 'e' && !res.move.promotion)) {
+        GS.board.set(next);
+      } else {
+        await GS.board.animateMove(res.move, next, seed, speed);
+      }
+      if (hud) { MAT.cinematic.close(); MAT.cinematic.sound(); }
+      if (GS) GS.replay = hud ? { mv: res.move, san: san, before: before, next: next, seed: seed, speed: speed, ply: res.game.ply } : null;
+    }
+    async function doMove(from, to) {
     var opts = GS.rules.moves({ square: from, verbose: true }).filter(function (m) { return m.to === to; });
     if (!opts.length) return;
     var promo = null;
     if (opts.some(function (m) { return m.promotion; })) { promo = await askPromotion(GS.mc); if (!promo) return; }
-    GS.sel = null; GS.busy = true;
+    GS.sel = null; GS.hint = null; GS.cpuNote = null; GS.view = null; GS.busy = true;
     var uci = from + to + (promo || '');
     try { var res = await S().moves.submit(GS.id, uci, GS.doc.ply); await playOut(res); }
     catch (e) { MAT.ui.toast(errMsg(e)); }
@@ -335,6 +390,7 @@
   var lastNudge = 0;
   function onTap(sq) {
     if (!GS || GS.busy) return;
+      if (GS.view != null) { GS.view = null; GS.sel = null; refresh(); return; }
     var d = GS.doc, r = GS.rules;
     if (d.status !== 'active') { if (d.status === 'pending') MAT.ui.toast(t('game.pending')); return; }
     if (!GS.mc) return;
@@ -371,22 +427,73 @@
   chessRoute = {
     html: function () {
       return '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title" id="g-title"></h1><span class="tb-right"><button type="button" class="icon-btn" data-act="game.more" aria-label="' + t('common.more') + '">' + I('more') + '</button></span></header>' +
-        '<div class="game-layout"><div class="game-main"><div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="board-tools"><span>' + t('game.boardHelp') + '</span><button type="button" data-act="game.camera.reset">' + t('game.resetView') + '</button></div><div class="player-row" id="g-me"></div>' +
+        '<div class="game-layout"><div class="game-main"><div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="board-tools"><span>' + t('game.boardHelp') + '</span><button type="button" data-act="game.camera.reset">' + t('game.resetView') + '</button></div><div class="player-row" id="g-me"></div><div class="mvstrip" id="g-moves"></div>' +
         '<p class="g-status" id="g-status" aria-live="polite"></p><div class="g-actions" id="g-actions"></div></div>' +
         '<aside class="game-side"><section class="game-chat" id="g-chat" hidden></section></aside></div>';
     },
     mount: function (root, r) {
-      GS = { id: r.id, sel: null, busy: false, cpuT: 0 };
+      GS = { id: r.id, sel: null, busy: false, cpuT: 0, view: null, hint: null, cpuNote: null, replay: null, clockDone: false };
+        GS.clockT = setInterval(tickClock, 1000);
       if (!load()) { MAT.go('home'); return; }
       GS.board = MAT.board3d.create(root.querySelector('#g-board'), { onTap: onTap }); GS.board.setDesign(boardDesign());
       window.__MAT_BOARD = GS.board;
       refresh();
       if (MAT.chat && MAT.chat.mountInline && GS && GS.oppId !== 'cpu') { var cb = root.querySelector('#g-chat'); if (cb) { cb.hidden = false; MAT.chat.mountInline(cb, GS.oppId); } }
     },
-    update: function () { if (!GS || GS.busy) return; var prevPly = GS.doc.ply, d = S().games.get(GS.id); if (d && d.ply === prevPly + 1 && d.last) { GS.busy = true; var res = { game: d, move: d.last }; GS.sel = null; playOut(res).then(function () { if (GS) { GS.busy = false; refresh(); } }); } else refresh(); },
-    leave: function () { if (MAT.chat && MAT.chat.destroyInline) MAT.chat.destroyInline(); if (GS) { clearTimeout(GS.cpuT); if (MAT.cinematic) MAT.cinematic.close(); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
+    update: function () { if (!GS || GS.busy) return; var prevPly = GS.doc.ply, d = S().games.get(GS.id); if (GS.view == null && d && d.ply === prevPly + 1 && d.last) { GS.busy = true; var res = { game: d, move: d.last }; GS.sel = null; playOut(res).then(function () { if (GS) { GS.busy = false; refresh(); } }); } else refresh(); },
+    leave: function () { if (MAT.chat && MAT.chat.destroyInline) MAT.chat.destroyInline(); if (GS) { clearTimeout(GS.cpuT); clearInterval(GS.clockT); if (MAT.cinematic) MAT.cinematic.close(); if (GS.board) GS.board.destroy(); } GS = null; window.__MAT_BOARD = null; }
   };
-  MAT.act['game.camera.reset'] = function () { if(GS && GS.board) GS.board.resetCamera(); };
+  function canTakeback() {
+      var d = GS && GS.doc; if (!d || d.status !== 'active' || d.takeback || !GS.mc || GS.busy) return false;
+      if (!MAT.referee.takebackPlies(d, GS.me)) return false;
+      return GS.oppId === 'cpu' || ((d.tbUsed || {})[GS.me] || 0) < MAT.referee.TAKEBACK_MAX;
+    }
+    MAT.act['game.takeback'] = async function () {
+      MAT.ui.closeSheet(true); if (!GS) return;
+      try {
+        var r = await S().games.requestTakeback(GS.id);
+        GS.hint = null; GS.cpuNote = null; GS.view = null; GS.sel = null; GS.replay = null;
+        MAT.ui.toast(r.cpu ? t('game.takebackDone') : t('game.takebackSent', { name: GS.opp.name }));
+      } catch (e) { MAT.ui.toast(errMsg(e, { max: e.max })); }
+      refresh();
+    };
+    function showTakebackIncoming() {
+      var sh = MAT.ui.sheet('<h2 class="sheet-title">' + t('game.takebackIncoming', { name: esc(GS.opp.name) }) + '</h2><p class="sheet-text">' + t('game.takebackIncomingSub') + '</p>' +
+        '<div class="btn-stack"><button type="button" class="btn btn-primary" data-r="1">' + t('game.takebackAllow') + '</button><button type="button" class="btn btn-ghost" data-r="0">' + t('game.takebackDeny') + '</button></div>');
+      sh.querySelectorAll('[data-r]').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          MAT.ui.closeSheet(true);
+          try { await S().games.answerTakeback(GS.id, b.getAttribute('data-r') === '1'); if (GS) { GS.replay = null; GS.view = null; } } catch (e) { MAT.ui.toast(errMsg(e)); }
+          if (GS) refresh();
+        });
+      });
+    }
+    MAT.act['game.tip'] = async function () {
+      if (!GS || GS.busy || !GS.doc || GS.doc.status !== 'active' || GS.rules.turn() !== GS.mc) return;
+      if (GS.oppId !== 'cpu') { MAT.ui.toast(t('tip.cpuOnly')); return; }
+      GS.view = null;
+      if (GS.hint) { GS.hint = null; refresh(); return; }
+      GS.busy = true; MAT.ui.toast(t('tip.thinking')); await MAT.util.sleep(40);
+      var h = null; try { h = MAT.engine.hint(GS.rules); } catch (e) { console.error(e); }
+      if (!GS) return; GS.busy = false;
+      if (h) GS.hint = { from: h.from, to: h.to, san: h.san, why: MAT.engine.explainText(h.why) }; else MAT.ui.toast(t('tip.none'));
+      refresh();
+    };
+    MAT.act['game.view'] = function (el) {
+      MAT.ui.closeSheet(true); if (!GS || GS.busy) return; var k = parseInt(el.getAttribute('data-ply'), 10), n = GS.doc.moves.length;
+      GS.sel = null; GS.view = (isNaN(k) || k >= n) ? null : Math.max(0, k); refresh();
+    };
+    MAT.act['game.view.prev'] = function () { if (!GS || GS.busy) return; var n = GS.doc.moves.length, cur = GS.view != null ? GS.view : n; GS.sel = null; GS.view = Math.max(0, cur - 1); refresh(); };
+    MAT.act['game.view.next'] = function () { if (!GS || GS.busy) return; var n = GS.doc.moves.length, cur = GS.view != null ? GS.view : n; GS.sel = null; GS.view = (cur + 1 >= n) ? null : cur + 1; refresh(); };
+    MAT.act['game.view.live'] = function () { if (!GS) return; GS.view = null; refresh(); };
+    /* nog eens kijken: dezelfde slag met dezelfde scène, vanaf de stand vlak voor de zet */
+    MAT.act['game.replay'] = async function () {
+      if (!GS || !GS.replay || GS.busy || !GS.board) return; var R = GS.replay; GS.busy = true; GS.view = null; GS.hint = null; GS.sel = null;
+      try { GS.board.set(R.before); var hud = MAT.cinematic.overlay(GS.board, R.mv, R.san, true); await GS.board.animateMove(R.mv, R.next, R.seed, R.speed); if (hud) { MAT.cinematic.close(); MAT.cinematic.sound(); } }
+      catch (e) { console.error(e); }
+      if (GS) { GS.busy = false; refresh(); }
+    };
+    MAT.act['game.camera.reset'] = function () { if(GS && GS.board) GS.board.resetCamera(); };
   MAT.act['game.respond'] = async function (el) { try { await S().games.respond(GS.id, el.getAttribute('data-a') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); } if (el.getAttribute('data-a') === '1') refresh(); else MAT.go('home'); };
   MAT.act['game.draw'] = async function () {
     try {
@@ -404,7 +511,7 @@
   MAT.act['game.more'] = function () {
     var d = GS && GS.doc, act = d && d.status === 'active', human = GS && GS.oppId !== 'cpu';
     MAT.ui.sheet('<div class="menu">' + (act ? '<button type="button" class="menu-item" data-act="game.drawMenu">' + I('half') + '<span>' + t('game.offerDraw') + '</span></button>' : '') +
-      '<button type="button" class="menu-item" data-act="game.notation">' + I('list') + '<span>' + t('game.notation') + '</span></button>' +
+      (act && canTakeback() ? '<button type="button" class="menu-item" data-act="game.takeback">' + I('refresh') + '<span>' + t('game.takeback') + '</span></button>' : '') + '<button type="button" class="menu-item" data-act="game.notation">' + I('list') + '<span>' + t('game.notation') + '</span></button>' +
       (human ? '<button type="button" class="menu-item" data-act="pick.game" data-opp="' + esc(GS.oppId) + '">' + I('swords') + '<span>' + esc(t('game.otherWith', { name: GS.opp.name })) + '</span></button>' : '') + '</div>' +
       (act ? '<div class="menu menu-danger"><button type="button" class="menu-item danger" data-act="game.resign">' + I('flag') + '<span>' + t('game.resign') + '</span></button></div>' : '') +
       '<button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>');
@@ -420,13 +527,13 @@
   };
   MAT.act['game.notation'] = function () {
     var sans = GS.doc.sans || [], rows = '';
-    for (var i = 0; i < sans.length; i += 2) rows += '<li><span class="n-no">' + (i / 2 + 1) + '.</span><span>' + esc(sans[i]) + '</span><span>' + esc(sans[i + 1] || '') + '</span></li>';
+    for (var i = 0; i < sans.length; i += 2) rows += '<li><span class="n-no">' + (i / 2 + 1) + '.</span><button type="button" class="n-mv" data-act="game.view" data-ply="' + (i + 1) + '">' + esc(sans[i]) + '</button>' + (sans[i + 1] ? '<button type="button" class="n-mv" data-act="game.view" data-ply="' + (i + 2) + '">' + esc(sans[i + 1]) + '</button>' : '<span></span>') + '</li>';
     MAT.ui.sheet('<h2 class="sheet-title">' + t('game.notation') + '</h2>' + (rows ? '<ol class="notation">' + rows + '</ol>' : '<p class="sheet-text">' + t('game.noMoves') + '</p>') + '<button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>');
   };
   MAT.act['game.rematch'] = async function () {
     MAT.ui.closeSheet(true);
     var opp = GS.oppId, col = GS.mc === 'w' ? 'b' : 'w', lvl = GS.doc.level;
-    try { var g = await S().games.challenge(opp, col, lvl); if (opp === 'cpu') MAT.go('game/' + g.id); else { MAT.ui.toast(t('new.sent')); MAT.go('home'); } }
+    try { var g = await S().games.challenge(opp, col, lvl, 'chess', { tpm: (GS.doc && GS.doc.tpm) || 0 }); if (opp === 'cpu') MAT.go('game/' + g.id); else { MAT.ui.toast(t('new.sent')); MAT.go('home'); } }
     catch (e) { if (e.code === 'pair_busy') { MAT.go('game/' + e.gameId); } else MAT.ui.toast(errMsg(e)); }
   };
 
@@ -475,9 +582,9 @@
   };
   MAT.act['cinematic.settings'] = function () {
     var st=MAT.cinematic.read();
-    var sh=MAT.ui.sheet('<h2 class="sheet-title">Gevechten en geluid</h2><label>Gevechten<select id="cin-effects" class="cin-select"><option value="all">Alle slagen</option><option value="special">Bijzondere slagen</option><option value="off">Uit</option></select></label><label>Snelheid<select id="cin-speed" class="cin-select"><option value="fast">Snel</option><option value="normal">Normaal</option><option value="cinematic">Filmisch</option></select></label><label>Geluid<select id="cin-sound" class="cin-select"><option value="off">Uit</option><option value="on">Aan</option></select></label><button type="button" class="btn btn-primary btn-block mt" id="cin-save">Opslaan</button>');
-    sh.querySelector('#cin-effects').value=st.effects;sh.querySelector('#cin-speed').value=st.speed;sh.querySelector('#cin-sound').value=st.sound?'on':'off';
-    sh.querySelector('#cin-save').onclick=function(){st.effects=sh.querySelector('#cin-effects').value;st.speed=sh.querySelector('#cin-speed').value;st.sound=sh.querySelector('#cin-sound').value==='on';MAT.cinematic.save(st);MAT.ui.closeSheet(true);MAT.ui.toast('Instellingen opgeslagen');};
+    var sh=MAT.ui.sheet('<h2 class="sheet-title">Gevechten en geluid</h2><label>Gevechten<select id="cin-effects" class="cin-select"><option value="all">Alle slagen</option><option value="special">Bijzondere slagen</option><option value="off">Uit</option></select></label><label>Snelheid<select id="cin-speed" class="cin-select"><option value="fast">Snel</option><option value="normal">Normaal</option><option value="cinematic">Filmisch</option></select></label><label>Wanneer<select id="cin-scope" class="cin-select"><option value="all">Elke slag</option><option value="check">Alleen bij schaak</option><option value="queen">Alleen bij de dame</option></select></label><label>Geluid<select id="cin-sound" class="cin-select"><option value="off">Uit</option><option value="on">Aan</option></select></label><button type="button" class="btn btn-primary btn-block mt" id="cin-save">Opslaan</button>');
+    sh.querySelector('#cin-effects').value=st.effects;sh.querySelector('#cin-scope').value=st.scope||'all';sh.querySelector('#cin-speed').value=st.speed;sh.querySelector('#cin-sound').value=st.sound?'on':'off';
+    sh.querySelector('#cin-save').onclick=function(){st.effects=sh.querySelector('#cin-effects').value;st.scope=sh.querySelector('#cin-scope').value;st.speed=sh.querySelector('#cin-speed').value;st.sound=sh.querySelector('#cin-sound').value==='on';MAT.cinematic.save(st);MAT.ui.closeSheet(true);MAT.ui.toast('Instellingen opgeslagen');};
   };
   MAT.act['prof.design'] = function () {
     var sh=MAT.ui.sheet('<h2 class="sheet-title">Design</h2><p class="sheet-text">Kies de uitstraling van jouw schaakstukken.</p><select class="cin-select" id="design-choice"><option value="obsidian">Obsidiaan</option><option value="marble">Marmer</option><option value="royal">Koninklijk goud</option></select><button type="button" class="btn btn-primary btn-block mt" id="design-save">Opslaan</button>');

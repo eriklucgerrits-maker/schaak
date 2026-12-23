@@ -1,14 +1,15 @@
 /* MAT Cinematic: visual layer, never modifies a move or the server.
-   0.9.2: bij een slag legt dit een filmscherm over het bord (balken boven en onder, vignet, naam van de slag, flits bij de klap).
-   De scène zelf (de twee stukken, het zwaard, het doorsnijden) wordt door board3d.js getekend. */
+   Bij een slag legt dit een filmscherm over het bord (balken boven en onder, vignet, naam van de slag, flits bij de klap).
+   De scene zelf (de twee stukken, het zwaard, het doorsnijden) wordt door board3d.js getekend.
+   0.9.4: instelling "scope" (alle slagen, alleen bij schaak, alleen bij de dame) en overlay(board, move, san, force) voor "nog eens kijken". */
 (function () {
   'use strict';
   var MAT = window.MAT = window.MAT || {};
   var KEY = 'mat.cinematic.settings';
-  var defaults = { effects: 'all', speed: 'normal', sound: false };
+  var defaults = { effects: 'all', speed: 'normal', sound: false, scope: 'all' };
   function read() { try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, defaults); } }
   function save(s) { localStorage.setItem(KEY, JSON.stringify(s)); }
-  var labels = { dwars: 'DWARSSLAG', kloof: 'KLOOF', schuin: 'SCHUINE HOUW', opwaarts: 'OPWAARTSE HOUW', kruis: 'KRUISSLAG' };
+  var labels = { dwars: 'DWARSSLAG', kloof: 'KLOOF', schuin: 'SCHUINE HOUW', opwaarts: 'OPWAARTSE HOUW', kruis: 'KRUISSLAG', kop: 'ONTHOOFDING', schouder: 'SCHOUDERHOUW' };
   var ctx = null;
   function audio() { try { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!ctx || ctx.state === 'closed') ctx = new C(); if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch (e) { return null; } }
   /* korte "sjing" van staal bij de klap: ruis door een hoogdoorlaatfilter plus een hoge toon */
@@ -24,6 +25,17 @@
   function sound() {
     if (!read().sound) return;
     try { var c = audio(); if (!c) return; var o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 140; g.gain.value = 0.025; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12); } catch (e) {}
+  }
+  /* mag er bij deze zet een vechtscene komen? Alleen bij een slag, en alleen als de instellingen het toestaan. */
+  function allowed(move, san, s) {
+    s = s || read();
+    if (!move || !move.captured) return false;
+    if (s.effects === 'off') return false;
+    if (s.effects === 'special' && move.flags !== 'e' && !move.promotion) return false;
+    var sc = s.scope || 'all';
+    if (sc === 'check') return /[+#]$/.test(String(san || ''));
+    if (sc === 'queen') return move.piece === 'q' || move.captured === 'q';
+    return true;
   }
   var current = null, styled = false;
   function style() {
@@ -47,9 +59,12 @@
     if (!current) return; var el = current; current = null;
     el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 360);
   }
-  function overlay(board, move) {
-    close(); var s = read(); board._cine = null;   /* geen oude vlag van een eerdere zet laten hangen */
-    if (!move.captured || s.effects === 'off' || (s.effects === 'special' && move.flags !== 'e' && !move.promotion)) return null;
+  /* san: de notatie van de zet (voor "alleen bij schaak"); force: toon de scene ook als de instelling dat normaal niet zou doen (voor "nog eens kijken") */
+  function overlay(board, move, san, force) {
+    close(); board._cine = null;   /* geen oude vlag van een eerdere zet laten hangen */
+    var s = read();
+    if (force) { if (!move || !move.captured) return null; }
+    else if (!allowed(move, san, s)) return null;
     style();
     try { if (window.getComputedStyle(board.el).position === 'static') board.el.style.position = 'relative'; } catch (e) {}
     var el = document.createElement('div'); el.className = 'cine2'; el.setAttribute('aria-live', 'polite');
@@ -60,5 +75,5 @@
     requestAnimationFrame(function () { el.classList.add('visible'); });
     return el;
   }
-  MAT.cinematic = { read: read, save: save, sound: sound, hit: hit, close: close, overlay: overlay, labels: labels };
+  MAT.cinematic = { read: read, save: save, sound: sound, hit: hit, close: close, overlay: overlay, allowed: allowed, labels: labels };
 })();

@@ -16,7 +16,7 @@
   var BKEY = 'mat.pb.base';
   function okUrl(u) { return typeof u === 'string' && (/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(u)); }
   if (DISCOVER) { try { var cb = localStorage.getItem(BKEY); if (okUrl(cb)) BASE = cb; } catch (e) {} }
-  var POLL_MS = 2500, lastPresence=0;
+  var POLL_MS = 2500, lastPresence=0, skew = 0; /* skew: verschil tussen de klok van de server en van dit toestel (voor de tijd per zet) */
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
   var chat = { msgs: [], byId: {}, cursor: 0, loaded: false, local: { hide: {}, clear: {}, mute: {} }, pending: [], media: {}, mediaP: {}, hist: {}, readT: {}, typingAt: {} }, tmpSeq = 0, netFails = 0;
@@ -108,6 +108,7 @@
     if (Date.now()-lastPresence > 30000) { lastPresence=Date.now();call('presence').catch(function(){}); }
     syncing = call('sync', { chatSince: Math.max(0, chat.cursor - 1000) }).then(function (d) {
       netOk();
+      if (d && d.now) skew = d.now - Date.now();
       var changed = apply(d), added = mergeChat(d.messages), me = get(UK);
       var incoming = added.filter(function (m) { return m.from !== me && !m.del; });
       var first = !chat.loaded; chat.loaded = true;
@@ -134,6 +135,7 @@
     },
     refresh: sync,
     serverUrl: function () { return BASE || location.origin; },
+    now: function () { return Date.now() + skew; },
     subscribe: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     users: function () { return cache.players.map(clone).map(withAv); },
     user: function (id) {
@@ -156,10 +158,14 @@
         var key = F.pairKey(get(UK), opp) + (type && type !== 'chess' ? '|' + type : '');
         return clone(cache.games.find(function (g) { return g.pairKey === key && (g.status === 'active' || g.status === 'pending'); })) || null;
       },
-      challenge: async function (opp, color, level, game) { var d = await call('challenge', { opp: opp, color: color, level: level, game: game || 'chess' }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      challenge: async function (opp, color, level, game, opts) { var d = await call('challenge', { opp: opp, color: color, level: level, game: game || 'chess', tpm: (opts && opts.tpm) || 0 }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
       respond: async function (id, accept) { var d = await call('respond', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
       offerDraw: async function (id) { var d = await call('draw', { id: id }); upsert(d.game); emit({ type: 'local' }); return { cpu: d.cpu, accepted: d.accepted, game: clone(d.game) }; },
       answerDraw: async function (id, accept) { var d = await call('answer', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      requestTakeback: async function (id) { var d = await call('takeback', { id: id }); upsert(d.game); emit({ type: 'local' }); return { cpu: !!d.cpu, accepted: d.accepted, game: clone(d.game) }; },
+      answerTakeback: async function (id, accept) { var d = await call('takeback_answer', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      /* tijd per zet, uitgerekend met de klok van de server: { tpm, turn, deadline, left } of null */
+      clock: function (g) { return F.clock(g, Date.now() + skew); },
       resign: async function (id) { var d = await call('resign', { id: id }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); }
     },
     moves: {
@@ -170,7 +176,7 @@
           upsert(d.game); emit({ type: 'local' });
           if (d.game.status === 'finished') sync(); /* ratings bijwerken */
           return { move: d.move, game: clone(d.game) };
-        } catch (e) { if (e.code === 'stale') await sync(); throw e; }
+        } catch (e) { if (e.code === 'stale' || e.code === 'timeout') await sync(); throw e; }
       }
     },
     stats: function (uid, type) { return F.stats(cache.games.filter(function (g) { return (g.type || 'chess') === (type || 'chess'); }), uid); },
