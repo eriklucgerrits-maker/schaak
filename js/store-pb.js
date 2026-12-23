@@ -19,7 +19,7 @@
   var POLL_MS = 2500, lastPresence=0;
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
-  var chat = { msgs: [], ids: {}, cursor: 0, loaded: false, read: {} };
+  var chat = { msgs: [], byId: {}, cursor: 0, loaded: false, local: { hide: {}, clear: {}, mute: {} }, pending: [], media: {}, mediaP: {}, hist: {}, readT: {}, typingAt: {} }, tmpSeq = 0, netFails = 0;
   var cache = { players: [], games: [], avatars: {}, settings: null }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
 
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
@@ -52,6 +52,7 @@
     var data = {}; try { data = await res.json(); } catch (e) {}
     if (res.status === 401 && action !== 'login') { set(TK, null); set(UK, null); cache.games = []; emit({ type: 'auth' }); throw err('auth'); }
     if (!res.ok) throw err(data.code || 'generic', data);
+    if (store && store.offline) netOk();
     return data;
   }
   /* 0.6.1: foto's apart ophalen, alleen als de handtekening van een speler wijzigt */
@@ -65,20 +66,26 @@
       cache.avatars = d.avatars || {}; avatarSeen = sigs; emit({ type: 'remote' });
     }).catch(function (e) { if (e.code !== 'auth') console.warn('avatars', e.code); }).then(function () { avatarFetch = null; });
   }
-  /* ---- chat (0.7) ---- */
-  function readKey() { return 'mat.chat.read.' + get(UK); }
-  function loadRead() { try { chat.read = JSON.parse(localStorage.getItem(readKey()) || '{}') || {}; } catch (e) { chat.read = {}; } }
-  function saveRead() { try { localStorage.setItem(readKey(), JSON.stringify(chat.read)); } catch (e) {} }
-  function resetChat() { chat = { msgs: [], ids: {}, cursor: 0, loaded: false, read: {} }; }
+  /* ---- chat (0.9): zoals WhatsApp ---- */
+  function lkey() { return 'mat.chat.local.' + get(UK); }
+  function loadRead() { try { var o = JSON.parse(localStorage.getItem(lkey()) || '{}') || {}; chat.local = { hide: o.hide || {}, clear: o.clear || {}, mute: o.mute || {} }; } catch (e) { chat.local = { hide: {}, clear: {}, mute: {} }; } }
+  function saveLocal() { try { localStorage.setItem(lkey(), JSON.stringify(chat.local)); } catch (e) {} }
+  function resetChat() { chat = { msgs: [], byId: {}, cursor: 0, loaded: false, local: { hide: {}, clear: {}, mute: {} }, pending: [], media: {}, mediaP: {}, hist: {}, readT: {}, typingAt: {} }; }
+  function mts(m) { return m.upd || m.ts || 0; }
+  /* voegt berichten samen; een nieuwere versie van een bekend bericht vervangt de oude (wijzigen, reactie, vinkjes) */
   function mergeChat(list) {
     var added = [];
     (list || []).forEach(function (m) {
-      if (!m || !m.id || chat.ids[m.id]) return;
-      chat.ids[m.id] = 1; chat.msgs.push(m); added.push(m); if (m.ts > chat.cursor) chat.cursor = m.ts;
+      if (!m || !m.id) return; var ex = chat.byId[m.id];
+      if (!ex) { chat.byId[m.id] = m; chat.msgs.push(m); added.push(m); }
+      else if (mts(m) >= mts(ex)) { var rd = Math.max(ex.rd || 0, m.rd || 0), dl = Math.max(ex.dl || 0, m.dl || 0); Object.keys(m).forEach(function (k) { ex[k] = m[k]; }); ex.rd = rd; ex.dl = dl; }
+      if (mts(m) > chat.cursor) chat.cursor = mts(m);
     });
     if (added.length) chat.msgs.sort(function (x, y) { return x.ts - y.ts; });
     return added;
   }
+  function pair(oid) { var me = get(UK); return me < oid ? [me, oid] : [oid, me]; }
+  function visible(m, oid) { return !chat.local.hide[m.id] && m.ts > (chat.local.clear[oid] || 0); }
   function apply(data) {
     if (data.players) cache.players = data.players;
     if (data.games) cache.games = data.games;
@@ -93,18 +100,21 @@
     if (i >= 0) cache.games[i] = g; else cache.games.unshift(g);
     sig = JSON.stringify([cache.players, cache.games]);
   }
+  function netOk() { if (netFails) netFails = 0; if (store.offline) { store.offline = false; emit({ type: 'net' }); } }
+  function netBad() { netFails++; if (netFails >= 2 && !store.offline) { store.offline = true; emit({ type: 'net' }); } }
   async function sync() {
     if (!get(TK)) return;
     if (syncing) return syncing;
     if (Date.now()-lastPresence > 30000) { lastPresence=Date.now();call('presence').catch(function(){}); }
-    syncing = call('sync', { chatSince: Math.max(0, chat.cursor - 3000) }).then(function (d) {
+    syncing = call('sync', { chatSince: Math.max(0, chat.cursor - 1000) }).then(function (d) {
+      netOk();
       var changed = apply(d), added = mergeChat(d.messages), me = get(UK);
-      var incoming = added.filter(function (m) { return m.from !== me; });
+      var incoming = added.filter(function (m) { return m.from !== me && !m.del; });
       var first = !chat.loaded; chat.loaded = true;
       checkAvatars();
-      if (changed || added.length) emit({ type: 'remote' });
+      if (changed || (d.messages && d.messages.length)) emit({ type: 'remote' });
       if (!first && incoming.length) emit({ type: 'chat', msgs: incoming });
-    }).catch(function (e) { if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
+    }).catch(function (e) { if (e.code === 'network') netBad(); else if (e.code !== 'auth') console.warn('sync', e.code); }).then(function () { syncing = null; });
     return syncing;
   }
   function startPoll() {
@@ -180,19 +190,74 @@
       settings: async function () { return (await call('admin_settings_get')).settings; },
       saveSettings: async function (st) { var r = await call('admin_settings_set', { settings: st }); cache.settings = r.settings; emit({ type: 'remote' }); return r.settings; },
       resetScores: async function (game, user) { return call('admin_scores_reset', { game: game || '', user: user || '' }); },
-      deleteMessage: async function (id) { return call('admin_chat_delete', { id: id }); }
+      deleteMessage: async function (id) { return call('admin_chat_delete', { id: id }); },
+      stats: async function () { return call('admin_stats'); },
+      purgePhotos: async function (days) { return call('admin_media_purge', { days: days }); }
     },
     chat: {
-      thread: function (oid) { var me = get(UK); return chat.msgs.filter(function (m) { return (m.a === me && m.b === oid) || (m.b === me && m.a === oid); }); },
+      thread: function (oid) {
+        var p = pair(oid);
+        var l = chat.msgs.filter(function (m) { return m.a === p[0] && m.b === p[1] && visible(m, oid); }).concat(chat.pending.filter(function (m) { return m.a === p[0] && m.b === p[1]; }));
+        return l.sort(function (x, y) { return x.ts - y.ts; });
+      },
       last: function (oid) { var t = store.chat.thread(oid); return t.length ? t[t.length - 1] : null; },
-      unread: function (oid) { var me = get(UK), r = chat.read[oid] || 0; return store.chat.thread(oid).filter(function (m) { return m.from !== me && m.ts > r; }).length; },
-      totalUnread: function () { var me = get(UK), n = 0; chat.msgs.forEach(function (m) { if (m.from !== me && m.ts > (chat.read[m.a === me ? m.b : m.a] || 0)) n++; }); return n; },
-      markRead: function (oid) { var l = store.chat.last(oid); if (l && (chat.read[oid] || 0) < l.ts) { chat.read[oid] = l.ts; saveRead(); } },
-      send: async function (oid, text) {
-        var d = await call('chat_send', { to: oid, text: String(text || '').trim() });
-        mergeChat([d.message]); chat.read[oid] = Math.max(chat.read[oid] || 0, d.message.ts); saveRead();
-        emit({ type: 'local' }); return d.message;
-      }
+      unread: function (oid) { var me = get(UK); return store.chat.thread(oid).filter(function (m) { return m.from !== me && !m.rd && !m.del; }).length; },
+      totalUnread: function () { var me = get(UK), n = 0; chat.msgs.forEach(function (m) { var oid = m.a === me ? m.b : m.a; if (m.from !== me && !m.rd && !m.del && visible(m, oid)) n++; }); return n; },
+      markRead: function (oid) {
+        var me = get(UK), ids = store.chat.thread(oid).filter(function (m) { return m.from !== me && !m.rd && !m.del && !m.pending; }); if (!ids.length) return;
+        var up = ids[ids.length - 1].ts, now = Date.now(); ids.forEach(function (m) { m.rd = now; });
+        clearTimeout(chat.readT[oid]); chat.readT[oid] = setTimeout(function () { call('chat_read', { with: oid, upTo: up }).catch(function () {}); }, 350);
+      },
+      /* payload: { text, media, thumb, w, h, replyTo: bericht }. Het bericht staat meteen in het gesprek (wachtend) en wordt vervangen door de serverversie. */
+      send: async function (oid, payload) {
+        if (typeof payload === 'string') payload = { text: payload };
+        var me = get(UK), p = pair(oid), rt = payload.replyTo || null, now = Date.now();
+        var tmp = { id: 'tmp' + (++tmpSeq), a: p[0], b: p[1], from: me, text: String(payload.text || '').trim(), ts: now, upd: now, k: payload.media ? 'i' : 't', thumb: payload.thumb || '', w: payload.w || 0, h: payload.h || 0,
+          reply: rt ? { id: rt.id, from: rt.from, text: String(rt.text || '').slice(0, 80), k: rt.k || 't' } : null, rx: {}, ed: 0, del: false, dl: 0, rd: 0, pending: true, _media: payload.media || '', _payload: payload, _to: oid };
+        chat.pending.push(tmp); emit({ type: 'local' }); return store.chat._push(tmp);
+      },
+      _push: async function (tmp) {
+        var pl = tmp._payload; tmp.failed = false; tmp.error = '';
+        try {
+          var d = await call('chat_send', { to: tmp._to, text: tmp.text, media: pl.media || '', thumb: pl.thumb || '', w: pl.w || 0, h: pl.h || 0, reply: pl.replyTo ? pl.replyTo.id : '' });
+          chat.pending = chat.pending.filter(function (x) { return x !== tmp; }); mergeChat([d.message]); if (pl.media) chat.media[d.message.id] = pl.media;
+          emit({ type: 'local' }); return d.message;
+        } catch (e) { tmp.failed = true; tmp.error = e.code || 'generic'; emit({ type: 'local' }); throw e; }
+      },
+      retry: async function (tmpId) { var t = chat.pending.filter(function (x) { return x.id === tmpId; })[0]; if (!t) return null; emit({ type: 'local' }); return store.chat._push(t); },
+      discard: function (tmpId) { chat.pending = chat.pending.filter(function (x) { return x.id !== tmpId; }); emit({ type: 'local' }); },
+      edit: async function (id, text) { var d = await call('chat_edit', { id: id, text: text }); mergeChat([d.message]); emit({ type: 'local' }); return d.message; },
+      del: async function (id) { var d = await call('chat_delete', { id: id }); mergeChat([d.message]); delete chat.media[id]; emit({ type: 'local' }); return d.message; },
+      react: async function (id, emoji) {
+        var me = get(UK), m = chat.byId[id]; if (!m) return; var old = m.rx ? JSON.parse(JSON.stringify(m.rx)) : {}; m.rx = JSON.parse(JSON.stringify(old)); if (emoji) m.rx[me] = emoji; else delete m.rx[me]; emit({ type: 'local' });
+        try { var d = await call('chat_react', { id: id, emoji: emoji || '' }); mergeChat([d.message]); emit({ type: 'local' }); } catch (e) { m.rx = old; emit({ type: 'local' }); throw e; }
+      },
+      hideForMe: function (id) { chat.local.hide[id] = 1; saveLocal(); emit({ type: 'local' }); },
+      clearForMe: function (oid) { var l = store.chat.last(oid); chat.local.clear[oid] = (l ? l.ts : Date.now()) + 1; saveLocal(); emit({ type: 'local' }); },
+      isMuted: function (oid) { return !!chat.local.mute[oid]; }, mute: function (oid, on) { if (on) chat.local.mute[oid] = 1; else delete chat.local.mute[oid]; saveLocal(); emit({ type: 'local' }); },
+      typing: function (oid) { var t = Date.now(); if (t - (chat.typingAt[oid] || 0) < 3000) return; chat.typingAt[oid] = t; call('chat_typing', { to: oid }).catch(function () {}); },
+      isTyping: function (oid) { var u = cache.players.filter(function (x) { return x.id === oid; })[0]; return !!(u && u.typing); },
+      /* foto ophalen (met geheugen); resolve: data-URL, of null als verlopen/verwijderd */
+      media: function (id) {
+        if (chat.media[id] !== undefined) return Promise.resolve(chat.media[id]);
+        if (chat.mediaP[id]) return chat.mediaP[id];
+        chat.mediaP[id] = call('chat_media', { id: id }).then(function (d) { chat.media[id] = d.data; return d.data; }).catch(function (e) { if (e.code === 'gone' || e.code === 'not_found') { chat.media[id] = null; return null; } throw e; }).then(function (v) { delete chat.mediaP[id]; return v; }, function (e) { delete chat.mediaP[id]; throw e; });
+        return chat.mediaP[id];
+      },
+      localMedia: function (m) { return m && m._media ? m._media : (m && chat.media[m.id]) || null; },
+      history: async function (oid) {
+        var t = store.chat.thread(oid).filter(function (m) { return !m.pending; }), before = t.length ? t[0].ts : Date.now() + 1;
+        var d = await call('chat_history', { with: oid, before: before }); mergeChat(d.messages); chat.hist[oid] = { more: !!d.more }; emit({ type: 'local' }); return { more: !!d.more, n: d.messages.length };
+      },
+      hasMore: function (oid) { return chat.hist[oid] ? chat.hist[oid].more : store.chat.thread(oid).length >= 40; },
+      search: function (oid, q) { q = String(q || '').trim().toLowerCase(); if (!q) return []; return store.chat.thread(oid).filter(function (m) { return !m.del && (m.text || '').toLowerCase().indexOf(q) >= 0; }); }
+    },
+    profile: { setAbout: async function (about) { var r = await call('profile_set', { about: about }); await sync(); return r.about; } },
+    saves: {
+      list: async function () { return (await call('save_list')).saves; },
+      get: async function (g) { return (await call('save_get', { game: g })).save; },
+      put: async function (g, mode, dataStr, sum) { return call('save_put', { game: g, mode: mode, data: dataStr, sum: sum || '' }); },
+      del: async function (g) { return call('save_delete', { game: g }); }
     },
     /* data = JPEG data-URL, of '' om de foto te verwijderen. Gooit een fout met .code als de server weigert. */
     avatar: { save: async function (data) {
