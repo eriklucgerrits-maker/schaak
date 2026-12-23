@@ -174,7 +174,7 @@
   function Board(container, opt) {
     opt = opt || {};
     this.el = container; this.onTap = opt.onTap || function () {};
-    this.yawOffset = 0; this.pitch = 55 * Math.PI / 180; this.distance = 15; this.design = 'obsidian'; this.orientation = 'w'; this.state = { pieces: [], targets: [], selected: null, last: null, check: null };
+    this.view = opt.view === 'top' ? 'top' : 'tilt'; this.yawOffset = 0; this.pitch = 55 * Math.PI / 180; this.distance = 15; this.design = 'obsidian'; this.orientation = 'w'; this.state = { pieces: [], targets: [], selected: null, last: null, check: null };
     this.pieces = []; this.fx = []; this.anim = null; this.raf = 0; this._victimAnim = null; this._timers = []; this._destroyed = false;
     var cv = this.cv = document.createElement('canvas'); cv.className = 'b3-canvas'; cv.setAttribute('aria-label', 'Schaakbord');
     var lab = this.labels = document.createElement('div'); lab.className = 'b3-labels'; lab.setAttribute('aria-hidden', 'true');
@@ -191,7 +191,7 @@
       var dx = e.clientX-t.x, dy = e.clientY-t.y;
       if (touches.size === 1) {
         if (Math.hypot(e.clientX-t.sx,e.clientY-t.sy)>9) gesture=true;
-        if (gesture) { self.yawOffset += dx*.009; self.pitch = Math.max(.36,Math.min(1.36,self.pitch+dy*.006)); self._camera(); self._labels(); self.draw(); }
+        if (gesture && self.view !== 'top') { self.yawOffset += dx*.009; self.pitch = Math.max(.36,Math.min(1.36,self.pitch+dy*.006)); self._camera(); self._labels(); self.draw(); }
       } else if (touches.size === 2) {
         gesture=true; var other=Array.from(touches.entries()).find(function(a){return a[0]!==e.pointerId;})[1];
         var dist=Math.hypot(e.clientX-other.x,e.clientY-other.y);
@@ -234,8 +234,8 @@
     this._camera(); this._labels(); this.draw();
   };
   Board.prototype._camera = function () {
-    var asp = this.cssW / this.cssH, el = this.pitch, d = this.distance, sgn = this.orientation === 'w' ? 1 : -1;
-    var angle = this.yawOffset + (sgn < 0 ? Math.PI : 0); var eye = [Math.sin(angle)*Math.cos(el)*d, Math.sin(el)*d, Math.cos(angle)*Math.cos(el)*d];
+    var asp = this.cssW / this.cssH, el = this.view === 'top' ? 1.17 : this.pitch, d = this.distance, sgn = this.orientation === 'w' ? 1 : -1;
+    var angle = (this.view === 'top' ? 0 : this.yawOffset) + (sgn < 0 ? Math.PI : 0); var eye = [Math.sin(angle)*Math.cos(el)*d, Math.sin(el)*d, Math.cos(angle)*Math.cos(el)*d];
     this.eye = eye;
     var P = persp(26 * Math.PI / 180, asp, 1, 60), V = lookAt(eye, [0, 0, 0], [0, 1, 0]);
     var PV = mul(P, V), pts = [], mx = Infinity, Mx = -Infinity, my = Infinity, My = -Infinity;
@@ -282,7 +282,7 @@
       var p = this.pieces[i], h = (p.type === 'p' ? 0.66 : p.type === 'k' ? 1.12 : 0.92) * 1.12;
       for (var k = 0; k <= 12; k++) {
         var y = h * k / 12, tt = (y - a[1]) / dir[1], px = a[0] + dir[0] * tt, pz = a[2] + dir[2] * tt;
-        if (Math.hypot(px - p.x, pz - p.z) < (k < 3 ? 0.33 : 0.24) && tt < bestT) { bestT = tt; best = p.sq; }
+        if (Math.hypot(px - p.x, pz - p.z) < (k < 3 ? 0.33 : 0.24) * (this.view === 'top' ? 0.9 : 1) && tt < bestT) { bestT = tt; best = p.sq; }
       }
     }
     return best || plane;

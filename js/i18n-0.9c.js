@@ -3,6 +3,10 @@
   'use strict';
   if (!window.MAT || !MAT.i18n || !MAT.i18n.addRows) return;
   MAT.i18n.addRows([
+    ["view.title", "Weergave van het bord", "Board view"],
+    ["view.tilt", "3D", "3D"],
+    ["view.top", "Boven", "Top"],
+    ["view.flat", "2D", "2D"],
     ["game.replay", "Slag opnieuw bekijken", "Watch the capture again"],
     ["game.cpuPlayed", "Computer speelde {san}", "Computer played {san}"],
     ["game.viewing", "Je bekijkt de stand na zet {n} van {m}", "Viewing the position after move {n} of {m}"],

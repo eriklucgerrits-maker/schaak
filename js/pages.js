@@ -299,7 +299,7 @@
     return win ? t('over.win') : t('over.loss', { name: esc(GS.oppId === 'cpu' ? t('common.computer') : GS.opp.name) });
   }
   function actions() {
-      var d = GS.doc, rp = (GS.replay && GS.replay.ply === d.ply) ? '<button type="button" class="btn btn-ghost btn-sm" data-act="game.replay">' + I('refresh') + '<span>' + t('game.replay') + '</span></button>' : '';
+      var d = GS.doc, rp = (GS.replay && GS.replay.ply === d.ply && !GS.board.noCine) ? '<button type="button" class="btn btn-ghost btn-sm" data-act="game.replay">' + I('refresh') + '<span>' + t('game.replay') + '</span></button>' : '';
       if (d.status === 'pending') {
         if (d.challenger === GS.me) return '<button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.withdraw') + '</button>';
         return '<button type="button" class="btn btn-primary" data-act="game.respond" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost" data-act="game.respond" data-a="0">' + t('home.decline') + '</button>';
@@ -358,7 +358,7 @@
       var prevDoc = GS.doc; GS.doc = res.game; GS.rules = MAT.rules.replay(res.game.fen0, res.game.moves);
       var next = boardState(); GS.doc = prevDoc;
       var seed = MAT.util.hash(res.game.id + ':' + res.game.ply), sans = res.game.sans || [], san = sans.length ? sans[sans.length - 1] : '';
-      var hud = MAT.cinematic.overlay(GS.board, res.move, san);
+      var hud = GS.board.noCine ? null : MAT.cinematic.overlay(GS.board, res.move, san);
       var settings = MAT.cinematic.read(), speed = settings.speed === 'fast' ? .6 : settings.speed === 'cinematic' ? 1.55 : 1;
       if (settings.effects === 'off' || (settings.effects === 'special' && res.move.flags !== 'e' && !res.move.promotion)) {
         GS.board.set(next);
@@ -427,7 +427,7 @@
   chessRoute = {
     html: function () {
       return '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title" id="g-title"></h1><span class="tb-right"><button type="button" class="icon-btn" data-act="game.more" aria-label="' + t('common.more') + '">' + I('more') + '</button></span></header>' +
-        '<div class="game-layout"><div class="game-main"><div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="board-tools"><span>' + t('game.boardHelp') + '</span><button type="button" data-act="game.camera.reset">' + t('game.resetView') + '</button></div><div class="player-row" id="g-me"></div><div class="mvstrip" id="g-moves"></div>' +
+        '<div class="game-layout"><div class="game-main"><div class="player-row" id="g-opp"></div><div class="board-wrap" id="g-board"></div><div class="board-tools" id="g-tools"></div><div class="player-row" id="g-me"></div><div class="mvstrip" id="g-moves"></div>' +
         '<p class="g-status" id="g-status" aria-live="polite"></p><div class="g-actions" id="g-actions"></div></div>' +
         '<aside class="game-side"><section class="game-chat" id="g-chat" hidden></section></aside></div>';
     },
@@ -435,7 +435,7 @@
       GS = { id: r.id, sel: null, busy: false, cpuT: 0, view: null, hint: null, cpuNote: null, replay: null, clockDone: false };
         GS.clockT = setInterval(tickClock, 1000);
       if (!load()) { MAT.go('home'); return; }
-      GS.board = MAT.board3d.create(root.querySelector('#g-board'), { onTap: onTap }); GS.board.setDesign(boardDesign());
+      GS.board = MAT.boardView.create(root.querySelector('#g-board'), { onTap: onTap }); GS.board.setDesign(boardDesign()); paintTools();
       window.__MAT_BOARD = GS.board;
       refresh();
       if (MAT.chat && MAT.chat.mountInline && GS && GS.oppId !== 'cpu') { var cb = root.querySelector('#g-chat'); if (cb) { cb.hidden = false; MAT.chat.mountInline(cb, GS.oppId); } }
@@ -488,10 +488,22 @@
     MAT.act['game.view.live'] = function () { if (!GS) return; GS.view = null; refresh(); };
     /* nog eens kijken: dezelfde slag met dezelfde scène, vanaf de stand vlak voor de zet */
     MAT.act['game.replay'] = async function () {
-      if (!GS || !GS.replay || GS.busy || !GS.board) return; var R = GS.replay; GS.busy = true; GS.view = null; GS.hint = null; GS.sel = null;
+      if (!GS || !GS.replay || GS.busy || !GS.board || GS.board.noCine) return; var R = GS.replay; GS.busy = true; GS.view = null; GS.hint = null; GS.sel = null;
       try { GS.board.set(R.before); var hud = MAT.cinematic.overlay(GS.board, R.mv, R.san, true); await GS.board.animateMove(R.mv, R.next, R.seed, R.speed); if (hud) { MAT.cinematic.close(); MAT.cinematic.sound(); } }
       catch (e) { console.error(e); }
       if (GS) { GS.busy = false; refresh(); }
+    };
+    /* werkbalk onder het bord: in schuin 3D staat er uitleg en een knop om de camera terug te zetten; in elke weergave staat de keuze 3D / Boven / 2D */
+    function paintTools() {
+      var box = document.getElementById('g-tools'); if (!box || !GS || !GS.board) return; var k = GS.board.kind, tilt = k === '3d';
+      var sw = '<div class="view-switch" role="radiogroup" aria-label="' + esc(t('view.title')) + '">' + [['3d', t('view.tilt')], ['top', t('view.top')], ['2d', t('view.flat')]].map(function (o) {
+        return '<button type="button" role="radio" aria-checked="' + (k === o[0]) + '" data-act="game.view.set" data-v="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+      box.className = 'board-tools' + (tilt ? '' : ' only-switch');
+      box.innerHTML = tilt ? '<span class="bt-note">' + t('game.boardHelp') + ' <button type="button" data-act="game.camera.reset">' + t('game.resetView') + '</button></span>' + sw : sw;
+    }
+    MAT.act['game.view.set'] = function (el) {
+      if (!GS || !GS.board) return; var v = el.getAttribute('data-v'); if (GS.busy && GS.board.skipAnimation) GS.board.skipAnimation();
+      if (GS.board.setView(v)) { GS.replay = v === '2d' ? null : GS.replay; paintTools(); GS.board.set(boardState()); paint(); }
     };
     MAT.act['game.camera.reset'] = function () { if(GS && GS.board) GS.board.resetCamera(); };
   MAT.act['game.respond'] = async function (el) { try { await S().games.respond(GS.id, el.getAttribute('data-a') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); } if (el.getAttribute('data-a') === '1') refresh(); else MAT.go('home'); };

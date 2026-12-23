@@ -1,0 +1,28 @@
+/* MAT 0.9.4 – 2D-schaakbord (SVG) en keuzeknoppen voor de weergave. Komt na chess.css. */
+.b2d{display:block;width:100%;height:100%;border-radius:18px;touch-action:manipulation;-webkit-user-select:none;user-select:none;overflow:visible;
+  --b2d-l:#f2f1ee;--b2d-d:#d6d6d3;--b2d-wf:#fcfcfb;--b2d-ws:#8d96a3;--b2d-bf:#41454e;--b2d-bs:#16181d;--b2d-hl:color-mix(in srgb,var(--amber,#e0a14c) 55%,transparent)}
+:root[data-theme="dark"] .b2d,:root:not([data-theme]) .b2d{--b2d-l:#cfcfcc;--b2d-d:#a3a7ad;--b2d-ws:#59606b}
+.b2d .sl{fill:var(--b2d-l)}.b2d .sd{fill:var(--b2d-d)}
+.b2d .co text{font:700 2.2px -apple-system,system-ui,sans-serif;pointer-events:none;fill:#7a7f87;opacity:.9}
+.b2d .hl-last{fill:var(--b2d-hl);opacity:.62}
+.b2d .hl-sel{fill:var(--b2d-hl)}
+.b2d .hl-hint{fill:rgba(60,200,130,.34)}.b2d .hl-hint-ring{fill:none;stroke:rgba(40,190,120,.95);stroke-width:.9}
+.b2d .hl-check{fill:rgba(235,60,50,.38);stroke:rgba(235,60,50,.9);stroke-width:.5}
+.b2d .tg-dot{fill:rgba(20,20,24,.34)}.b2d .tg-cap{fill:none;stroke:rgba(20,20,24,.38);stroke-width:1.1}
+.b2d .spark{fill:var(--amber,#e0a14c);pointer-events:none}
+.b2d .pc{pointer-events:none}
+.b2d .pc .sh{fill:rgba(0,0,0,.16)}
+.b2d .pc .art .b{stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.b2d .pc-w .b{fill:var(--b2d-wf);stroke:var(--b2d-ws)}
+.b2d .pc-b .b{fill:var(--b2d-bf);stroke:var(--b2d-bs)}
+.b2d .pc .art .d{fill:none;stroke-width:2.4;stroke-linecap:round}
+.b2d .pc-w .d{stroke:var(--b2d-ws)}.b2d .pc-b .d{stroke:var(--b2d-bs)}
+.b2d .pc-w .e{fill:var(--b2d-ws)}.b2d .pc-b .e{fill:#e9eaee}
+/* keuze van de weergave onder het bord */
+.view-switch{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--card,rgba(255,255,255,.07));box-shadow:inset 0 0 0 1px var(--line,rgba(255,255,255,.1))}
+.view-switch button{min-height:44px;min-width:56px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:700;color:var(--muted,#a8a398);transition:background .2s,color .2s}
+.view-switch button[aria-checked="true"]{background:var(--amber,#e0a14c);color:var(--amber-ink,#1d1306);box-shadow:0 4px 14px var(--glow1,rgba(224,161,76,.25))}
+.board-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.board-tools .bt-note{flex:1;min-width:0}
+.board-tools.only-switch{justify-content:center}
+.board-wrap.is-2d{background:transparent}

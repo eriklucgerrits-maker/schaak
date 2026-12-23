@@ -62,6 +62,7 @@
   /* san: de notatie van de zet (voor "alleen bij schaak"); force: toon de scene ook als de instelling dat normaal niet zou doen (voor "nog eens kijken") */
   function overlay(board, move, san, force) {
     close(); board._cine = null;   /* geen oude vlag van een eerdere zet laten hangen */
+    if (board.noCine) return null;   /* het 2D-bord heeft geen vechtscène (die hoort bij het 3D-bord) */
     var s = read();
     if (force) { if (!move || !move.captured) return null; }
     else if (!allowed(move, san, s)) return null;
