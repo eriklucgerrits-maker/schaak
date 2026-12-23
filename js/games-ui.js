@@ -163,11 +163,28 @@
     }, G.doc.type === 'checkers' ? 650 : 750);
   }
 
+  /* ---------- Neo-kleurverlopen voor de borden (kleuren komen uit het thema en het gekozen accent) ---------- */
+  function ckDefs() {
+    return '<defs>' +
+      '<linearGradient id="ckd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" style="stop-color:var(--bd1)"/><stop offset="1" style="stop-color:var(--bd2)"/></linearGradient>' +
+      '<linearGradient id="ckl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" style="stop-color:var(--bl1)"/><stop offset="1" style="stop-color:var(--bl2)"/></linearGradient>' +
+      '<radialGradient id="ckgw" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ece4d2"/><stop offset="1" stop-color="#b4a78b"/></radialGradient>' +
+      '<radialGradient id="ckgb" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#80808f"/><stop offset=".5" stop-color="#2a2a33"/><stop offset="1" stop-color="#09090c"/></radialGradient></defs>';
+  }
+  function bgDefs() {
+    function lin(id, up, c1, c2) { return '<linearGradient id="' + id + '" x1="0" y1="' + (up ? 1 : 0) + '" x2="0" y2="' + (up ? 0 : 1) + '"><stop offset="0" style="stop-color:var(' + c1 + ')"/><stop offset="1" style="stop-color:var(' + c2 + ')"/></linearGradient>'; }
+    return '<defs>' + lin('bgat', 0, '--pa1', '--pa2') + lin('bgau', 1, '--pa1', '--pa2') + lin('bgbt', 0, '--pb1', '--pb2') + lin('bgbu', 1, '--pb1', '--pb2') +
+      '<linearGradient id="bgfr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--bd1)"/><stop offset="1" style="stop-color:var(--bd2)"/></linearGradient>' +
+      '<radialGradient id="bgcw" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ece4d2"/><stop offset="1" stop-color="#b4a78b"/></radialGradient>' +
+      '<radialGradient id="bgcb" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#80808f"/><stop offset=".5" stop-color="#2a2a33"/><stop offset="1" stop-color="#09090c"/></radialGradient>' +
+      '<linearGradient id="bgd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6dcc6"/></linearGradient>' +
+      '<linearGradient id="bgdb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3a46"/><stop offset="1" stop-color="#0d0d11"/></linearGradient></defs>';
+  }
   /* ---------- Dammen: bord ---------- */
   function ckSvg() {
     var d = G.doc, flip = G.mc === 'b', legal = G.mc && turnC(d) === G.mc && d.status === 'active' ? GM().ck.legal(d.pos) : [], path = G.path || [], nexts = {}, starts = {};
     legal.forEach(function (m) { starts[m.path[0]] = 1; var pre = true; for (var i = 0; i < path.length; i++) if (m.path[i] !== path[i]) { pre = false; break; } if (path.length && pre && m.path.length > path.length) nexts[m.path[path.length]] = 1; });
-    var last = d.last && d.last.path ? d.last.path : [], lastCaps = d.last && d.last.caps ? d.last.caps : [], s = '<svg class="ck-svg" viewBox="0 0 100 100" role="grid" aria-label="' + esc(t('game.name.checkers')) + '">';
+    var last = d.last && d.last.path ? d.last.path : [], lastCaps = d.last && d.last.caps ? d.last.caps : [], s = '<svg class="ck-svg" viewBox="0 0 100 100" role="grid" aria-label="' + esc(t('game.name.checkers')) + '">' + ckDefs();
     for (var i = 0; i < 100; i++) {
       var r = Math.floor(i / 10), c = i % 10, vr = flip ? 9 - r : r, vc = flip ? 9 - c : c, x = vc * 10, y = vr * 10, dk = (r + c) % 2 === 1, cls = dk ? 'ck-d' : 'ck-l';
       if (last.indexOf(i) >= 0) cls += ' ck-last'; if (path.indexOf(i) >= 0) cls += ' ck-sel';
@@ -175,6 +192,7 @@
       var ch = d.pos.s.charAt(i);
       if (ch !== '.') {
         var wh = ch === 'w' || ch === 'W', king = ch === 'W' || ch === 'B', hint = !path.length && starts[i] ? ' ck-can' : '';
+        s += '<circle class="ck-sh" cx="' + (x + 5) + '" cy="' + (y + 5.7) + '" r="4.1"/>';
         s += '<g class="ck-p ' + (wh ? 'ck-w' : 'ck-b') + hint + (path[0] === i ? ' ck-picked' : '') + '" data-sq="' + i + '"><circle cx="' + (x + 5) + '" cy="' + (y + 5) + '" r="4"/><circle class="ck-ring" cx="' + (x + 5) + '" cy="' + (y + 5) + '" r="2.6"/>' + (king ? '<path class="ck-crown" d="M' + (x + 2.8) + ' ' + (y + 6.6) + 'l.6-3 1.6 1.6 1-2.2 1 2.2 1.6-1.6.6 3z"/>' : '') + '</g>';
       }
       if (nexts[i]) s += '<circle class="ck-dot" cx="' + (x + 5) + '" cy="' + (y + 5) + '" r="1.9" data-sq="' + i + '"/>';
@@ -204,10 +222,10 @@
     var d = G.doc, pos = d.pos, flip = G.mc === 'b', me = G.mc, mine = d.status === 'active' && me && pos.t === me, legal = mine ? GM().bg.legal(pos) : [], from = G.from, dest = {};
     if (from != null) legal.forEach(function (m) { if (String(m.from) === String(from)) dest[m.to] = 1; });
     var src = {}; legal.forEach(function (m) { src[m.from] = 1; });
-    var s = '<svg class="bg-svg" viewBox="0 0 136 100" role="group" aria-label="' + esc(t('game.name.backgammon')) + '"><rect class="bg-frame" x="1" y="1" width="134" height="98" rx="4"/><rect class="bg-bar" x="58" y="2" width="8" height="96"/>';
+    var s = '<svg class="bg-svg" viewBox="0 0 136 100" role="group" aria-label="' + esc(t('game.name.backgammon')) + '">' + bgDefs() + '<rect class="bg-frame" x="1" y="1" width="134" height="98" rx="4"/><rect class="bg-bar" x="58" y="2" width="8" height="96"/>';
     var last = d.last || {};
     for (var p = 1; p <= 24; p++) {
-      var q = ptPos(p, flip), x = colX(q.col), y0 = q.top ? 4 : 96, y1 = q.top ? 44 : 56, cls = 'bg-pt ' + ((q.col % 2) ? 'bg-pa' : 'bg-pb') + (dest[p] ? ' bg-dest' : '') + (String(from) === String(p) ? ' bg-from' : '');
+      var q = ptPos(p, flip), x = colX(q.col), y0 = q.top ? 4 : 96, y1 = q.top ? 44 : 56, cls = 'bg-pt ' + ((q.col % 2) ? 'bg-pa' : 'bg-pb') + (q.top ? ' bg-t' : ' bg-u') + (dest[p] ? ' bg-dest' : '') + (String(from) === String(p) ? ' bg-from' : '');
       s += '<g data-pt="' + p + '"><rect class="bg-hit" x="' + x + '" y="' + (q.top ? 2 : 52) + '" width="9" height="46"/><path class="' + cls + '" d="M' + x + ' ' + y0 + 'L' + (x + 9) + ' ' + y0 + 'L' + (x + 4.5) + ' ' + y1 + 'Z"/>';
       var n = Math.abs(pos.pts[p]), side = pos.pts[p] > 0 ? 'w' : 'b', step = n > 5 ? Math.min(8, 31 / (n - 1)) : 8.4;
       for (var k = 0; k < n; k++) { var cy = q.top ? 8.2 + k * step : 91.8 - k * step; s += '<circle class="bg-ch bg-' + side + (src[p] && n && side === me && from == null ? ' bg-can' : '') + (String(from) === String(p) && k === n - 1 ? ' bg-pick' : '') + '" cx="' + (x + 4.5) + '" cy="' + cy.toFixed(1) + '" r="4"/>'; }

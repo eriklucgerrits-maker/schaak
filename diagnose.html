@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="nl">
-<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -27,16 +27,23 @@
   ol,ul{margin:6px 0 0;padding-left:20px}li{margin:3px 0}
   code{background:rgba(127,127,127,.18);padding:1px 6px;border-radius:6px;font-size:14px;word-break:break-all}
   .copy{white-space:pre-wrap;font:13px/1.4 ui-monospace,Menlo,monospace;background:rgba(127,127,127,.12);padding:10px;border-radius:12px;margin-top:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}th,td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}
+  td.emp{color:var(--bad);font-weight:700}
+  .step{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.step:first-child{border-top:0}
+  pre.raw{white-space:pre-wrap;word-break:break-all;font:12px/1.35 ui-monospace,Menlo,monospace;background:rgba(127,127,127,.12);padding:8px;border-radius:10px;margin:6px 0 0}
 </style>
 </head>
 <body>
 <h1>MAT diagnose</h1>
-<p>Deze pagina controleert wat er op <b id="site"></b> staat en wat je server teruggeeft. Er wordt niets gewijzigd (behalve als je zelf op een knop tikt).</p>
+<p>Deze pagina controleert wat er op <b id="site"></b> staat en wat je server teruggeeft. Let op: de serverstap vraagt je berichten op, en de server markeert ze dan als "afgeleverd" (hetzelfde als wanneer je de app opent). Verder wordt er niets gewijzigd.</p>
 
 <div class="card"><h2>Uitkomst</h2><div id="verdict" class="verdict warn">Bezig met controleren…</div><div id="todo"></div></div>
 <div class="card"><h2>1. Startpagina (index.html)</h2><div id="idx"></div></div>
 <div class="card"><h2>2. Bestanden op GitHub</h2><div id="files"></div></div>
-<div class="card"><h2>3. Server op je iMac</h2><div id="srv"></div></div>
+<div class="card"><h2>3. Server op je iMac</h2><div id="srv"></div><div id="msgs"></div></div>
+<div class="card"><h2>5. Live-test: een bericht versturen en terugvragen</h2>
+  <p>Stuurt één testbericht naar een speler, vraagt het daarna op drie manieren terug (zoals de app dat doet), en verwijdert het meteen voor iedereen. Zo zien we waar het misgaat. De ontvanger kan het even als melding zien.</p>
+  <div id="live-btns"></div><div id="live"></div></div>
 <div class="card"><h2>4. Dit toestel</h2><div id="dev"></div>
   <button type="button" class="primary" id="reset">Cache wissen en MAT opnieuw openen</button>
 </div>
@@ -45,11 +52,10 @@
 <script>
 (function () {
   'use strict';
-  var V = '0.9.0';
-  /* p = pad, m = tekst die erin moet staan (zonder = alleen bestaan), w = waarvoor het dient */
+  var V = '0.9.1';
   var FILES = [
     ['css/app.css', 0, 'basisvormgeving'], ['css/ios27.css', 'iOS-stijl', 'glas-uiterlijk, Dag en Nacht'], ['css/games.css', '.tile', 'spellen en iPad-indeling'],
-    ['css/chat.css', '.cv-dock', 'chatvormgeving'], ['css/neo.css', 'data-accent="cyan"', 'nieuw uiterlijk en accentkleuren'],
+    ['css/chat.css', '.cv-dock', 'chatvormgeving'], ['css/neo.css', '0.9.1 – Neo voor alles', 'nieuw uiterlijk, accentkleuren en spellen'],
     ['js/version.js', "version: '" + V + "'", 'versienummer'], ['js/history.js', "'" + V + "'", 'versiegeschiedenis'],
     ['js/i18n.js', 0, 'basisteksten'], ['js/i18n-0.7.js', 0, 'teksten'], ['js/i18n-0.8.js', 0, 'teksten spellen'],
     ['js/i18n-0.9.js', 'chat.placeholder', 'teksten chat'], ['js/i18n-0.9b.js', 'accent.title', 'teksten accent en hervatten'],
@@ -57,33 +63,35 @@
     ['js/media.js', 'compress', 'foto\'s verkleinen'], ['js/saves.js', 'MAT.saves', 'spel bewaren'],
     ['js/demo-seed.js', 0, 'demo'], ['js/engine-lite.js', 0, 'computer schaken'], ['js/store.js', 0, 'demo-opslag'],
     ['js/store-pb.js', 'chat_media', 'koppeling met je server (chat, foto\'s, spellen)'], ['js/board3d.js', 0, '3D-bord'], ['js/cinematic.js', 0, 'gevechtseffecten'],
-    ['js/pages.js', 'homeContinue', 'schermen (Home, profiel, partij)'], ['js/chat.js', 'createView', 'de chat'], ['js/games-ui.js', 'fillSaves', 'schermen dammen en backgammon'],
-    ['js/solo-ui.js', 'offerResume', 'Snake en Tetris'], ['js/solo-ui2.js', 'saveNow', 'Sudoku en Patience'], ['js/admin.js', 'adm.purge', 'beheer'],
-    ['js/menu.js', 'nav-ind', 'onderste menu'], ['js/ui27.js', 0, 'pop-ups wegvegen'], ['js/neo.js', 'netBar', 'overgangen en verbindingsmelding'],
+    ['js/pages.js', 'homeContinue', 'schermen (Home, profiel, partij)'], ['js/chat.js', 'createView', 'de chat'], ['js/games-ui.js', 'ckDefs', 'schermen dammen en backgammon'],
+    ['js/solo-ui.js', 'veil(', 'Snake en Tetris'], ['js/solo-ui2.js', 'saveNow', 'Sudoku en Patience'], ['js/admin.js', 'adm.purge', 'beheer'],
+    ['js/menu.js', 'no-tab', 'onderste menu'], ['js/ui27.js', 0, 'pop-ups wegvegen'], ['js/neo.js', 'ensureChip', 'overgangen, verbindingsmelding en foto rechtsboven'],
     ['js/theme.js', 'accent', 'Dag, Nacht en accentkleur'], ['js/pull-refresh.js', 0, 'naar beneden trekken'], ['js/app.js', 0, 'opstarten'],
     ['sw.js', 'mat-' + V, 'offline-cache'], ['manifest.webmanifest', 0, 'app-gegevens'], ['config.js', 0, 'instellingen']
   ];
   var INDEX_NEED = ['css/chat.css?v=' + V, 'css/neo.css?v=' + V, 'js/i18n-0.9.js?v=' + V, 'js/i18n-0.9b.js?v=' + V, 'js/media.js?v=' + V, 'js/saves.js?v=' + V, 'js/neo.js?v=' + V, 'js/chat.js?v=' + V, 'js/store-pb.js?v=' + V];
-  var problems = [], report = [];
+  var problems = [], report = [], liveReport = [];
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function row(host, kind, title, sub) { var d = document.createElement('div'); d.className = 'row'; d.innerHTML = '<span class="dot ' + kind + '">' + (kind === 'ok' ? '✓' : kind === 'bad' ? '!' : kind === 'warn' ? '?' : '…') + '</span><div><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>'; host.appendChild(d); return d; }
-  function bad(msg, fix) { problems.push({ msg: msg, fix: fix }); }
+  function bad(msg, fix) { if (problems.some(function (p) { return p.msg === msg; })) return; problems.push({ msg: msg, fix: fix }); }
   function get(p) {
     return fetch(p + (p.indexOf('?') < 0 ? '?x=' : '&x=') + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, text: t }; }); }).catch(function (e) { return { ok: false, status: 0, text: '', err: String(e) }; });
   }
   function isHtmlFallback(t) { return /^\s*<(!doctype|html)/i.test(t); }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function when(ts) { if (!ts) return '—'; var d = new Date(ts), now = new Date(), same = d.toDateString() === now.toDateString(), y = new Date(now.getTime() - 86400000).toDateString() === d.toDateString(); return (same ? 'vandaag' : y ? 'gisteren' : two(d.getDate()) + '-' + two(d.getMonth() + 1)) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); }
+  function ago(ts) { var m = Math.round((Date.now() - ts) / 60000); if (m < 2) return 'zojuist'; if (m < 60) return m + ' minuten geleden'; if (m < 1440) return Math.round(m / 60) + ' uur geleden'; return Math.round(m / 1440) + ' dagen geleden'; }
   $('site').textContent = location.host + location.pathname.replace(/[^/]*$/, '');
 
-  /* ---------- index.html ---------- */
   function checkIndex() {
     return get('index.html').then(function (r) {
       var host = $('idx');
       if (!r.ok) { row(host, 'bad', 'index.html niet gevonden', 'status ' + r.status); bad('index.html ontbreekt', 'Upload index.html naar de hoofdmap van je repository.'); return; }
       var vers = {}; (r.text.match(/\?v=[\d.]+/g) || []).forEach(function (v) { vers[v] = 1; });
-      var list = Object.keys(vers);
-      row(host, list.length === 1 && list[0] === '?v=' + V ? 'ok' : 'bad', 'Versienummers in index.html: ' + (list.join(', ') || 'geen'), list.length === 1 && list[0] === '?v=' + V ? 'alles is ' + V : 'moet overal ' + V + ' zijn');
-      if (!(list.length === 1 && list[0] === '?v=' + V)) bad('index.html is niet de 0.9.0-versie', 'Upload de nieuwe index.html (de download heette "index 67335069.html": hernoem hem naar index.html) en vervang het oude bestand.');
+      var list = Object.keys(vers), good = list.length === 1 && list[0] === '?v=' + V;
+      row(host, good ? 'ok' : 'bad', 'Versienummers in index.html: ' + (list.join(', ') || 'geen'), good ? 'alles is ' + V : 'moet overal ' + V + ' zijn');
+      if (!good) bad('index.html is niet de ' + V + '-versie', 'Upload de nieuwe index.html (de download heette "index 67335069.html": hernoem hem naar index.html) en vervang het oude bestand.');
       var missing = INDEX_NEED.filter(function (n) { return r.text.indexOf(n) < 0; });
       if (missing.length) { row(host, 'bad', 'index.html mist ' + missing.length + ' verwijzing(en)', missing.join(', ')); bad('index.html laadt niet alle nieuwe bestanden (' + missing.join(', ') + ')', 'Vervang index.html door de nieuwe versie uit stap 4.'); }
       else row(host, 'ok', 'index.html laadt alle nieuwe bestanden', 'neo.css, chat.css, chat.js, media.js, saves.js, neo.js en de nieuwe teksten');
@@ -91,7 +99,6 @@
     });
   }
 
-  /* ---------- bestanden ---------- */
   function checkFiles() {
     var host = $('files'), jobs = FILES.map(function (f) { var d = row(host, 'wait', f[0], f[2]); return get(f[0]).then(function (r) { return { f: f, d: d, r: r }; }); });
     return Promise.all(jobs).then(function (all) {
@@ -99,7 +106,7 @@
       all.forEach(function (x) {
         var f = x.f, r = x.r, kind = 'ok', sub = f[2];
         if (!r.ok || (r.text.length < 20) || isHtmlFallback(r.text) && !/\.html$/.test(f[0])) { kind = 'bad'; sub = 'ONTBREEKT (' + (r.status || 'geen verbinding') + ') — ' + f[2]; missN++; bad(f[0] + ' ontbreekt', 'Upload ' + f[0] + ' naar GitHub (' + f[2] + ').'); }
-        else if (f[1] && r.text.indexOf(f[1]) < 0) { kind = 'bad'; sub = 'OUDE VERSIE (mist "' + f[1] + '") — ' + f[2]; oldN++; bad(f[0] + ' is een oude versie', 'Vervang ' + f[0] + ' door de versie uit de stappen (0.9.0).'); }
+        else if (f[1] && r.text.indexOf(f[1]) < 0) { kind = 'bad'; sub = 'OUDE VERSIE (mist "' + f[1] + '") — ' + f[2]; oldN++; bad(f[0] + ' is een oude versie', 'Vervang ' + f[0] + ' door de nieuwste versie (' + V + ').'); }
         x.d.firstChild.className = 'dot ' + kind; x.d.firstChild.textContent = kind === 'ok' ? '✓' : '!'; x.d.querySelector('small').textContent = sub; x.d.className = 'row';
         report.push((kind === 'ok' ? 'OK    ' : 'FOUT  ') + f[0] + (kind === 'ok' ? '' : ' (' + sub.split(' —')[0] + ')'));
       });
@@ -107,10 +114,34 @@
     });
   }
 
-  /* ---------- server ---------- */
-  function serverBase() {
-    return get('server.json').then(function (r) { try { var j = JSON.parse(r.text); return j.url || j.base || null; } catch (e) { return null; } });
+  function serverBase() { return get('server.json').then(function (r) { try { var j = JSON.parse(r.text); return j.url || j.base || null; } catch (e) { return null; } }); }
+
+  /* Toont de laatste berichten zoals de server ze aan JOU geeft, en zoekt naar berichten die verkeerd zijn opgeslagen. */
+  function checkMessages(host, me, players, msgs) {
+    var names = {}; (players || []).forEach(function (p) { names[p.id] = p.name; }); if (me) names[me.id] = 'jij';
+    var real = msgs.filter(function (m) { return !m.del; });
+    var emptyText = real.filter(function (m) { return m.k !== 'i' && !String(m.text || '').trim(); });
+    var noSender = real.filter(function (m) { return !m.from; });
+    var objects = real.filter(function (m) { return m.text === '[object Object]'; });
+    var newest = msgs.length ? msgs.reduce(function (a, m) { return Math.max(a, m.ts || 0); }, 0) : 0;
+    var today = msgs.filter(function (m) { return new Date(m.ts).toDateString() === new Date().toDateString(); }).length;
+    row(host, 'ok', 'Nieuwste bericht dat de server jou geeft: ' + (newest ? when(newest) + ' (' + ago(newest) + ')' : 'geen'), today + ' van de ' + msgs.length + ' berichten zijn van vandaag');
+    report.push('server: nieuwste bericht=' + (newest ? when(newest) : '-') + ' vandaag=' + today + '/' + msgs.length);
+    if (emptyText.length || noSender.length) {
+      row(host, 'bad', (emptyText.length || noSender.length) + ' bericht(en) zonder ' + (noSender.length ? 'afzender' : 'tekst') + ' in je gesprekken', 'Die worden verkeerd opgeslagen. Dat gebeurt als mat.pb.js op de iMac een OUDE versie is terwijl mat_lib.js nieuw is.');
+      bad('Berichten worden op de server zonder tekst of afzender opgeslagen (' + emptyText.length + ' zonder tekst, ' + noSender.length + ' zonder afzender)', 'Kopieer mat.pb.js uit stap 1 naar de map pb_hooks op de iMac (vervang het oude) en herstart PocketBase. Controleer daarna in PocketBase bij messages of nieuwe berichten een ingevulde body en sender hebben.');
+    } else row(host, 'ok', 'Alle berichten hebben een tekst (of foto) en een afzender');
+    if (objects.length) { row(host, 'bad', objects.length + ' bericht(en) met de tekst "[object Object]"', 'store-pb.js op GitHub is een oude versie'); bad('Er zijn berichten opgeslagen als "[object Object]"', 'Vervang js/store-pb.js op GitHub door de versie uit stap 2.'); }
+    var last = real.slice(-8).reverse();
+    var tb = '<table><tr><th>Wanneer</th><th>Van</th><th>Tekst</th><th>Status</th></tr>';
+    last.forEach(function (m) {
+      var empty = m.k !== 'i' && !String(m.text || '').trim(), st = (m.rd ? 'gelezen' : m.dl ? 'afgeleverd' : 'verstuurd');
+      tb += '<tr><td>' + esc(when(m.ts)) + '</td><td>' + esc(names[m.from] || (m.from ? m.from.slice(0, 6) : '(leeg!)')) + '</td><td class="' + (empty ? 'emp' : '') + '">' + esc(m.k === 'i' ? '📷 ' + (m.text || 'foto') : empty ? '(LEEG)' : String(m.text).slice(0, 40)) + '</td><td>' + st + '</td></tr>';
+      report.push('bericht ' + when(m.ts) + ' | van=' + (names[m.from] || m.from || '(leeg)') + ' | tekst=' + (empty ? '(LEEG)' : String(m.text || '(foto)').slice(0, 25)) + ' | ' + st + ' | k=' + m.k + ' upd=' + (m.upd ? 'ja' : 'nee'));
+    });
+    $('msgs').innerHTML = last.length ? '<p>De 8 nieuwste berichten die de server aan jou geeft:</p>' + tb + '</table>' : '';
   }
+
   function checkServer() {
     var host = $('srv'), token = null; try { token = localStorage.getItem('mat.pb.token'); } catch (e) {}
     return serverBase().then(function (base) {
@@ -121,33 +152,48 @@
         if (x.status === 401 || !x.j || !x.j.me) { row(host, 'warn', 'Server bereikbaar, maar je bent op dit toestel niet ingelogd', 'Open eerst MAT en log in, en open daarna deze pagina opnieuw (zelfde adres).'); report.push('server: bereikbaar, niet ingelogd (status ' + x.status + ')'); return; }
         row(host, 'ok', 'Server bereikbaar en je bent ingelogd', 'ingelogd als ' + (x.j.me.name || '?'));
         var msgs = x.j.messages || [], newSrv = msgs.length === 0 ? null : ('k' in msgs[0] && 'rx' in msgs[0] && 'dl' in msgs[0]);
-        var settings = x.j.settings || {}, chat = settings.chat || {};
-        var hasNewSettings = 'photos' in chat && 'edit' in chat;
+        var chat = (x.j.settings || {}).chat || {}, hasNewSettings = 'photos' in chat && 'edit' in chat;
         row(host, hasNewSettings ? 'ok' : 'bad', hasNewSettings ? 'Server kent de nieuwe chat-instellingen (foto\'s, wijzigen)' : 'Server kent de nieuwe chat-instellingen NIET', hasNewSettings ? 'mat_lib.js op de iMac is de 0.9.0-versie' : 'mat_lib.js op de iMac is nog een oude versie');
         if (!hasNewSettings) bad('mat_lib.js op de iMac is niet de nieuwe versie', 'Kopieer mat_lib.js en mat.pb.js (stap 1) naar de map pb_hooks op de iMac en herstart PocketBase.');
-        row(host, 'ok', msgs.length + ' bericht(en) ontvangen van de server', msgs.length ? 'meest recente: "' + String(msgs[msgs.length - 1].text || '(foto)').slice(0, 40) + '"' : 'er zijn nog geen berichten in jouw gesprekken');
+        row(host, 'ok', msgs.length + ' bericht(en) ontvangen van de server');
         if (newSrv === false) { row(host, 'bad', 'Berichten hebben het oude formaat (geen k/rx/dl)', 'mat_lib.js op de iMac is oud'); bad('De server stuurt berichten in het oude formaat', 'Kopieer mat_lib.js en mat.pb.js (stap 1) naar pb_hooks op de iMac en herstart PocketBase.'); }
-        var obj = msgs.filter(function (m) { return m.text === '[object Object]'; }).length;
-        if (obj) { row(host, 'bad', obj + ' bericht(en) met de tekst "[object Object]"', 'Dat gebeurt als store-pb.js op GitHub een oude versie is en chat.js de nieuwe.'); bad('Er zijn berichten opgeslagen als "[object Object]"', 'Vervang js/store-pb.js op GitHub door de versie uit stap 2.'); }
-        report.push('server: ingelogd, berichten=' + msgs.length + ', nieuwe instellingen=' + hasNewSettings + ', formaat=' + (newSrv === null ? 'onbekend' : newSrv ? 'nieuw' : 'oud') + ', object-berichten=' + obj);
+        checkMessages(host, x.j.me, x.j.players, msgs);
+        report.push('server: ingelogd, berichten=' + msgs.length + ', nieuwe instellingen=' + hasNewSettings + ', formaat=' + (newSrv === null ? 'onbekend' : newSrv ? 'nieuw' : 'oud'));
+        /* Test of mat.pb.js (het bestand dat berichten opslaat) de nieuwe versie is: alleen de nieuwe kan een gesprek ophalen (chat_history).
+           mat_lib.js verbergt een oude mat.pb.js namelijk, dus de andere controles zien dit verschil niet. Alleen lezen, er wordt niets gewijzigd. */
+        var other = (x.j.players || []).filter(function (p) { return p.id !== x.j.me.id; })[0];
+        var probe = other ? fetch(base + '/api/mat/chat_history', { method: 'POST', headers: h, body: JSON.stringify({ 'with': other.id }) }).then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); }).catch(function () { return null; }) : Promise.resolve(null);
+        return probe.then(function (pr) {
+          if (!pr) { row(host, 'warn', 'mat.pb.js kon niet worden getest', 'er is geen andere speler om een gesprek mee op te vragen'); report.push('server: mat.pb.js test=niet mogelijk'); return; }
+          var code = pr.j && pr.j.code;
+          if (pr.status === 200 && Array.isArray(pr.j.messages)) { row(host, 'ok', 'mat.pb.js op de iMac is de nieuwe versie', 'kan een gesprek met ' + other.name + ' ophalen (' + pr.j.messages.length + ' berichten)'); report.push('server: mat.pb.js=nieuw (gesprek met ' + other.name + ': ' + pr.j.messages.length + ' berichten)'); }
+          else if (code === 'bad_chat') { row(host, 'bad', 'mat.pb.js op de iMac is nog de OUDE versie', 'nieuwe berichten worden daardoor zonder tekst en afzender opgeslagen, of helemaal niet'); report.push('server: mat.pb.js=OUD'); bad('mat.pb.js op de iMac is nog de oude versie (de nieuwe berichten worden niet goed opgeslagen)', 'Zet mat.pb.js uit stap 1 in de map pb_hooks op de iMac. De bestandsnaam moet precies mat.pb.js zijn, zonder " 4" of ander cijfer erachter, en moet het oude bestand vervangen. Stop PocketBase (Ctrl+C) en start hem opnieuw. Controle in Terminal: grep -c listThread pb_hooks/mat.pb.js (moet 1 zijn).'); }
+          else if (code === 'unknown_action') { row(host, 'bad', 'mat_lib.js op de iMac is nog de OUDE versie', 'kent chat_history niet'); report.push('server: mat_lib.js=OUD'); bad('mat_lib.js op de iMac is nog de oude versie', 'Zet mat_lib.js uit stap 1 in pb_hooks (naam precies mat_lib.js) en herstart PocketBase.'); }
+          else { row(host, 'warn', 'mat.pb.js test gaf een onverwacht antwoord', 'status ' + pr.status + ' ' + (code || '')); report.push('server: mat.pb.js test onverwacht ' + pr.status + ' ' + (code || '')); }
+        }).then(function () {
         return fetch(base + '/api/mat/save_list', { method: 'POST', headers: h, body: '{}' }).then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); }).then(function (y) {
           var okSave = y.status === 200 && y.j && Array.isArray(y.j.saves);
-          row(host, okSave ? 'ok' : 'bad', okSave ? 'Server kent "spel bewaren"' : 'Server kent "spel bewaren" NIET', okSave ? '' : 'antwoord: ' + (y.j && y.j.code || y.status));
+          row(host, okSave ? 'ok' : 'bad', okSave ? 'Server kent "spel bewaren"' : 'Server kent "spel bewaren" NIET', okSave ? 'Let op: dit bewijst niet dat opslaan werkt; kijk naar de test van mat.pb.js hierboven' : 'antwoord: ' + (y.j && y.j.code || y.status));
           if (!okSave) bad('De server kent spel bewaren niet (migratie of mat_lib.js)', 'Controleer of 2000000000_mat_090.js in pb_migrations staat en herstart PocketBase.');
           report.push('server: spel bewaren=' + okSave);
+        });
         });
       });
     }).catch(function (e) { row(host, 'warn', 'Server niet bereikbaar vanaf deze pagina', String(e).slice(0, 90) + ' — controleer of PocketBase en de tunnel draaien.'); report.push('server: niet bereikbaar'); });
   }
 
-  /* ---------- toestel ---------- */
   function checkDevice() {
     var host = $('dev'), jobs = [];
-    row(host, 'ok', 'Scherm: ' + innerWidth + ' × ' + innerHeight + ' px', navigator.userAgent.indexOf('iPad') >= 0 ? 'iPad' : navigator.userAgent.indexOf('iPhone') >= 0 ? 'iPhone' : 'ander toestel');
+    row(host, 'ok', 'Scherm: ' + innerWidth + ' × ' + innerHeight + ' px', navigator.userAgent.indexOf('iPad') >= 0 ? 'iPad' : navigator.userAgent.indexOf('iPhone') >= 0 ? 'iPhone' : 'computer of ander toestel');
     var saved = {}; try { saved = { thema: localStorage.getItem('mat.theme') || 'automatisch', accent: localStorage.getItem('mat.accent') || 'amber' }; } catch (e) {}
     row(host, 'ok', 'Gekozen thema: ' + saved.thema + ', accent: ' + saved.accent);
     if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { row(host, rs.length ? 'warn' : 'ok', rs.length + ' service worker(s) actief', rs.length ? 'Die houdt kopieën van de app bij. Bij twijfel: tik op "Cache wissen".' : ''); }));
-    if (window.caches) jobs.push(caches.keys().then(function (ks) { row(host, 'ok', 'Cache: ' + (ks.join(', ') || 'leeg')); report.push('cache: ' + (ks.join(',') || 'leeg')); }));
+    if (window.caches) jobs.push(caches.keys().then(function (ks) {
+      var old = ks.filter(function (k) { return /^mat-/.test(k) && k !== 'mat-' + V; });
+      row(host, old.length ? 'bad' : 'ok', 'Cache: ' + (ks.join(', ') || 'leeg'), old.length ? 'OUD: dit toestel gebruikt nog een oude kopie van de app (' + old.join(', ') + '). Nieuw is mat-' + V + '.' : '');
+      if (old.length) bad('Dit toestel heeft nog een oude kopie van de app (' + old.join(', ') + ')', 'Tik hieronder op "Cache wissen en MAT opnieuw openen". Staat MAT op je beginscherm, veeg de app dan eerst helemaal weg.');
+      report.push('cache: ' + (ks.join(',') || 'leeg'));
+    }));
     return Promise.all(jobs);
   }
   $('reset').onclick = function () {
@@ -157,19 +203,101 @@
     Promise.all(jobs).then(function () { location.href = './?fresh=' + Date.now(); });
   };
 
+
+  /* ---------- Live-test: versturen, terugvragen, opruimen ---------- */
+  var LIVE = { base: null, h: null, players: [], me: null };
+  function post(action, body) {
+    return fetch(LIVE.base + '/api/mat/' + action, { method: 'POST', headers: LIVE.h, body: JSON.stringify(body || {}) }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { status: r.status, j: j, raw: t }; }); });
+  }
+  function lstep(ok, title, sub, raw) {
+    var d = document.createElement('div'); d.className = 'step';
+    d.innerHTML = '<span class="dot ' + (ok === null ? 'warn' : ok ? 'ok' : 'bad') + '">' + (ok === null ? '?' : ok ? '✓' : '!') + '</span><div><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + (raw ? '<pre class="raw">' + esc(raw) + '</pre>' : '') + '</div>';
+    $('live').appendChild(d); return d;
+  }
+  function brief(m) { return m ? JSON.stringify({ id: m.id, a: m.a && m.a.slice(0, 5), b: m.b && m.b.slice(0, 5), from: m.from && m.from.slice(0, 5), text: m.text, ts: m.ts, upd: m.upd, k: m.k }) : 'geen'; }
+  /* Extra proef: dezelfde opvraag met verschillende tijdgrenzen, om te zien bij welke grens het bericht wél of niet verschijnt. */
+  function probes(sent, out) {
+    var defs = [['1 (= vanaf het begin)', 1], ['1 uur eerder', sent.ts - 3600000], ['3 dagen eerder', sent.ts - 3 * 86400000]], res = [];
+    return defs.reduce(function (p, d) { return p.then(function () { return post('sync', { chatSince: d[1] }).then(function (r) { var l = (r.j && r.j.messages) || []; res.push({ name: d[0], f: l.some(function (m) { return m.id === sent.id; }), n: l.length }); }); }); }, Promise.resolve()).then(function () {
+      var txt = res.map(function (x) { return 'tijdgrens ' + x.name + ': ' + (x.f ? 'gevonden' : 'NIET gevonden') + ' (' + x.n + ' berichten)'; }).join(' | ');
+      lstep(null, 'Extra proef: dezelfde opvraag met andere tijdgrenzen', res.map(function (x) { return x.name + ' → ' + (x.f ? 'ja' : 'NEE') + ' (' + x.n + ')'; }).join('   '));
+      out.push('LIVE: ' + txt);
+    });
+  }
+  function runLive(other) {
+    $('live').innerHTML = ''; var out = [], tag = 'diagnose-test ' + new Date().toTimeString().slice(0, 5), sent = null;
+    $('live-btns').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    lstep(null, 'Bezig… testbericht naar ' + other.name, 'wacht even');
+    return post('chat_send', { to: other.id, text: tag }).then(function (r) {
+      $('live').innerHTML = '';
+      if (r.status !== 200 || !r.j || !r.j.message) {
+        lstep(false, 'Versturen mislukt (status ' + r.status + ', code: ' + ((r.j && r.j.code) || 'geen') + ')', 'Dit is waarom je berichten niet bewaard worden: de server weigert of crasht bij het opslaan.', r.raw.slice(0, 300));
+        out.push('LIVE: versturen mislukt status=' + r.status + ' code=' + ((r.j && r.j.code) || '-') + ' body=' + r.raw.slice(0, 150));
+        bad('Een bericht versturen mislukt op de server (status ' + r.status + ', code ' + ((r.j && r.j.code) || 'geen') + ')', r.status >= 500 ? 'De server geeft een interne fout bij het opslaan. Kijk in het Terminal-venster van PocketBase: daar staat een rode foutregel op het moment van versturen. Stuur die regel naar Copilot.' : 'De server weigert het bericht (' + ((r.j && r.j.code) || 'geen code') + ').'); return out;
+      }
+      sent = r.j.message; var skew = Date.now() - sent.ts;
+      lstep(true, 'Versturen gelukt (de server gaf een bericht terug)', 'tijdverschil tussen dit toestel en de server: ' + Math.round(skew / 1000) + ' seconden' + (Math.abs(skew) > 120000 ? ' — LET OP: de klok van de iMac loopt niet gelijk met dit toestel' : ''), brief(sent));
+      out.push('LIVE: versturen ok, id=' + sent.id + ', tijdverschil=' + Math.round(skew / 1000) + 's');
+      if (Math.abs(skew) > 120000) bad('De klok van de iMac wijkt ' + Math.round(skew / 60000) + ' minuten af van dit toestel', 'Zet op de iMac Systeeminstellingen > Algemeen > Datum en tijd op "Automatisch instellen" en herstart PocketBase.');
+      return post('sync', { chatSince: 0 }).then(function (s0) {
+        var list0 = (s0.j && s0.j.messages) || [], f0 = list0.filter(function (m) { return m.id === sent.id; })[0];
+        lstep(!!f0, f0 ? 'Terug te vinden in de lijst met ALLE berichten (sync, chatSince 0)' : 'NIET terug te vinden in de lijst met alle berichten (sync, chatSince 0)', list0.length + ' berichten ontvangen', f0 ? brief(f0) : '');
+        out.push('LIVE: sync(0) bevat testbericht=' + !!f0 + ' (' + list0.length + ' berichten)');
+        return post('sync', { chatSince: Math.max(0, sent.ts - 5000) }).then(function (s1) {
+          var list1 = (s1.j && s1.j.messages) || [], f1 = list1.filter(function (m) { return m.id === sent.id; })[0];
+          lstep(!!f1, f1 ? 'Terug te vinden zoals de app het ophaalt (sync met tijdcursor)' : 'NIET terug te vinden zoals de app het ophaalt (sync met tijdcursor)', list1.length + ' berichten ontvangen');
+          out.push('LIVE: sync(cursor) bevat testbericht=' + !!f1);
+          return probes(sent, out).then(function () { return post('chat_history', { 'with': other.id }); }).then(function (h) {
+            var list2 = (h.j && h.j.messages) || [], f2 = list2.filter(function (m) { return m.id === sent.id; })[0];
+            var known = h.status === 200;
+            lstep(known ? !!f2 : null, known ? (f2 ? 'Terug te vinden in het gesprek (chat_history)' : 'NIET terug te vinden in het gesprek (chat_history)') : 'chat_history niet beschikbaar (' + ((h.j && h.j.code) || h.status) + ')', known ? list2.length + ' berichten in dit gesprek' : 'mat.pb.js of mat_lib.js is waarschijnlijk oud');
+            out.push('LIVE: chat_history bevat testbericht=' + (known ? !!f2 : 'n.v.t.'));
+            var verdict;
+            if (f0 && f1) verdict = ['ok', 'De server bewaart en geeft het bericht gewoon terug. Het probleem zit dan in de app op dit toestel (oude cache?) of is al opgelost.'];
+            else if (!f0 && f1) { verdict = ['bad', 'Het bericht wordt WEL bewaard en komt mee als de app met een tijdgrens vraagt, maar NIET in de volledige lijst' + (known && !f2 ? ' en niet in het gesprek' : '') + '. Opslaan werkt dus; het opvragen van de hele lijst niet. Kijk bij de extra proef hierboven bij welke tijdgrens het verschijnt.']; bad('Berichten worden bewaard maar komen niet mee bij het volledig opvragen', 'Zet de nieuwe mat.pb.js (versie 0.9.1, robuust opvragen) in pb_hooks op de iMac en herstart PocketBase. Controle in Terminal: grep -c "0.9.1: robuust" pb_hooks/mat.pb.js moet 1 geven. Draai daarna deze test opnieuw en stuur het resultaat naar Copilot.'); }
+            else if (!f0 && f2) { verdict = ['bad', 'Het bericht is wel opgeslagen (chat_history vindt het) maar de lijst met alle berichten (sync) geeft het niet terug.']; bad('Berichten worden opgeslagen maar komen niet terug in sync', 'Dit ligt aan de opvraag van berichten in mat.pb.js (listMessagesFor). Stuur het kopieerresultaat van deze pagina naar Copilot.'); }
+            else if (!f0 && !f2 && known) { verdict = ['bad', 'De server zegt "opgeslagen", maar het bericht is nergens terug te vinden. Het wordt dus niet echt bewaard.']; bad('De server meldt "verstuurd" maar bewaart het bericht niet', 'Controleer in PocketBase bij Collections > messages of de rij die nu is aangemaakt gevuld is (a, b, sender, body, ts). Stuur een screenshot van die rij naar Copilot. Controleer ook dat het bestand pb_hooks/mat.pb.js de nieuwe versie is.'); }
+            else if (f0 && !f1) { verdict = ['bad', 'Het bericht komt terug met chatSince 0, maar niet met de tijdcursor die de app gebruikt. De app mist dan nieuwe berichten.']; bad('Nieuwe berichten komen niet mee met de tijdcursor van de app', 'Stuur het kopieerresultaat naar Copilot; dit ligt aan de tijdstempels op de server.'); }
+            else { verdict = ['warn', 'Onduidelijk resultaat; stuur het kopieerresultaat naar Copilot.']; }
+            lstep(verdict[0] === 'ok' ? true : verdict[0] === 'bad' ? false : null, 'Conclusie: ' + verdict[1]);
+            out.push('LIVE: conclusie=' + verdict[0] + ' | ' + verdict[1]);
+            return post('chat_delete', { id: sent.id }).then(function (d) { lstep(d.status === 200 ? true : null, d.status === 200 ? 'Testbericht weer verwijderd (voor iedereen)' : 'Testbericht kon niet worden verwijderd (status ' + d.status + ')', d.status === 200 ? '' : 'Verwijder "' + tag + '" zelf in de app.'); out.push('LIVE: opruimen=' + d.status); return out; });
+          });
+        });
+      });
+    }).catch(function (e) { lstep(false, 'De test zelf mislukte', String(e)); out.push('LIVE: fout ' + e); return out; }).then(function (o) {
+      $('live-btns').querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+      liveReport = (o || out); finish(); $('verdict').scrollIntoView && $('live').scrollIntoView({ block: 'nearest' }); return o;
+    });
+  }
+  function setupLive() {
+    var host = $('live-btns'), token = null; try { token = localStorage.getItem('mat.pb.token'); } catch (e) {}
+    if (!token) { host.innerHTML = '<p>Log eerst in via MAT op dit toestel en open deze pagina opnieuw om de live-test te gebruiken.</p>'; return Promise.resolve(); }
+    return serverBase().then(function (base) {
+      if (!base) { host.innerHTML = '<p>Serveradres niet gevonden.</p>'; return; }
+      LIVE.base = base; LIVE.h = { 'Content-Type': 'application/json', Authorization: token };
+      return post('sync', { chatSince: 0 }).then(function (r) {
+        if (!r.j || !r.j.me) { host.innerHTML = '<p>Niet ingelogd op de server.</p>'; return; }
+        LIVE.me = r.j.me; LIVE.players = (r.j.players || []).filter(function (p) { return p.id !== r.j.me.id; });
+        if (!LIVE.players.length) { host.innerHTML = '<p>Er is geen andere speler om naar te sturen.</p>'; return; }
+        host.innerHTML = ''; LIVE.players.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Test met ' + p.name; b.onclick = function () { runLive(p); }; host.appendChild(b); });
+      });
+    }).catch(function () { host.innerHTML = '<p>Server niet bereikbaar.</p>'; });
+  }
+  window.__runLive = function (i) { return runLive(LIVE.players[i || 0]); };
   function finish() {
     var v = $('verdict'), t = $('todo');
-    if (!problems.length) { v.className = 'verdict ok'; v.textContent = 'Alles op GitHub en op de iMac ziet er goed uit.'; t.innerHTML = '<p>Zie je het nieuwe uiterlijk toch niet? Tik hieronder op "Cache wissen en MAT opnieuw openen".</p>'; }
+    if (!problems.length) { v.className = 'verdict ok'; v.textContent = 'Alles op GitHub en op de iMac ziet er goed uit.'; t.innerHTML = '<p>Zie je nieuwe berichten toch niet in de app? Kijk bij "3. Server" naar de tabel met de nieuwste berichten en stuur het resultaat naar Copilot.</p>'; }
     else {
       v.className = 'verdict bad'; v.textContent = problems.length + ' ding' + (problems.length > 1 ? 'en' : '') + ' om te herstellen:';
       var seen = {}, html = '<ol>';
       problems.forEach(function (p) { if (seen[p.fix]) return; seen[p.fix] = 1; html += '<li><b>' + esc(p.msg) + '</b><br>' + esc(p.fix) + '</li>'; });
       t.innerHTML = html + '</ol><p>Herstel dit, wacht een minuut en open deze pagina opnieuw.</p>';
     }
-    $('report').textContent = 'MAT diagnose ' + new Date().toLocaleString('nl-NL') + '\n' + location.href + '\n' + (problems.length ? 'PROBLEMEN: ' + problems.map(function (p) { return p.msg; }).join(' | ') : 'GEEN PROBLEMEN') + '\n\n' + report.join('\n');
+    $('report').textContent = 'MAT diagnose ' + new Date().toLocaleString('nl-NL') + '\n' + location.href + '\n' + (problems.length ? 'PROBLEMEN: ' + problems.map(function (p) { return p.msg; }).join(' | ') : 'GEEN PROBLEMEN') + '\n\n' + report.join('\n') + (liveReport.length ? '\n\n' + liveReport.join('\n') : '');
   }
   $('copy').onclick = function () { var t = $('report').textContent; if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { $('copy').textContent = 'Gekopieerd'; }, function () { $('copy').textContent = 'Selecteer en kopieer zelf'; }); else $('copy').textContent = 'Selecteer en kopieer zelf'; };
-  checkIndex().then(checkFiles).then(checkServer).then(checkDevice).then(finish).catch(function (e) { $('verdict').className = 'verdict bad'; $('verdict').textContent = 'De controle zelf mislukte: ' + e; });
+  checkIndex().then(checkFiles).then(checkServer).then(checkDevice).then(setupLive).then(finish).catch(function (e) { $('verdict').className = 'verdict bad'; $('verdict').textContent = 'De controle zelf mislukte: ' + e; });
 })();
 </script>
 </body>

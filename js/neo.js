@@ -3,11 +3,23 @@
   'use strict';
   var MAT = window.MAT = window.MAT || {}, t = function (k, p) { return MAT.t(k, p); }, esc = function (s) { return MAT.util.esc(s); };
   var lastKey = null;
+  /* De foto rechtsboven opent het profiel. Home heeft hem al; Spellen en Chat krijgen hem hier, zodat hij overal op dezelfde plek staat. */
+  function localPhoto(u) { try { return u && localStorage.getItem('mat.avatar.' + u.id); } catch (e) { return null; } }
+  function chipHtml() {
+    var me = MAT.store && MAT.store.me && MAT.store.me(); if (!me) return '';
+    var photo = me.avatarData || localPhoto(me);
+    var av = photo ? '<span class="av av-photo"><img alt="" src="' + esc(photo) + '"></span>' : '<span class="av" data-h="' + (MAT.util.hash(me.id) % 5) + '">' + esc(MAT.util.initials(me.name)) + '</span>';
+    return '<a class="me-chip" href="#/profile" aria-label="' + esc(t('profile.title')) + '">' + av + '<span class="rating">' + esc(me.rating) + '</span></a>';
+  }
+  function ensureChip() {
+    var head = document.querySelector('#view .home-head'); if (!head || head.querySelector('.me-chip')) return;
+    var h = chipHtml(); if (h) head.insertAdjacentHTML('beforeend', h);
+  }
   /* elke nieuwe pagina schuift zacht binnen (niet bij verversen van dezelfde pagina) */
   if (MAT.onRender) MAT.onRender(function (r) {
     var key = r.name + '/' + (r.id || ''), pg = document.querySelector('#view .page');
     if (pg && key !== lastKey && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { pg.classList.add('view-enter'); setTimeout(function () { if (pg) pg.classList.remove('view-enter'); }, 900); }
-    lastKey = key;
+    lastKey = key; ensureChip();
   });
   /* verbinding */
   var bar = null;

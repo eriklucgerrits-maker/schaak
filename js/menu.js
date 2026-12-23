@@ -10,10 +10,11 @@
     chat: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
     profile: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-3.6 3.4-5.6 7-5.6s6.4 2 7 5.6"/>'
   };
-  var ITEMS = [['home', 'nav.home'], ['play', 'nav.play'], ['chat', 'nav.chat'], ['profile', 'nav.profile']];
+  /* Profiel zit sinds 0.9.1 onder de foto rechtsboven (Home, Spellen en Chat), niet meer in dit menu. */
+  var ITEMS = [['home', 'nav.home'], ['play', 'nav.play'], ['chat', 'nav.chat']];
   function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[n] + '</svg>'; }
   function build() {
-    nav = document.createElement('nav'); nav.id = 'mat-bottom-nav'; nav.setAttribute('aria-label', MAT.t('nav.main'));
+    nav = document.createElement('nav'); nav.id = 'mat-bottom-nav'; nav.setAttribute('aria-label', MAT.t('nav.main')); nav.style.setProperty('--n', String(ITEMS.length));
     nav.innerHTML = ITEMS.map(function (i) { return '<a href="#/' + i[0] + '" data-r="' + i[0] + '">' + icon(i[0]) + '<span>' + MAT.t(i[1]) + '</span>' + (i[0] === 'chat' ? '<span class="mn-badge" hidden></span>' : '') + '</a>'; }).join('');
     nav.insertAdjacentHTML('beforeend', '<span class="nav-ind" aria-hidden="true"></span>'); document.body.appendChild(nav);
     ver = document.createElement('button'); ver.type = 'button'; ver.id = 'mat-nav-version';
@@ -33,7 +34,7 @@
     var on = show(rt); nav.hidden = ver.hidden = !on; document.body.classList.toggle('mat-has-nav', on);
     if (!on) return;
     ver.textContent = 'MAT ' + (MAT.VERSION ? MAT.VERSION.version : '');
-    var idx = 0; nav.querySelectorAll('a').forEach(function (a, n) { var a0 = a.getAttribute('data-r') === rt.name || (a.getAttribute('data-r') === 'play' && rt.name === 'new'); if (a0) idx = n; }); nav.style.setProperty('--i', String(idx));
+    var idx = -1; nav.querySelectorAll('a').forEach(function (a, n) { var a0 = a.getAttribute('data-r') === rt.name || (a.getAttribute('data-r') === 'play' && rt.name === 'new'); if (a0) idx = n; }); nav.style.setProperty('--i', String(Math.max(0, idx))); nav.classList.toggle('no-tab', idx < 0);
     nav.querySelectorAll('a').forEach(function (a) { var act = a.getAttribute('data-r') === rt.name || (a.getAttribute('data-r') === 'play' && rt.name === 'new'); a.classList.toggle('active', act); if (act) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var n = MAT.store.chat && MAT.store.chat.totalUnread ? MAT.store.chat.totalUnread() : 0, b = nav.querySelector('.mn-badge');
     if (b) { b.hidden = !n; b.textContent = n ? (n > 9 ? '9+' : String(n)) : ''; if (n) b.setAttribute('aria-label', n + ' ongelezen'); else b.removeAttribute('aria-label'); }
