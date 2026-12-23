@@ -104,6 +104,7 @@
       var stt = S().settings ? S().settings() : null;
       if (stt && stt.announcement) h += '<div class="notice" role="note">' + esc(stt.announcement) + '</div>';
       h += '<button type="button" class="btn btn-primary btn-block" data-act="home.new">' + I('swords') + '<span>' + t('home.challenge') + '</span></button>';
+      h += homeContinue(); h += quickChips(); h += (MAT.neo ? MAT.neo.installTip() : '');
       if (pend.length) {
         h += '<h2 class="h-section">' + t('home.invites') + '</h2><div class="group">';
         pend.forEach(function (g) {
@@ -131,6 +132,27 @@
     }
   };
   MAT.act['home.new'] = function () { MAT.go('play'); };
+  /* "Verder waar je was": je laatste solospel met bewaarde stand, of je laatste partij die nog loopt */
+  function homeContinue() {
+    var last = MAT.last && MAT.last.get(); if (!last) return '';
+    var key = function (k) { return esc(t(k)); };
+    if (last.type === 'solo' && MAT.saves) {
+      var sv = MAT.saves.local(last.game); if (!sv) return '';
+      return '<button type="button" class="hero-card" data-act="home.resume" data-g="' + esc(last.game) + '"><span class="hero-ic">' + (MAT.boardGames ? MAT.boardGames.icon(last.game) : '') + '</span><span class="hero-t"><small>' + key('home.continue') + '</small><b>' + esc(t('game.name.' + last.game)) + '</b><span>' + esc(sv.sum || '') + '</span></span><span class="hero-go">' + I('chevron') + '</span></button>';
+    }
+    if (last.type === 'game' && last.id) {
+      var g = S().games.get(last.id); if (!g || g.status !== 'active') return ''; var me = S().me(), opp = S().user(oppOf(g, me.id)), mine = turnOf(g) === myColor(g, me.id);
+      return '<a class="hero-card" href="#/game/' + esc(g.id) + '"><span class="hero-ic">' + (MAT.boardGames ? MAT.boardGames.icon(gtype(g)) : '') + '</span><span class="hero-t"><small>' + key('home.continue') + '</small><b>' + esc(t('game.name.' + gtype(g))) + ' · ' + esc(opp ? opp.name : '') + '</b><span>' + esc(t(mine ? 'home.yourTurn' : 'home.waitFor', { name: opp ? opp.name : '' })) + '</span></span><span class="hero-go">' + I('chevron') + '</span></a>';
+    }
+    return '';
+  }
+  function quickChips() {
+    var gm = ['chess', 'checkers', 'backgammon'].filter(function (g) { return !S().gameOn || S().gameOn(g); }), so = ['sudoku', 'tetris', 'snake', 'solitaire'].filter(function (g) { return !S().gameOn || S().gameOn(g); });
+    var ic = function (g) { return MAT.boardGames ? MAT.boardGames.icon(g) : ''; };
+    if (!gm.length && !so.length) return '';
+    return '<div class="chips" aria-label="' + esc(t('play.title')) + '">' + gm.map(function (g) { return '<a href="#/new/' + g + '">' + ic(g) + esc(t('game.name.' + g)) + '</a>'; }).concat(so.map(function (g) { return '<a href="#/play/' + g + '">' + ic(g) + esc(t('game.name.' + g)) + '</a>'; })).join('') + '</div>';
+  }
+  MAT.act['home.resume'] = function (el) { MAT._autoResume = el.getAttribute('data-g'); MAT.go('play/' + el.getAttribute('data-g')); };
   MAT.act['home.respond'] = async function (el) {
     var id = el.getAttribute('data-id'), a = el.getAttribute('data-a') === '1';
     try { await S().games.respond(id, a); if (a) MAT.go('game/' + id); } catch (e) { MAT.ui.toast(errMsg(e)); MAT.render({ keepScroll: true }); }
@@ -413,7 +435,7 @@
   function routeFor(r) { var d = S().games.get(r.id), ty = (d && d.type) || 'chess'; return ty === 'chess' ? chessRoute : ((MAT.boardGames && MAT.boardGames.routes[ty]) || chessRoute); }
   MAT.routes.game = {
     html: function (r) { curRoute = routeFor(r); return curRoute.html(r); },
-    mount: function (root, r) { if (curRoute && curRoute.mount) curRoute.mount(root, r); },
+    mount: function (root, r) { if (MAT.last) { var d = S().games.get(r.id); if (d && d.status === 'active') MAT.last.set({ type: 'game', id: r.id, game: d.type || 'chess' }); } if (curRoute && curRoute.mount) curRoute.mount(root, r); },
     update: function (r) { if (curRoute && curRoute.update) curRoute.update(r); },
     leave: function () { var c = curRoute; curRoute = null; if (c && c.leave) c.leave(); }
   };
@@ -438,6 +460,8 @@
         if (gl.length) { h += '<h2 class="h-section">' + t('profile.games') + '</h2><div class="group">' + gl.map(function (x) { var q = S().stats(me.id, x); return '<div class="row"><span class="row-ic">' + (MAT.boardGames ? MAT.boardGames.icon(x) : '') + '</span><div class="row-main"><div class="row-title">' + esc(t('game.name.' + x)) + '</div><div class="row-sub">' + q.w + '–' + q.d + '–' + q.l + (q.cpu.w + q.cpu.d + q.cpu.l ? ' · ' + t('common.computer') + ' ' + q.cpu.w + '–' + q.cpu.d + '–' + q.cpu.l : '') + '</div></div></div>'; }).join('') + '</div>'; }
       }
       h += '<h2 class="h-section">' + t('theme.title') + '</h2><div class="segment" role="radiogroup" aria-label="' + t('theme.title') + '">' + [['auto', t('theme.auto')], ['day', t('theme.day')], ['night', t('theme.night')]].map(function (o) { var on = (MAT.theme ? MAT.theme.get() : 'auto') === o[0]; return '<button type="button" role="radio" aria-checked="' + on + '" class="seg' + (on ? ' on' : '') + '" data-act="theme.set" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+      h += '<div class="group mt"><div class="row swatches" role="group" aria-label="' + esc(t('accent.title')) + '"><span class="row-main"><span class="row-title">' + esc(t('accent.title')) + '</span></span>' + (MAT.accent ? MAT.accent.list.map(function (a) { return '<button type="button" class="sw-' + a + '" data-act="accent.set" data-v="' + a + '" aria-label="' + esc(t('accent.' + a)) + '" aria-pressed="' + (MAT.accent.get() === a) + '"></button>'; }).join('') : '') + '</div></div>';
+      if (S().mode === 'server' && S().profile) h += '<div class="group mt"><button type="button" class="row row-btn about-row" data-act="prof.about"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + esc(t('profile.about')) + '</span><span class="row-sub">' + esc(me.about || t('profile.aboutEmpty')) + '</span></span>' + I('chevron', 'gc-chev') + '</button></div>';
       h += '<h2 class="h-section">Persoonlijk</h2><div class="group"><button type="button" class="row row-btn" data-act="prof.design"><span class="row-main"><span class="row-title">Schaakstukken en design</span><span class="row-sub">Obsidiaan, marmer of koninklijk</span></span></button><button type="button" class="row row-btn" data-act="prof.avatar"><span class="row-main"><span class="row-title">Mijn profielfoto</span><span class="row-sub">Kies een foto op dit apparaat</span></span></button></div>';
       h += '<div class="group mt"><button type="button" class="row row-btn" data-act="prof.privacy">' + '<span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('profile.privacy') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
         '<button type="button" class="row row-btn" data-act="prof.versions"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + t('profile.versions') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
@@ -508,6 +532,10 @@
     if (!S().me() || S().me().role !== 'admin' || !S().admin) return;
     var sh=MAT.ui.sheet('<h2 class="sheet-title">Nieuwe speler</h2><p class="sheet-text">Maak een speler aan met een eigen viercijferige pincode.</p><label>Naam<input class="cin-select" id="admin-name" maxlength="30" autocomplete="off"></label><label>Pincode<input class="cin-select" id="admin-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password"></label><button type="button" class="btn btn-primary btn-block mt" id="admin-save">Speler toevoegen</button>');
     var btn=sh.querySelector('#admin-save');btn.onclick=async function(){var name=sh.querySelector('#admin-name').value.trim(),pin=sh.querySelector('#admin-pin').value;if(!name||!/^[0-9]{4}$/.test(pin)){MAT.ui.toast('Vul naam en vier cijfers in');return;}btn.disabled=true;try{await S().admin.addUser(name,pin);sh.querySelector('#admin-pin').value='';await S().refresh();MAT.ui.closeSheet(true);MAT.ui.toast('Speler toegevoegd');}catch(e){MAT.ui.toast('Toevoegen mislukt: '+(e.code||'onbekend'));}finally{btn.disabled=false;}};
+  };
+  MAT.act['prof.about'] = function () {
+    var me = S().me(), sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(t('profile.about')) + '</h2><p class="sheet-text">' + esc(t('profile.aboutText')) + '</p><input class="cin-select" id="about-in" maxlength="80" value="' + esc(me.about || '') + '" placeholder="' + esc(t('profile.aboutPh')) + '"><div class="btn-stack"><button type="button" class="btn btn-primary" id="about-save">' + esc(t('adm.save')) + '</button></div>');
+    sh.querySelector('#about-save').onclick = async function () { this.disabled = true; try { await S().profile.setAbout(sh.querySelector('#about-in').value); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.saved')); MAT.render({ keepScroll: true }); } catch (e) { this.disabled = false; MAT.ui.toast(errMsg(e)); } };
   };
   MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
   MAT.act['prof.logout'] = function () { S().logout(); MAT.go('login'); };

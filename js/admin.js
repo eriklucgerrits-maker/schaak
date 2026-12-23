@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var MAT = window.MAT = window.MAT || {}, t = function (k, p) { return MAT.t(k, p); }, esc = function (s) { return MAT.util.esc(s); }, S = function () { return MAT.store; };
-  var A = { tab: 'players', players: null, games: null, settings: null, busy: false };
+  var A = { tab: 'overview', players: null, games: null, settings: null, stats: null, busy: false };
   var GAMES = ['chess', 'checkers', 'backgammon', 'snake', 'tetris', 'sudoku', 'solitaire'];
   function errMsg(e) { var k = 'err.' + (e && e.code), m = t(k); return m === k ? t('err.generic') : m; }
   function isAdmin() { var me = S().me(); return !!(me && me.role === 'admin' && S().mode === 'server' && S().admin); }
@@ -10,8 +10,20 @@
   function ago(ts) { if (!ts) return t('adm.never'); var m = Math.round((Date.now() - ts) / 60000); if (m < 2) return t('chat.online'); if (m < 60) return t('adm.minAgo', { n: m }); if (m < 1440) return t('adm.hrAgo', { n: Math.round(m / 60) }); return t('adm.dayAgo', { n: Math.round(m / 1440) }); }
   function nameOf(id) { if (id === 'cpu') return t('common.computer'); var u = (A.players || []).filter(function (x) { return x.id === id; })[0] || S().user(id); return u ? u.name : '?'; }
   function field(label, id, v, attrs) { return '<label>' + esc(label) + '<input class="cin-select" id="' + id + '" value="' + esc(v == null ? '' : v) + '" ' + (attrs || '') + '></label>'; }
-  function tabsHtml() { return '<div class="segment adm-tabs" role="tablist">' + [['players', 'adm.players'], ['games', 'adm.games'], ['matches', 'adm.matches'], ['settings', 'adm.settings']].map(function (x) { return '<button type="button" role="tab" aria-selected="' + (A.tab === x[0]) + '" class="seg' + (A.tab === x[0] ? ' on' : '') + '" data-act="adm.tab" data-v="' + x[0] + '">' + esc(t(x[1])) + '</button>'; }).join('') + '</div>'; }
+  function tabsHtml() { return '<div class="segment adm-tabs" role="tablist">' + [['overview', 'adm.overview'], ['players', 'adm.players'], ['games', 'adm.games'], ['matches', 'adm.matches'], ['settings', 'adm.settings']].map(function (x) { return '<button type="button" role="tab" aria-selected="' + (A.tab === x[0]) + '" class="seg' + (A.tab === x[0] ? ' on' : '') + '" data-act="adm.tab" data-v="' + x[0] + '">' + esc(t(x[1])) + '</button>'; }).join('') + '</div>'; }
+  function fmtBytes(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(n / 1024) + ' KB'; }
+  function overview() {
+    var s = A.stats; if (!s) return '<div class="stat-grid"><div class="skel" style="height:86px"></div><div class="skel" style="height:86px"></div><div class="skel" style="height:86px"></div><div class="skel" style="height:86px"></div></div>';
+    var by = Object.keys(s.games.byType || {}).map(function (k) { return esc(t('game.name.' + k)) + ' ' + s.games.byType[k]; }).join(' · ');
+    var pct = Math.min(100, Math.round(s.chat.photoBytes / (200 * 1048576) * 100));
+    return '<div class="stat-grid"><div class="stat-card"><span>' + esc(t('adm.stat.online')) + '</span><b>' + s.players.online + '</b><small>' + esc(t('adm.stat.of', { n: s.players.total })) + (s.players.blocked ? ' · ' + esc(t('adm.stat.blocked', { n: s.players.blocked })) : '') + '</small></div>' +
+      '<div class="stat-card"><span>' + esc(t('adm.stat.games')) + '</span><b>' + s.games.active + '</b><small>' + (by || esc(t('adm.stat.none'))) + (s.games.pending ? ' · ' + esc(t('adm.stat.pending', { n: s.games.pending })) : '') + '</small></div>' +
+      '<div class="stat-card"><span>' + esc(t('adm.stat.msgs')) + '</span><b>' + s.chat.messages24h + '</b><small>' + esc(t('adm.stat.24h')) + '</small></div>' +
+      '<div class="stat-card"><span>' + esc(t('adm.stat.photos')) + '</span><b>' + s.chat.photos + '</b><small>' + esc(fmtBytes(s.chat.photoBytes)) + '</small><div class="stat-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div></div>' +
+      '<p class="adm-note">' + esc(t('adm.stat.note')) + '</p><div class="group"><button type="button" class="row row-btn" data-act="adm.purge"><span class="row-ic">' + MAT.icon('trash') + '</span><span class="row-main"><span class="row-title">' + esc(t('adm.purge')) + '</span><span class="row-sub">' + esc(t('adm.purgeSub')) + '</span></span></button></div>';
+  }
   function body() {
+    if (A.tab === 'overview') return overview();
     if (A.tab === 'players') {
       if (!A.players) return '<p class="fine center">' + t('solo.loading') + '</p>';
       return '<button type="button" class="btn btn-primary btn-block" data-act="adm.addPlayer">' + MAT.icon('plus') + '<span>' + esc(t('adm.addPlayer')) + '</span></button><div class="group mt">' + A.players.map(function (u) {
@@ -29,7 +41,7 @@
     var st = A.settings; if (!st) return '<p class="fine center">' + t('solo.loading') + '</p>';
     var so = st.solo;
     return '<div class="adm-form"><label>' + esc(t('adm.announcement')) + '<textarea class="cin-select" id="s-ann" maxlength="300">' + esc(st.announcement) + '</textarea></label><p class="adm-note">' + esc(t('adm.announcementNote')) + '</p>' +
-      '<h3 class="rank-mode">' + esc(t('chat.title')) + '</h3><label class="adm-switch group"><span>' + esc(t('adm.chatOn')) + '</span><input type="checkbox" id="s-chat" ' + (st.chat.enabled ? 'checked' : '') + '></label><div class="adm-grid">' + field(t('adm.chatMax'), 's-cmax', st.chat.max, 'type="number" min="20" max="2000" inputmode="numeric"') + field(t('adm.chatRate'), 's-crate', st.chat.perMin, 'type="number" min="1" max="120" inputmode="numeric"') + '</div>' +
+      '<h3 class="rank-mode">' + esc(t('chat.title')) + '</h3><label class="adm-switch group"><span>' + esc(t('adm.chatOn')) + '</span><input type="checkbox" id="s-chat" ' + (st.chat.enabled ? 'checked' : '') + '></label><label class="adm-switch group"><span>' + esc(t('adm.chatPhotos')) + '</span><input type="checkbox" id="s-photos" ' + (st.chat.photos !== false ? 'checked' : '') + '></label><div class="adm-grid">' + field(t('adm.chatEdit'), 's-cedit', st.chat.edit, 'type="number" min="1" max="1440" inputmode="numeric"') + field(t('adm.chatDel'), 's-cdel', st.chat.del, 'type="number" min="1" max="720" inputmode="numeric"') + '</div><div class="adm-grid">' + field(t('adm.chatMax'), 's-cmax', st.chat.max, 'type="number" min="20" max="2000" inputmode="numeric"') + field(t('adm.chatRate'), 's-crate', st.chat.perMin, 'type="number" min="1" max="120" inputmode="numeric"') + '</div>' +
       '<h3 class="rank-mode">' + esc(t('game.name.tetris')) + '</h3><div class="adm-grid">' + field(t('adm.tStart'), 's-tstart', so.tetris.startLevel, 'type="number" min="1" max="15" inputmode="numeric"') + field(t('adm.tMax'), 's-tmax', so.tetris.maxLevel, 'type="number" min="1" max="30" inputmode="numeric"') + field(t('adm.tLines'), 's-tlines', so.tetris.linesPerLevel, 'type="number" min="3" max="30" inputmode="numeric"') + '</div>' +
       '<h3 class="rank-mode">' + esc(t('game.name.snake')) + '</h3><div class="adm-grid">' + field(t('adm.sSpeed'), 's-sspeed', so.snake.speed, 'type="number" min="1" max="3" inputmode="numeric"') + '</div>' +
       '<h3 class="rank-mode">' + esc(t('game.name.sudoku')) + ' · ' + esc(t('adm.sdHints')) + '</h3><div class="adm-grid">' + ['easy', 'medium', 'hard', 'expert'].map(function (d) { return field(t('solo.mode.sudoku.' + d), 's-sd-' + d, so.sudoku[d], 'type="number" min="17" max="60" inputmode="numeric"'); }).join('') + '</div>' +
@@ -40,7 +52,8 @@
   function paint() { var el = document.getElementById('adm-body'); if (el) el.innerHTML = body(); var tb = document.getElementById('adm-tabs'); if (tb) tb.innerHTML = tabsHtml(); }
   async function loadTab() {
     try {
-      if (A.tab === 'players') A.players = await S().admin.players();
+      if (A.tab === 'overview') A.stats = await S().admin.stats();
+      else if (A.tab === 'players') A.players = await S().admin.players();
       else if (A.tab === 'games' || A.tab === 'settings') { A.settings = await S().admin.settings(); if (!A.players) A.players = await S().admin.players(); }
       else if (A.tab === 'matches') { A.players = await S().admin.players(); A.games = await S().admin.games(); }
     } catch (e) { MAT.ui.toast(errMsg(e)); }
@@ -85,8 +98,12 @@
   document.addEventListener('change', function (e) { var c = e.target; if (c && c.matches && c.matches('#adm-body input[data-g]') && A.settings) { var g = {}; g[c.getAttribute('data-g')] = c.checked; saveSettings({ games: g }); } });
   MAT.act['adm.saveSettings'] = function () {
     function v(id) { var e = document.getElementById(id); return e ? e.value : ''; }
-    saveSettings({ announcement: v('s-ann'), chat: { enabled: document.getElementById('s-chat').checked, max: v('s-cmax'), perMin: v('s-crate') },
+    saveSettings({ announcement: v('s-ann'), chat: { enabled: document.getElementById('s-chat').checked, photos: document.getElementById('s-photos').checked, edit: v('s-cedit'), del: v('s-cdel'), max: v('s-cmax'), perMin: v('s-crate') },
       solo: { tetris: { startLevel: v('s-tstart'), maxLevel: v('s-tmax'), linesPerLevel: v('s-tlines') }, snake: { speed: v('s-sspeed') }, sudoku: { easy: v('s-sd-easy'), medium: v('s-sd-medium'), hard: v('s-sd-hard'), expert: v('s-sd-expert') }, solitaire: { draw: v('s-sl') } } });
+  };
+  MAT.act['adm.purge'] = function () {
+    var sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(t('adm.purge')) + '</h2><p class="sheet-text">' + esc(t('adm.purgeText')) + '</p>' + field(t('adm.purgeDays'), 'p-days', 90, 'type="number" min="0" max="3650" inputmode="numeric"') + '<div class="btn-stack"><button type="button" class="btn btn-danger" id="p-go">' + esc(t('adm.purgeGo')) + '</button><button type="button" class="btn btn-ghost" data-act="ui.closeSheet">' + esc(t('common.cancel')) + '</button></div>');
+    sh.querySelector('#p-go').onclick = async function () { this.disabled = true; try { var r = await S().admin.purgePhotos(parseInt(sh.querySelector('#p-days').value, 10) || 0); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.purged', { n: r.removed })); A.stats = null; loadTab(); } catch (e) { this.disabled = false; MAT.ui.toast(errMsg(e)); } };
   };
   MAT.act['adm.resetScores'] = async function (el) {
     var g = el.getAttribute('data-g'); if (!(await MAT.ui.confirmDlg({ title: t('adm.resetTitle'), text: t('adm.resetQ'), ok: t('common.delete'), danger: true }))) return;

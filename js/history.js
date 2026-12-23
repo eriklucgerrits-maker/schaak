@@ -2,6 +2,7 @@
 (function () {
   window.MAT = window.MAT || {};
   window.MAT.HISTORY = [
+      { version: '0.9.0', date: '2026-12-23', nl: 'Chat zoals WhatsApp (foto\'s, antwoorden, reacties, wijzigen, verwijderen, vinkjes, typt…, zoeken), spellen bewaren en verder spelen, futuristisch nieuw uiterlijk met accentkleuren, beheeroverzicht.', en: 'WhatsApp-style chat (photos, replies, reactions, edit, delete, ticks, typing, search), save and resume games, futuristic new look with accent colours, admin overview.' },
       { version: '0.8.0', date: '2026-12-22', nl: 'Spellen: dammen en backgammon (tegen elkaar of de computer), patience, snake, tetris en sudoku. Chat onder het schaakbord, iPad staand en liggend, beheerpaneel.', en: 'Games: draughts and backgammon (against each other or the computer), solitaire, snake, tetris and sudoku. Chat under the chess board, iPad portrait and landscape, admin panel.' },
       { version: '0.7.0', date: '2026-12-22', nl: 'Nieuw iOS-uiterlijk met Dag en Nacht, chat tussen spelers (ook tijdens de partij), pop-ups weg te vegen, zwevend menu met versie.', en: 'New iOS look with Day and Night, chat between players (also during a game), swipe-to-dismiss sheets, floating tab bar with version.' },
       { version: '0.6.1', date: '2026-12-22', nl: 'Profielfoto werkt nu aan beide kanten (app en server), versiegeschiedenis en cache gelijkgetrokken.', en: 'Profile picture now works on both app and server; version history and cache aligned.' },

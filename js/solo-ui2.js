@@ -39,26 +39,32 @@
       function push(i) { hist.push({ i: i, v: st.cur[i], n: st.notes[i], h: !!st.hinted[i], peers: S.peers[i].map(function (p) { return [p, st.notes[p]]; }) }); if (hist.length > 200) hist.shift(); }
       function place(n) {
         if (sel < 0 || st.puz[sel] || dead) return;
-        if (notesOn && !st.cur[sel]) { push(sel); st.notes[sel] ^= (1 << n); paint(); return; }
+        if (notesOn && !st.cur[sel]) { push(sel); st.notes[sel] ^= (1 << n); paint(); saveNow(); return; }
         if (st.cur[sel] === n) return; push(sel); st.cur[sel] = n; st.notes[sel] = 0; S.peers[sel].forEach(function (p) { st.notes[p] &= ~(1 << n); });
-        paint(); if (S.complete(st.cur)) finish();
+        paint(); saveNow(); if (S.complete(st.cur)) finish();
       }
       function finish() { dead = true; clearInterval(timer); tickT(); var score = elapsed + hints * 30; setTimeout(function () { o.over(score, t('solo.sudoku.summary', { t: fmtT(elapsed), h: hints }), true, t('solo.sudoku.solved')); }, 400); }
-      function erase() { if (sel < 0 || st.puz[sel] || dead) return; push(sel); st.cur[sel] = 0; st.notes[sel] = 0; paint(); }
-      function undo() { var h = hist.pop(); if (!h) return; st.cur[h.i] = h.v; st.notes[h.i] = h.n; st.hinted[h.i] = h.h; h.peers.forEach(function (p) { st.notes[p[0]] = p[1]; }); sel = h.i; paint(); }
+      function erase() { if (sel < 0 || st.puz[sel] || dead) return; push(sel); st.cur[sel] = 0; st.notes[sel] = 0; paint(); saveNow(); }
+      function undo() { var h = hist.pop(); if (!h) return; st.cur[h.i] = h.v; st.notes[h.i] = h.n; st.hinted[h.i] = h.h; h.peers.forEach(function (p) { st.notes[p[0]] = p[1]; }); sel = h.i; paint(); saveNow(); }
       function hint() {
         if (dead) return; var i = sel; if (i < 0 || st.puz[i] || st.cur[i] === st.sol[i]) { var open = []; for (var k = 0; k < 81; k++) if (st.cur[k] !== st.sol[k]) open.push(k); if (!open.length) return; i = open[Math.floor(rnd() * open.length)]; sel = i; }
-        push(i); st.cur[i] = st.sol[i]; st.notes[i] = 0; st.hinted[i] = true; hints++; S.peers[i].forEach(function (p) { st.notes[p] &= ~(1 << st.sol[i]); }); paint(); if (S.complete(st.cur)) finish();
+        push(i); st.cur[i] = st.sol[i]; st.notes[i] = 0; st.hinted[i] = true; hints++; S.peers[i].forEach(function (p) { st.notes[p] &= ~(1 << st.sol[i]); }); paint(); saveNow(); if (S.complete(st.cur)) finish();
       }
       grid.addEventListener('click', function (e) { var b = e.target.closest('.sd-c'); if (!b) return; sel = +b.getAttribute('data-i'); paint(); });
       o.controls.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || dead) return; if (b.getAttribute('data-n')) place(+b.getAttribute('data-n')); else { var k = b.getAttribute('data-t'); if (k === 'notes') { notesOn = !notesOn; paint(); } else if (k === 'erase') erase(); else if (k === 'undo') undo(); else if (k === 'hint') hint(); } });
       var offKey = H().keyHandler(function (e) { if (!st || dead) return false; if (/^[1-9]$/.test(e.key)) { place(+e.key); return true; } if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { erase(); return true; } if (e.key === 'n') { notesOn = !notesOn; paint(); return true; } var mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (mv) { sel = Math.max(0, Math.min(80, (sel < 0 ? 40 : sel) + mv)); paint(); return true; } return false; });
       build(); grid.classList.add('hidden');
+      function saveNow() {
+        if (dead || !st) return; var empt = 0, done = 0; for (var i = 0; i < 81; i++) if (!st.puz[i]) { empt++; if (st.cur[i]) done++; }
+        elapsed = Math.floor((Date.now() - t0) / 1000); o.save({ puz: st.puz, sol: st.sol, cur: st.cur, notes: st.notes, hinted: st.hinted, hints: hints, elapsed: elapsed }, t('solo.sum.sudoku', { p: Math.round(100 * done / Math.max(1, empt)), t: fmtT(elapsed) }));
+      }
+      function begin(state, el0) { st = state; busy.remove(); grid.classList.remove('hidden'); elapsed = el0 || 0; t0 = Date.now() - elapsed * 1000; timer = setInterval(function () { tickT(); if (elapsed % 10 === 0) saveNow(); }, 1000); tickT(); paint(); }
+      var vis = function () { if (document.visibilityState === 'hidden') saveNow(); }; document.addEventListener('visibilitychange', vis);
       var gen = setTimeout(function () {
-        var g = S.generate(rnd, clues, 1600); st = { puz: g.puzzle.slice(), sol: g.solution, cur: g.puzzle.slice(), notes: Array.apply(null, { length: 81 }).map(function () { return 0; }), hinted: {} };
-        busy.remove(); grid.classList.remove('hidden'); t0 = Date.now(); timer = setInterval(tickT, 1000); paint();
+        if (o.resume && o.resume.cur && o.resume.puz) { hints = o.resume.hints || 0; begin({ puz: o.resume.puz, sol: o.resume.sol, cur: o.resume.cur, notes: o.resume.notes || [], hinted: o.resume.hinted || {} }, o.resume.elapsed); return; }
+        var g = S.generate(rnd, clues, 1600); begin({ puz: g.puzzle.slice(), sol: g.solution, cur: g.puzzle.slice(), notes: Array.apply(null, { length: 81 }).map(function () { return 0; }), hinted: {} }, 0); saveNow();
       }, 40);
-      return { destroy: function () { dead = true; clearTimeout(gen); clearInterval(timer); offKey(); }, state: function () { return st; }, place: place, select: function (i) { sel = i; if (st) paint(); }, hint: hint };
+      return { destroy: function () { saveNow(); dead = true; clearTimeout(gen); clearInterval(timer); offKey(); document.removeEventListener('visibilitychange', vis); }, state: function () { return st; }, place: place, select: function (i) { sel = i; if (st) paint(); }, hint: hint };
     }
   });
 
@@ -79,12 +85,14 @@
   MAT.solo.register('solitaire', {
     modes: function () { return [{ id: 'draw1', label: t('solo.mode.solitaire.draw1'), sub: t('solo.solitaire.draw1Sub') }, { id: 'draw3', label: t('solo.mode.solitaire.draw3'), sub: t('solo.solitaire.draw3Sub') }]; },
     create: function (o) {
-      var K = L().Klondike, rnd = Math.random, s = K.deal(rnd, o.mode === 'draw3' ? 3 : 1), sel = null, t0 = 0, elapsed = 0, timer = 0, dead = false;
+      var K = L().Klondike, rnd = Math.random, s = K.deal(rnd, o.mode === 'draw3' ? 3 : 1), sel = null, t0 = 0, elapsed = 0, timer = 0, dead = false, el0 = 0;
+        if (o.resume && o.resume.s && o.resume.s.tab) { s = o.resume.s; s.hist = []; el0 = o.resume.elapsed || 0; elapsed = el0; }
+        function saveNow() { if (dead || s.won) return; if (t0) elapsed = Math.floor((Date.now() - t0) / 1000); var f = s.found[0].length + s.found[1].length + s.found[2].length + s.found[3].length; o.save({ s: Object.assign({}, s, { hist: [] }), elapsed: elapsed }, t('solo.sum.solitaire', { n: f, m: s.moves })); }
       o.area.innerHTML = '<div class="kl" id="kl"></div>'; var kl = o.area.querySelector('#kl');
       o.hud.innerHTML = H().hudHtml([[t('solo.time'), 'time', '0:00'], [t('solo.moves'), 'moves', '0']]);
       o.controls.innerHTML = '<div class="kl-tools"><button type="button" data-k="undo">' + MAT.icon('refresh') + '<span>' + esc(t('solo.undo')) + '</span></button><button type="button" data-k="auto">' + MAT.icon('check') + '<span>' + esc(t('solo.auto')) + '</span></button><button type="button" data-k="new">' + MAT.icon('plus') + '<span>' + esc(t('solo.newDeal')) + '</span></button></div>';
       function cw() { return Math.max(34, Math.min(92, Math.floor(((o.area.clientWidth || 340) - 6 * 6) / 7))); }
-      function begin() { if (!t0) { t0 = Date.now(); timer = setInterval(function () { elapsed = Math.floor((Date.now() - t0) / 1000); H().setHud(o.hud, 'time', fmtT(elapsed)); }, 1000); } }
+      function begin() { if (!t0) { t0 = Date.now() - el0 * 1000; timer = setInterval(function () { elapsed = Math.floor((Date.now() - t0) / 1000); H().setHud(o.hud, 'time', fmtT(elapsed)); }, 1000); } }
       function targets() {
         var ok = { cols: {}, found: {} }; if (!sel) return ok; var id = sel.from === 'waste' ? s.waste[s.waste.length - 1] : sel.from === 'found' ? s.found[sel.su][s.found[sel.su].length - 1] : s.tab[sel.col][sel.idx].id;
         if (id == null) return ok;
@@ -105,7 +113,7 @@
         kl.innerHTML = h + '</div></div>'; H().setHud(o.hud, 'moves', String(s.moves));
         var ab = o.controls.querySelector('[data-k="auto"]'); ab.classList.toggle('ready', K.canAutoFinish(s)); o.controls.querySelector('[data-k="undo"]').disabled = !s.hist.length;
       }
-      function changed() { begin(); render(); if (s.won) win(); }
+      function changed() { begin(); render(); if (s.won) win(); else saveNow(); }
       function win() { dead = true; clearInterval(timer); elapsed = Math.floor((Date.now() - t0) / 1000); setTimeout(function () { o.over(elapsed, t('solo.moves.n', { n: s.moves }), true, t('solo.solitaire.win')); }, 600); }
       function tap(el) {
         if (dead) return; var p = el.getAttribute('data-p'), col = +el.getAttribute('data-col'), idx = +el.getAttribute('data-idx'), su = +el.getAttribute('data-su');
@@ -128,9 +136,10 @@
         }
       }
       kl.addEventListener('click', function (e) { var el = e.target.closest('[data-p]'); if (el) tap(el); else if (sel) { sel = null; render(); } });
-      o.controls.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || dead) return; var k = b.getAttribute('data-k'); if (k === 'undo') { if (K.undo(s)) { sel = null; render(); } } else if (k === 'auto') { if (K.canAutoFinish(s)) { K.autoFinish(s); sel = null; changed(); } else MAT.ui.toast(t('solo.solitaire.autoNo')); } else if (k === 'new') { MAT.act['solo.again'](); } });
-      var ro = new ResizeObserver(render); ro.observe(o.area); render();
-      return { destroy: function () { dead = true; clearInterval(timer); ro.disconnect(); }, state: function () { return s; }, tap: tap, render: render };
+      o.controls.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || dead) return; var k = b.getAttribute('data-k'); if (k === 'undo') { if (K.undo(s)) { sel = null; render(); saveNow(); } } else if (k === 'auto') { if (K.canAutoFinish(s)) { K.autoFinish(s); sel = null; changed(); } else MAT.ui.toast(t('solo.solitaire.autoNo')); } else if (k === 'new') { MAT.act['solo.again'](); } });
+      var ro = new ResizeObserver(render); ro.observe(o.area); render(); if (o.resume) begin();
+      var vis = function () { if (document.visibilityState === 'hidden') saveNow(); }; document.addEventListener('visibilitychange', vis);
+      return { destroy: function () { saveNow(); dead = true; clearInterval(timer); ro.disconnect(); document.removeEventListener('visibilitychange', vis); }, state: function () { return s; }, tap: tap, render: render };
     }
   });
 })();

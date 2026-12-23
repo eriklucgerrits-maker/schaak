@@ -15,7 +15,7 @@
   function build() {
     nav = document.createElement('nav'); nav.id = 'mat-bottom-nav'; nav.setAttribute('aria-label', MAT.t('nav.main'));
     nav.innerHTML = ITEMS.map(function (i) { return '<a href="#/' + i[0] + '" data-r="' + i[0] + '">' + icon(i[0]) + '<span>' + MAT.t(i[1]) + '</span>' + (i[0] === 'chat' ? '<span class="mn-badge" hidden></span>' : '') + '</a>'; }).join('');
-    document.body.appendChild(nav);
+    nav.insertAdjacentHTML('beforeend', '<span class="nav-ind" aria-hidden="true"></span>'); document.body.appendChild(nav);
     ver = document.createElement('button'); ver.type = 'button'; ver.id = 'mat-nav-version';
     ver.addEventListener('click', function () { if (MAT.act && MAT.act['prof.versions']) MAT.act['prof.versions'](); });
     document.body.appendChild(ver);
@@ -33,6 +33,7 @@
     var on = show(rt); nav.hidden = ver.hidden = !on; document.body.classList.toggle('mat-has-nav', on);
     if (!on) return;
     ver.textContent = 'MAT ' + (MAT.VERSION ? MAT.VERSION.version : '');
+    var idx = 0; nav.querySelectorAll('a').forEach(function (a, n) { var a0 = a.getAttribute('data-r') === rt.name || (a.getAttribute('data-r') === 'play' && rt.name === 'new'); if (a0) idx = n; }); nav.style.setProperty('--i', String(idx));
     nav.querySelectorAll('a').forEach(function (a) { var act = a.getAttribute('data-r') === rt.name || (a.getAttribute('data-r') === 'play' && rt.name === 'new'); a.classList.toggle('active', act); if (act) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var n = MAT.store.chat && MAT.store.chat.totalUnread ? MAT.store.chat.totalUnread() : 0, b = nav.querySelector('.mn-badge');
     if (b) { b.hidden = !n; b.textContent = n ? (n > 9 ? '9+' : String(n)) : ''; if (n) b.setAttribute('aria-label', n + ' ongelezen'); else b.removeAttribute('aria-label'); }
