@@ -5,7 +5,21 @@
   var L = function () { return MAT.solo.logic; }, t = function (k, p) { return MAT.t(k, p); }, esc = function (s) { return MAT.util.esc(s); }, S = function () { return MAT.store; };
   var games = {}, cur = null, root = null, gid = null;
   function theme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
-  function pal() { var l = theme() === 'light'; return { bg: l ? '#efece4' : '#111114', grid: l ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.05)', text: l ? '#1a1917' : '#f5f2ec', amber: '#e0a14c', amber2: l ? '#b06f0b' : '#f2c07a', food: '#ef5a52', dim: l ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.5)' }; }
+  function cssv(n, d) { try { var v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || d; } catch (e) { return d; } }
+  function rgb(h) { h = String(h || '').trim(); var m = /^#?([0-9a-f]{6})$/i.exec(h); if (m) { var n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; } m = /rgba?\(([^)]+)\)/.exec(h); if (m) { var q = m[1].split(',').map(parseFloat); return [q[0] | 0, q[1] | 0, q[2] | 0]; } return [224, 161, 76]; }
+  function hexA(h, a) { var c = rgb(h); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+  function mixW(h, f) { var c = rgb(h); return 'rgb(' + Math.round(c[0] + (255 - c[0]) * f) + ',' + Math.round(c[1] + (255 - c[1]) * f) + ',' + Math.round(c[2] + (255 - c[2]) * f) + ')'; }
+  function rr(c, x, y, w, h, r) { if (c.roundRect) { c.beginPath(); c.roundRect(x, y, w, h, r); return; } r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function pal() {
+    var l = theme() === 'light', acc = document.documentElement.getAttribute('data-accent') || 'amber';
+    return { light: l, bg: l ? '#f3efe5' : '#101015', bg2: l ? '#e3ddcc' : '#08080b', grid: l ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.075)', text: l ? '#1a1917' : '#f5f2ec',
+      amber: cssv('--amber', '#e0a14c'), amber2: cssv('--amber2', '#f2c07a'), ink: cssv('--amber-ink', '#1d1306'), food: acc === 'rose' ? '#ffd35a' : '#ff4d6d', dim: l ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.5)' };
+  }
+  function veil(ctx, w, h, label, P, fs) {
+    var g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, P.light ? 'rgba(243,239,229,.72)' : 'rgba(8,8,12,.62)'); g.addColorStop(1, P.light ? 'rgba(227,221,204,.82)' : 'rgba(8,8,12,.78)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.font = '700 ' + fs + 'px -apple-system,system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var tw = ctx.measureText(label).width + fs * 1.6, ph = fs * 2.1;
+    rr(ctx, w / 2 - tw / 2, h / 2 - ph / 2, tw, ph, ph / 2); ctx.fillStyle = P.amber; ctx.shadowColor = hexA(P.amber, .7); ctx.shadowBlur = fs; ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = P.ink; ctx.fillText(label, w / 2, h / 2 + 1); ctx.textBaseline = 'alphabetic';
+  }
   function cfg() { var s = S().settings ? S().settings() : null, d = { snake: { speed: 1 }, tetris: { startLevel: 1, maxLevel: 15, linesPerLevel: 10 }, sudoku: { easy: 40, medium: 32, hard: 26, expert: 22 }, solitaire: { draw: 1 } }; return (s && s.solo) ? Object.assign(d, s.solo) : d; }
   function fmt(v, g) { return (g === 'sudoku' || g === 'solitaire') ? MAT.boardGames.fmtTime(v) : String(v); }
   var HIGH = { snake: true, tetris: true, sudoku: false, solitaire: false };
@@ -102,12 +116,17 @@
       o.controls.innerHTML = '<div class="dpad"><button type="button" data-d="up" aria-label="' + t('solo.up') + '">' + MAT.icon('back', 'rot90') + '</button><button type="button" data-d="left" aria-label="' + t('solo.left') + '">' + MAT.icon('back') + '</button><button type="button" class="dp-mid" data-act="snake.pause" aria-label="' + t('solo.pause') + '">' + MAT.icon('more') + '</button><button type="button" data-d="right" aria-label="' + t('solo.right') + '">' + MAT.icon('chevron') + '</button><button type="button" data-d="down" aria-label="' + t('solo.down') + '">' + MAT.icon('back', 'rot270') + '</button></div>';
       function layout() { var w = Math.max(220, Math.min(o.area.clientWidth || 320, 560, Math.floor(window.innerHeight * 0.6))); size = Math.floor(w / N) * N; cell = size / N; ctx = fitCanvas(cv, size, size); draw(); }
       function draw() {
-        var P = o.pal(); ctx.fillStyle = P.bg; ctx.fillRect(0, 0, size, size); ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
-        for (var i = 1; i < N; i++) { ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, size); ctx.moveTo(0, i * cell); ctx.lineTo(size, i * cell); ctx.stroke(); }
-        if (st.food) { var fx = st.food.x * cell + cell / 2, fy = st.food.y * cell + cell / 2; ctx.fillStyle = P.food; ctx.shadowColor = P.food; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(fx, fy, cell * .32, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; }
-        st.snake.forEach(function (p, i) { var k = 1 - i / Math.max(st.snake.length, 8) * 0.55; ctx.fillStyle = i === 0 ? P.amber2 : 'rgba(224,161,76,' + k.toFixed(2) + ')'; var pad = i === 0 ? 1 : 2; ctx.beginPath(); (ctx.roundRect || ctx.rect).call(ctx, p.x * cell + pad, p.y * cell + pad, cell - pad * 2, cell - pad * 2, cell * .28); ctx.fill(); });
-        var h = st.snake[0], dv = L().Snake.DV[st.dir], px = -dv[1], py = dv[0]; ctx.fillStyle = '#111'; [-1, 1].forEach(function (sg) { ctx.beginPath(); ctx.arc(h.x * cell + cell / 2 + dv[0] * cell * .12 + px * sg * cell * .17, h.y * cell + cell / 2 + dv[1] * cell * .12 + py * sg * cell * .17, cell * .07, 0, 6.3); ctx.fill(); });
-        if (!started || paused) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, size, size); ctx.fillStyle = '#fff'; ctx.font = '600 ' + Math.round(cell * .85) + 'px -apple-system,system-ui'; ctx.textAlign = 'center'; ctx.fillText(started ? t('solo.tapContinue') : t('solo.tapStart'), size / 2, size / 2); }
+        var P = o.pal(), g = ctx.createLinearGradient(0, 0, 0, size), x, y; g.addColorStop(0, P.bg); g.addColorStop(1, P.bg2); ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = P.grid; for (x = 0; x < N; x++) for (y = 0; y < N; y++) { ctx.beginPath(); ctx.arc(x * cell + cell / 2, y * cell + cell / 2, Math.max(1, cell * .055), 0, 6.3); ctx.fill(); }
+        if (st.food) { var fx = st.food.x * cell + cell / 2, fy = st.food.y * cell + cell / 2, rg = ctx.createRadialGradient(fx, fy, 0, fx, fy, cell * .62); rg.addColorStop(0, '#ffffff'); rg.addColorStop(.28, P.food); rg.addColorStop(1, hexA(P.food, 0)); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(fx, fy, cell * .62, 0, 6.3); ctx.fill(); }
+        var n = st.snake.length, i;
+        for (i = n - 1; i >= 0; i--) {
+          var p = st.snake[i], tail = n > 1 ? i / (n - 1) : 0, pad = i === 0 ? cell * .06 : cell * .1, col = i === 0 ? P.amber2 : hexA(P.amber, 1 - tail * .5);
+          ctx.save(); ctx.shadowColor = hexA(P.amber, i === 0 ? .9 : .55); ctx.shadowBlur = cell * (i === 0 ? .75 : .45); ctx.fillStyle = col; rr(ctx, p.x * cell + pad, p.y * cell + pad, cell - pad * 2, cell - pad * 2, cell * .34); ctx.fill(); ctx.restore();
+          ctx.fillStyle = 'rgba(255,255,255,' + (i === 0 ? .32 : .14) + ')'; rr(ctx, p.x * cell + pad + cell * .08, p.y * cell + pad + cell * .06, cell - pad * 2 - cell * .16, (cell - pad * 2) * .3, cell * .14); ctx.fill();
+        }
+        var h = st.snake[0], dv = L().Snake.DV[st.dir], px = -dv[1], py = dv[0]; ctx.fillStyle = '#0c0c10'; [-1, 1].forEach(function (sg) { ctx.beginPath(); ctx.arc(h.x * cell + cell / 2 + dv[0] * cell * .14 + px * sg * cell * .19, h.y * cell + cell / 2 + dv[1] * cell * .14 + py * sg * cell * .19, cell * .08, 0, 6.3); ctx.fill(); });
+        if (!started || paused) veil(ctx, size, size, started ? t('solo.tapContinue') : t('solo.tapStart'), P, Math.round(cell * .8));
       }
       function tick() { if (dead || paused) return; L().Snake.step(st, rnd); setHud(o.hud, 'score', String(st.score)); draw(); if (st.over) { dead = true; setTimeout(function () { o.over(st.score, '', st.won, st.won ? t('solo.snake.full') : t('solo.over')); }, 350); return; } timer = setTimeout(tick, Math.max(55, (base / boost) * Math.pow(0.985, st.score))); }
       function go(d) { if (dead) return; L().Snake.turn(st, d); if (!started) { started = true; draw(); timer = setTimeout(tick, 250); } else if (paused) pause(false); }
@@ -123,7 +142,7 @@
   };
 
   /* =============== TETRIS =============== */
-  var COLORS = ['#5ec7e8', '#e8c95e', '#b57bea', '#6fd08c', '#ef6a60', '#5f84e8', '#e8975e'];
+  var COLORS = ['#37e2ff', '#ffd23f', '#b26bff', '#3dff9a', '#ff4d6d', '#5b86ff', '#ff9a3d'];
   games.tetris = {
     modes: function () { var mx = (cfg().tetris || {}).maxLevel || 15, out = []; [1, 4, 8].forEach(function (l) { if (l <= mx) out.push({ id: 'l' + l, label: t('solo.tetris.level', { n: l }), sub: l === 1 ? t('solo.tetris.l1') : t('solo.tetris.lN') }); }); return out; },
     create: function (o) {
@@ -135,14 +154,20 @@
       o.hud.querySelector('.hud-next').appendChild(nx);
       o.controls.innerHTML = '<div class="tcontrols"><button type="button" data-k="left" aria-label="' + t('solo.left') + '">' + MAT.icon('back') + '</button><button type="button" data-k="rot" aria-label="' + t('solo.rotate') + '">' + MAT.icon('refresh') + '</button><button type="button" data-k="right" aria-label="' + t('solo.right') + '">' + MAT.icon('chevron') + '</button><button type="button" data-k="down" aria-label="' + t('solo.down') + '">' + MAT.icon('back', 'rot270') + '</button><button type="button" data-k="drop" aria-label="' + t('solo.drop') + '">' + MAT.icon('back', 'rot270 dbl') + '</button><button type="button" data-k="pause" aria-label="' + t('solo.pause') + '">' + MAT.icon('more') + '</button></div>';
       function layout() { var hmax = Math.max(260, Math.min(window.innerHeight * 0.62, 680)), wmax = Math.min(o.area.clientWidth || 300, 360); cell = Math.floor(Math.min(wmax / 10, hmax / 20)); ctx = fitCanvas(cv, cell * 10, cell * 20); var ns = Math.max(48, Math.round(cell * 3.6)); nctx = fitCanvas(nx, ns, ns); draw(); }
-      function box(c, x, y, s, col, a) { c.globalAlpha = a == null ? 1 : a; c.fillStyle = col; c.fillRect(x + 1, y + 1, s - 2, s - 2); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x + 1, y + 1, s - 2, Math.max(2, s * .14)); c.globalAlpha = 1; }
+      function box(c, x, y, s, col, a, glow) {
+        c.save(); c.globalAlpha = a == null ? 1 : a; if (glow) { c.shadowColor = hexA(col, .85); c.shadowBlur = s * .7; }
+        var g = c.createLinearGradient(x, y, x, y + s); g.addColorStop(0, mixW(col, .42)); g.addColorStop(.5, col); g.addColorStop(1, hexA(col, .78)); c.fillStyle = g; rr(c, x + 1, y + 1, s - 2, s - 2, s * .24); c.fill(); c.shadowBlur = 0;
+        c.fillStyle = 'rgba(255,255,255,.38)'; rr(c, x + 1 + s * .12, y + 1 + s * .09, s - 2 - s * .24, s * .15, s * .075); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 1; rr(c, x + 1.5, y + 1.5, s - 3, s - 3, s * .22); c.stroke(); c.restore();
+      }
+      function ghost(c, x, y, s, col) { c.save(); c.fillStyle = hexA(col, .1); rr(c, x + 1.5, y + 1.5, s - 3, s - 3, s * .22); c.fill(); c.strokeStyle = hexA(col, .6); c.lineWidth = 1.5; c.stroke(); c.restore(); }
       function draw() {
-        var P = o.pal(); ctx.fillStyle = P.bg; ctx.fillRect(0, 0, cell * 10, cell * 20); ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
-        for (var i = 1; i < 10; i++) { ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, cell * 20); ctx.stroke(); } for (var j = 1; j < 20; j++) { ctx.beginPath(); ctx.moveTo(0, j * cell); ctx.lineTo(cell * 10, j * cell); ctx.stroke(); }
-        for (var y = 0; y < 20; y++) for (var x = 0; x < 10; x++) if (st.board[y][x]) box(ctx, x * cell, y * cell, cell, COLORS[st.board[y][x] - 1]);
-        if (!st.over && st.cur) { var gy = T.ghostY(st); T.cells({ t: st.cur.t, r: st.cur.r, x: st.cur.x, y: gy }).forEach(function (c) { if (c[1] >= 0) box(ctx, c[0] * cell, c[1] * cell, cell, COLORS[T.TYPES.indexOf(st.cur.t)], .22); }); T.cells(st.cur).forEach(function (c) { if (c[1] >= 0) box(ctx, c[0] * cell, c[1] * cell, cell, COLORS[T.TYPES.indexOf(st.cur.t)]); }); }
-        nctx.clearRect(0, 0, nx.width, nx.height); var ns = nx.width / (window.devicePixelRatio > 2.5 ? 2.5 : (window.devicePixelRatio || 1)), pc = T.cells({ t: st.next, r: 0, x: 0, y: 0 }), s = ns / 4.2; pc.forEach(function (c) { box(nctx, c[0] * s + s * .1, c[1] * s + (st.next === 'I' ? 0 : s * .6) , s, COLORS[T.TYPES.indexOf(st.next)]); });
-        if (!started || paused) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, cell * 10, cell * 20); ctx.fillStyle = '#fff'; ctx.font = '600 ' + Math.round(cell * .8) + 'px -apple-system,system-ui'; ctx.textAlign = 'center'; ctx.fillText(started ? t('solo.tapContinue') : t('solo.tapStart'), cell * 5, cell * 10); }
+        var P = o.pal(), W = cell * 10, Hh = cell * 20, g = ctx.createLinearGradient(0, 0, 0, Hh), i, j, x, y; g.addColorStop(0, P.bg); g.addColorStop(1, P.bg2); ctx.fillStyle = g; ctx.fillRect(0, 0, W, Hh);
+        ctx.strokeStyle = P.grid; ctx.lineWidth = 1; ctx.beginPath(); for (i = 1; i < 10; i++) { ctx.moveTo(i * cell + .5, 0); ctx.lineTo(i * cell + .5, Hh); } for (j = 1; j < 20; j++) { ctx.moveTo(0, j * cell + .5); ctx.lineTo(W, j * cell + .5); } ctx.stroke();
+        for (y = 0; y < 20; y++) for (x = 0; x < 10; x++) if (st.board[y][x]) box(ctx, x * cell, y * cell, cell, COLORS[st.board[y][x] - 1]);
+        if (!st.over && st.cur) { var col = COLORS[T.TYPES.indexOf(st.cur.t)], gy = T.ghostY(st); T.cells({ t: st.cur.t, r: st.cur.r, x: st.cur.x, y: gy }).forEach(function (c) { if (c[1] >= 0) ghost(ctx, c[0] * cell, c[1] * cell, cell, col); }); T.cells(st.cur).forEach(function (c) { if (c[1] >= 0) box(ctx, c[0] * cell, c[1] * cell, cell, col, 1, true); }); }
+        nctx.clearRect(0, 0, nx.width, nx.height); var ns = nx.width / (window.devicePixelRatio > 2.5 ? 2.5 : (window.devicePixelRatio || 1)), pc = T.cells({ t: st.next, r: 0, x: 0, y: 0 }), sz = ns / 4.2; pc.forEach(function (c) { box(nctx, c[0] * sz + sz * .1, c[1] * sz + (st.next === 'I' ? 0 : sz * .6), sz, COLORS[T.TYPES.indexOf(st.next)], 1, false); });
+        if (!started || paused) veil(ctx, W, Hh, started ? t('solo.tapContinue') : t('solo.tapStart'), P, Math.round(cell * .72));
       }
       function hud() { setHud(o.hud, 'score', String(st.score)); setHud(o.hud, 'level', String(st.level)); setHud(o.hud, 'lines', String(st.lines)); }
       function after(res) { hud(); draw(); if (st.over && !dead) { dead = true; cancelAnimationFrame(raf); setTimeout(function () { o.over(st.score, t('solo.reached', { n: st.level, l: st.lines }), false); }, 450); } }
