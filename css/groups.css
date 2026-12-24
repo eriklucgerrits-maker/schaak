@@ -1,0 +1,20 @@
+/* HEEO 0.9.8 - groepen in de chat: groepsicoon, naam boven een bericht, gebeurtenisregels, nieuwe-groepknop en de keuzelijsten. Komt na chat.css. */
+.av-group{display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--amber) 42%,#2c2c36),color-mix(in srgb,var(--amber) 14%,#15151b));color:var(--amber2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amber) 36%,transparent)}
+.av-group .ic{width:56%;height:56%}
+.cm-from{display:block;font-size:12.5px;font-weight:750;letter-spacing:-.005em;margin:0 0 2px;color:var(--amber2)}
+.cm-from[data-h="0"]{color:#7fc8ff}.cm-from[data-h="1"]{color:#ffb86b}.cm-from[data-h="2"]{color:#8ff0b4}.cm-from[data-h="3"]{color:#f5a0d0}.cm-from[data-h="4"]{color:#c4b0ff}
+:root[data-theme="light"] .cm-from[data-h="0"]{color:#0b6bb8}:root[data-theme="light"] .cm-from[data-h="1"]{color:#b25e00}:root[data-theme="light"] .cm-from[data-h="2"]{color:#0b7d3e}:root[data-theme="light"] .cm-from[data-h="3"]{color:#b0267a}:root[data-theme="light"] .cm-from[data-h="4"]{color:#5a3fc0}
+.cm-sys{align-self:center;max-width:92%;margin:10px 0 4px;text-align:center}
+.cm-sys span{display:inline-block;font-size:12.5px;line-height:1.3;color:var(--muted);background:var(--card);border:1px solid var(--line);padding:5px 13px;border-radius:14px}
+.inbox-new{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin:0 0 12px;border-radius:var(--r-lg);background:var(--amber-soft);color:var(--amber2);font-weight:700;font-size:15px;border:1px dashed color-mix(in srgb,var(--amber) 55%,transparent);transition:transform .25s var(--spring)}
+.inbox-new:active{transform:scale(.985)}.inbox-new .ic{width:20px;height:20px}
+.pick-list{display:flex;flex-direction:column;gap:2px;max-height:min(44vh,360px);overflow-y:auto;margin:6px 0 10px;overscroll-behavior:contain}
+.pick-row{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 8px;border-radius:14px;cursor:pointer}
+.pick-row:active{background:var(--amber-soft)}.pick-row .av{width:38px;height:38px;flex:none}.pick-name{flex:1;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-row input{width:26px;height:26px;flex:none;accent-color:var(--amber)}
+.g-label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}.g-label .cin-select{margin-top:6px}
+.gm-list{display:flex;flex-direction:column;margin:2px 0 10px}
+.gm-row{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 2px;border-bottom:1px solid var(--line)}.gm-row:last-child{border-bottom:0}
+.gm-row .av{width:38px;height:38px;flex:none}.gm-name{flex:1;min-width:0;font-weight:650;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gm-x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted);flex:none}.gm-x:active{background:var(--amber-soft)}.gm-x .ic{width:18px;height:18px}
+.inbox-row.is-group .av-group{flex:none}

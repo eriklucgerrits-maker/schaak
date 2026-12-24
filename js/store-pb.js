@@ -20,7 +20,7 @@
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
   var chat = { msgs: [], byId: {}, cursor: 0, loaded: false, local: { hide: {}, clear: {}, mute: {} }, pending: [], media: {}, mediaP: {}, hist: {}, readT: {}, typingAt: {} }, tmpSeq = 0, netFails = 0;
-  var cache = { players: [], games: [], avatars: {}, settings: null }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
+  var cache = { players: [], games: [], groups: [], avatars: {}, settings: null }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
 
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
   async function discover() {
@@ -50,7 +50,7 @@
       return call(action, body, true);
     }
     var data = {}; try { data = await res.json(); } catch (e) {}
-    if (res.status === 401 && action !== 'login') { set(TK, null); set(UK, null); cache.games = []; emit({ type: 'auth' }); throw err('auth'); }
+    if (res.status === 401 && action !== 'login') { set(TK, null); set(UK, null); cache.games = []; cache.groups = []; emit({ type: 'auth' }); throw err('auth'); }
     if (!res.ok) throw err(data.code || 'generic', data);
     if (store && store.offline) netOk();
     if (data && data.push) triggerFlush();   /* er staat een melding klaar: laat de server hem op de achtergrond versturen */
@@ -90,13 +90,14 @@
     if (added.length) chat.msgs.sort(function (x, y) { return x.ts - y.ts; });
     return added;
   }
-  function pair(oid) { var me = get(UK); return me < oid ? [me, oid] : [oid, me]; }
+  function pair(oid) { var me = get(UK); if (isG(oid)) return [oid, oid]; return me < oid ? [me, oid] : [oid, me]; }
   function visible(m, oid) { return !chat.local.hide[m.id] && m.ts > (chat.local.clear[oid] || 0); }
   function apply(data) {
     if (data.players) cache.players = data.players;
     if (data.games) cache.games = data.games;
     if (data.settings) cache.settings = data.settings;
-    var s = JSON.stringify([cache.players, cache.games, cache.settings]);
+    if (data.groups) cache.groups = data.groups;
+    var s = JSON.stringify([cache.players, cache.games, cache.settings, cache.groups]);
     if (s !== sig) { sig = s; return true; }
     return false;
   }
@@ -116,7 +117,7 @@
       netOk();
       if (d && d.now) skew = d.now - Date.now();
       var changed = apply(d), added = mergeChat(d.messages), me = get(UK);
-      var incoming = added.filter(function (m) { return m.from !== me && !m.del; });
+      var incoming = added.filter(function (m) { return m.from !== me && !m.del && !(m.reply && m.reply.sys); });
       var first = !chat.loaded; chat.loaded = true;
       checkAvatars();
       if (changed || (d.messages && d.messages.length)) emit({ type: 'remote' });
@@ -147,6 +148,7 @@
     users: function () { return cache.players.map(clone).map(withAv); },
     user: function (id) {
       if (id === 'cpu') return { id: 'cpu', name: MAT.t('common.computer'), role: 'cpu', rating: null };
+      if (isG(id)) { var gg = gOf(id); return gg ? { id: gg.id, name: gg.name, role: 'group', group: true, members: gg.members.slice(), creator: gg.creator, rating: null, online: false } : null; }
       return withAv(clone(cache.players.find(function (u) { return u.id === id; })) || null);
     },
     me: function () { var id = get(TK) && get(UK); return id ? (store.user(id) || { id: id, name: '…', role: 'player', rating: 1200 }) : null; },
@@ -157,7 +159,7 @@
       resetChat(); loadRead(); await sync(); emit({ type: 'auth' });
       return d.user;
     },
-    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.avatars = {}; avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); },
+    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.groups = []; cache.avatars = {}; avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); },
     games: {
       list: function () { var me = get(UK); return cache.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; }).map(clone); },
       get: function (id) { return clone(cache.games.find(function (g) { return g.id === id; })) || null; },
@@ -211,12 +213,13 @@
       thread: function (oid) {
         var p = pair(oid);
         var l = chat.msgs.filter(function (m) { return m.a === p[0] && m.b === p[1] && visible(m, oid); }).concat(chat.pending.filter(function (m) { return m.a === p[0] && m.b === p[1]; }));
-        return l.sort(function (x, y) { return x.ts - y.ts; });
+        l.sort(function (x, y) { return x.ts - y.ts; }); return isG(oid) ? groupTicks(oid, l) : l;
       },
       last: function (oid) { var t = store.chat.thread(oid); return t.length ? t[t.length - 1] : null; },
-      unread: function (oid) { var me = get(UK); return store.chat.thread(oid).filter(function (m) { return m.from !== me && !m.rd && !m.del; }).length; },
-      totalUnread: function () { var me = get(UK), n = 0; chat.msgs.forEach(function (m) { var oid = m.a === me ? m.b : m.a; if (m.from !== me && !m.rd && !m.del && visible(m, oid)) n++; }); return n; },
+      unread: function (oid) { var me = get(UK); if (isG(oid)) return groupUnread(oid, me); return store.chat.thread(oid).filter(function (m) { return m.from !== me && !m.rd && !m.del; }).length; },
+      totalUnread: function () { var me = get(UK), n = 0; chat.msgs.forEach(function (m) { if (isG(m.a)) return; var oid = m.a === me ? m.b : m.a; if (m.from !== me && !m.rd && !m.del && visible(m, oid)) n++; }); cache.groups.forEach(function (g) { n += groupUnread(g.id, me); }); return n; },
       markRead: function (oid) {
+          if (isG(oid)) return markGroupRead(oid);
         var me = get(UK), ids = store.chat.thread(oid).filter(function (m) { return m.from !== me && !m.rd && !m.del && !m.pending; }); if (!ids.length) return;
         var up = ids[ids.length - 1].ts, now = Date.now(); ids.forEach(function (m) { m.rd = now; });
         clearTimeout(chat.readT[oid]); chat.readT[oid] = setTimeout(function () { call('chat_read', { with: oid, upTo: up }).catch(function () {}); }, 350);
@@ -232,7 +235,7 @@
       _push: async function (tmp) {
         var pl = tmp._payload; tmp.failed = false; tmp.error = '';
         try {
-          var d = await call('chat_send', { to: tmp._to, text: tmp.text, media: pl.media || '', thumb: pl.thumb || '', w: pl.w || 0, h: pl.h || 0, reply: pl.replyTo ? pl.replyTo.id : '' });
+          var d = await call('chat_send', { to: isG(tmp._to) ? '' : tmp._to, group: isG(tmp._to) ? tmp._to : '', text: tmp.text, media: pl.media || '', thumb: pl.thumb || '', w: pl.w || 0, h: pl.h || 0, reply: pl.replyTo ? pl.replyTo.id : '' });
           chat.pending = chat.pending.filter(function (x) { return x !== tmp; }); mergeChat([d.message]); if (pl.media) chat.media[d.message.id] = pl.media;
           emit({ type: 'local' }); return d.message;
         } catch (e) { tmp.failed = true; tmp.error = e.code || 'generic'; emit({ type: 'local' }); throw e; }
@@ -248,8 +251,8 @@
       hideForMe: function (id) { chat.local.hide[id] = 1; saveLocal(); emit({ type: 'local' }); },
       clearForMe: function (oid) { var l = store.chat.last(oid); chat.local.clear[oid] = (l ? l.ts : Date.now()) + 1; saveLocal(); emit({ type: 'local' }); },
       isMuted: function (oid) { return !!chat.local.mute[oid]; }, mute: function (oid, on) { if (on) chat.local.mute[oid] = 1; else delete chat.local.mute[oid]; saveLocal(); emit({ type: 'local' }); },
-      typing: function (oid) { var t = Date.now(); if (t - (chat.typingAt[oid] || 0) < 3000) return; chat.typingAt[oid] = t; call('chat_typing', { to: oid }).catch(function () {}); },
-      isTyping: function (oid) { var u = cache.players.filter(function (x) { return x.id === oid; })[0]; return !!(u && u.typing); },
+      typing: function (oid) { var t = Date.now(); if (t - (chat.typingAt[oid] || 0) < 3000) return; chat.typingAt[oid] = t; call('chat_typing', isG(oid) ? { group: oid } : { to: oid }).catch(function () {}); },
+      isTyping: function (oid) { if (isG(oid)) return store.chat.typingNames(oid).length > 0; var u = cache.players.filter(function (x) { return x.id === oid; })[0]; return !!(u && u.typing); },
       /* foto ophalen (met geheugen); resolve: data-URL, of null als verlopen/verwijderd */
       media: function (id) {
         if (chat.media[id] !== undefined) return Promise.resolve(chat.media[id]);
@@ -293,5 +296,45 @@
     },
     resetDemo: function () { throw err('forbidden'); }
   };
+  /* ---------- groepschat (0.9.8) ---------- */
+  function isG(id) { return typeof id === 'string' && id.indexOf('g_') === 0; }
+  function gOf(id) { var i; for (i = 0; i < cache.groups.length; i++) if (cache.groups[i].id === id) return cache.groups[i]; return null; }
+  function isSys(m) { return !!(m && m.reply && m.reply.sys); }
+  /* eigen berichten in een groep: gelezen = alle anderen hebben het gelezen, afgeleverd = alle anderen hebben het ontvangen (leescursors per speler) */
+  function groupTicks(oid, list) {
+    var g = gOf(oid), me = get(UK), others = g ? g.members.filter(function (x) { return x !== me; }) : [], rd = (g && g.reads) || {}, dl = (g && g.dl) || {};
+    return list.map(function (m) {
+      var c, all, got;
+      if (m.from !== me || m.pending || m.del || isSys(m) || !others.length) return m;
+      all = others.every(function (u) { return (rd[u] || 0) >= m.ts; }); got = others.every(function (u) { return (dl[u] || 0) >= m.ts || (rd[u] || 0) >= m.ts; });
+      if (!all && !got) return m;
+      c = {}; Object.keys(m).forEach(function (k) { c[k] = m[k]; }); c.rd = all ? m.ts : 0; c.dl = got ? m.ts : 0; return c;
+    });
+  }
+  function groupUnread(oid, me) {
+    var g = gOf(oid), cur = ((g && g.reads) || {})[me] || 0, n = 0;
+    if (!g) return 0;
+    chat.msgs.forEach(function (m) { if (m.a === oid && m.from !== me && !m.del && !isSys(m) && m.ts > cur && visible(m, oid)) n++; });
+    return n;
+  }
+  function markGroupRead(oid) {
+    var me = get(UK), g = gOf(oid), up = 0;
+    if (!g) return;
+    chat.msgs.forEach(function (m) { if (m.a === oid && m.from !== me && !m.pending && m.ts > up) up = m.ts; });
+    if (!up || up <= ((g.reads || {})[me] || 0)) return;
+    g.reads = g.reads || {}; g.reads[me] = up;
+    clearTimeout(chat.readT[oid]); chat.readT[oid] = setTimeout(function () { call('group_read', { gid: oid, upTo: up }).catch(function () {}); }, 350);
+  }
+  function putGroup(g) { var i, at = -1; for (i = 0; i < cache.groups.length; i++) if (cache.groups[i].id === g.id) at = i; if (at >= 0) cache.groups[at] = g; else cache.groups.push(g); sig = ''; }
+  store.groups = {
+    list: function () { return cache.groups.map(clone); },
+    get: function (id) { return clone(gOf(id)); },
+    create: async function (name, members) { var d = await call('group_create', { name: name, members: members }); putGroup(d.group); emit({ type: 'local' }); sync(); return clone(d.group); },
+    rename: async function (id, name) { var d = await call('group_rename', { id: id, name: name }); putGroup(d.group); emit({ type: 'local' }); sync(); return clone(d.group); },
+    add: async function (id, members) { var d = await call('group_add', { id: id, members: members }); putGroup(d.group); emit({ type: 'local' }); sync(); return clone(d.group); },
+    remove: async function (id, user) { var d = await call('group_remove', { id: id, user: user }); putGroup(d.group); emit({ type: 'local' }); sync(); return clone(d.group); },
+    leave: async function (id) { var d = await call('group_leave', { id: id }); cache.groups = cache.groups.filter(function (g) { return g.id !== id; }); sig = ''; emit({ type: 'local' }); sync(); return d; }
+  };
+  store.chat.typingNames = function (oid) { var me = get(UK); return cache.players.filter(function (p) { return p.tg === oid && p.id !== me; }).map(function (p) { return p.name; }); };
   MAT.store = store;
 })();
