@@ -150,3 +150,16 @@ html[lang="en"] #rotate-note [lang="en"]{display:block}
 @media (orientation:landscape) and (max-height:500px){
   #mat-bottom-nav,#mat-nav-version,#focus-btn,.focus-btn,.undo-bar,#net-bar,#update-bar,#toast-host,#sheet-host,#mat-pull{display:none!important}
 }
+
+
+/* =====================================================================================================
+   0.9.13 - geen zwarte strook meer onderin (iOS-gedrag bij black-translucent)
+   iOS laat een app op het beginscherm met een doorzichtige statusbalk soms een statusbalk te kort starten (staand): onderin blijft dan een strook
+   ter hoogte van de statusbalk over, die iOS zelf vult met de achtergrondkleur van <html>. Twee maatregelen:
+   1 de hoogte van de pagina als 100vh (de volle schermhoogte) in plaats van de zichtbare hoogte: dan groeit de app binnen ongeveer een seconde naar het hele scherm
+   2 zolang dat niet gebeurt (of als het op jouw toestel niet lukt) krijgt <html> de kleur van de onderrand van je achtergrond, zodat de strook niet zwart is (zie look.js)
+   ===================================================================================================== */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+}
+html.standalone, html.standalone body { height: 100vh; }

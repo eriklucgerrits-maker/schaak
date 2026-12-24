@@ -31,10 +31,11 @@
     for (a = 0.2; a <= 0.86; a += 0.02) { var y = lin(worst * (1 - a) + sc * a); if (ctr(main, y) >= 4.5 && ctr(mute, y) >= 3.5) return a; }
     return 0.86;
   }
-  function scrim(st) {
+  function scrimParts(st) {
     var dark = H.getAttribute('data-theme') !== 'light', a = Math.max(0.15, Math.min(0.92, alphaFor(st, dark) + adj() / 100));
-    return dark ? 'rgba(9,9,11,' + a.toFixed(3) + ')' : 'rgba(243,241,236,' + a.toFixed(3) + ')';
+    return { c: dark ? [9, 9, 11] : [243, 241, 236], a: a };
   }
+  function scrim(st) { var p = scrimParts(st); return 'rgba(' + p.c[0] + ',' + p.c[1] + ',' + p.c[2] + ',' + p.a.toFixed(3) + ')'; }
 
   /* ---------- de lagen ---------- */
   var root = null, la = null, lc = null;
@@ -53,7 +54,39 @@
     var a = srcOf('app'), own = choice('chat') !== 'app', c = own ? srcOf('chat') : null;
     paint(la, a, lumOf('app'), false); paint(lc, c, lumOf('chat'), own && !c);
     H.classList.toggle('has-bg', !!a); H.classList.toggle('has-chatbg', own ? !!c : !!a);
+    edgeUpdate('app', a, lumOf('app')); edgeUpdate('chat', own ? c : a, own ? lumOf('chat') : lumOf('app'));
   }
+  /* ---------- kleur van de onderrand (0.9.13) ----------
+     Valt er onderin een strook buiten de pagina (iOS-gedrag, zie look.css), dan vult iOS die met de achtergrondkleur van <html>. We meten daarom de gemiddelde kleur van de onderste
+     rand van de gekozen achtergrond, leggen de schaduwlaag eroverheen en zetten het resultaat als achtergrondkleur van <html>. Zonder achtergrond blijft de gewone kleur staan. */
+  var EDGE = { app: null, chat: null }, EDGEKEY = { app: '', chat: '' };
+  function edgeUpdate(tg, src, st) {
+    var key = (src || '') + '|' + (src ? scrim(st) : '');
+    if (EDGEKEY[tg] === key) return; EDGEKEY[tg] = key;
+    if (!src) { EDGE[tg] = null; edgePaint(); return; }
+    var img = new Image();
+    img.onload = function () {
+      if (EDGEKEY[tg] !== key) return;
+      try {
+        var h = img.naturalHeight || img.height, w = img.naturalWidth || img.width, sh = Math.max(1, Math.round(h * 0.05)), cv = document.createElement('canvas'); cv.width = 24; cv.height = 4;
+        var cx = cv.getContext('2d'); cx.drawImage(img, 0, h - sh, w, sh, 0, 0, 24, 4);
+        var d = cx.getImageData(0, 0, 24, 4).data, r = 0, g = 0, b = 0, n = 0, i; for (i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+        var p = scrimParts(st), f = 0.5; r = r / n; g = g / n; b = b / n;
+        /* onderaan het scherm legt de app nog een verloop naar de gewone achtergrond en het menu overheen (look.css, neo.css): dat nemen we mee, anders valt de strook lichter uit dan het scherm erboven */
+        r = r * (1 - p.a) + p.c[0] * p.a; g = g * (1 - p.a) + p.c[1] * p.a; b = b * (1 - p.a) + p.c[2] * p.a;
+        EDGE[tg] = [Math.round(r * (1 - f) + p.c[0] * f), Math.round(g * (1 - f) + p.c[1] * f), Math.round(b * (1 - f) + p.c[2] * f)];
+      } catch (e) { EDGE[tg] = null; }
+      edgePaint();
+    };
+    img.onerror = function () { if (EDGEKEY[tg] === key) { EDGE[tg] = null; edgePaint(); } };
+    img.src = src;
+  }
+  function edgePaint() {
+    var c = (H.classList.contains('cv-on') && choice('chat') !== 'app') ? EDGE.chat : EDGE.app;
+    if (H.classList.contains('cv-on') && choice('chat') === 'app') c = EDGE.app;
+    H.style.backgroundColor = c ? 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')' : '';
+  }
+  if (window.MutationObserver) new window.MutationObserver(function () { edgePaint(); }).observe(H, { attributes: true, attributeFilter: ['class'] });
   function name(tg) { var c = choice(tg); if (c === 'app') return t('bg.same'); if (c === 'none') return t('bg.none'); if (c === 'custom') return t('bg.custom'); return LUM[c] != null ? t('bg.' + c) : t('bg.none'); }
 
   /* ---------- eigen foto: verkleinen en lichtheid meten ---------- */
@@ -155,6 +188,6 @@
 
   /* 0.9.12: als de app op het beginscherm staat loopt de pagina onder de statusbalk door; dan hebben we in Dag een zachte donkere sluier nodig voor de witte tijd en batterij */
   try { if (window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) H.classList.add('standalone'); } catch (e) {}
-  MAT.look = { apply: apply, choice: choice, name: name, open: open, focusOn: focusOn, setFocus: setFocus, order: ORDER, _scrim: scrim, _alpha: alphaFor, _stats: LUM, _grid: null };
+  MAT.look = { apply: apply, edge: function () { return { app: EDGE.app, chat: EDGE.chat }; }, choice: choice, name: name, open: open, focusOn: focusOn, setFocus: setFocus, order: ORDER, _scrim: scrim, _alpha: alphaFor, _stats: LUM, _grid: null };
   if (document.body) { apply(); syncFocus(); } else document.addEventListener('DOMContentLoaded', function () { apply(); syncFocus(); });
 })();
