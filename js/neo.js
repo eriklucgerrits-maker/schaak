@@ -9,7 +9,7 @@
     var me = MAT.store && MAT.store.me && MAT.store.me(); if (!me) return '';
     var photo = me.avatarData || localPhoto(me);
     var av = photo ? '<span class="av av-photo"><img alt="" src="' + esc(photo) + '"></span>' : '<span class="av" data-h="' + (MAT.util.hash(me.id) % 5) + '">' + esc(MAT.util.initials(me.name)) + '</span>';
-    return '<a class="me-chip" href="#/profile" aria-label="' + esc(t('profile.title')) + '">' + av + '<span class="rating">' + esc(me.rating) + '</span></a>';
+    return '<a class="me-chip" href="#/profile" aria-label="' + esc(t('profile.title')) + '">' + av + '</a>';
   }
   function ensureChip() {
     var head = document.querySelector('#view .home-head'); if (!head || head.querySelector('.me-chip')) return;

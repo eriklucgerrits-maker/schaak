@@ -33,7 +33,7 @@
     if (!nav) build();
     var on = show(rt); nav.hidden = ver.hidden = !on; document.body.classList.toggle('mat-has-nav', on);
     if (!on) return;
-    ver.textContent = 'MAT ' + (MAT.VERSION ? MAT.VERSION.version : '');
+    ver.textContent = 'HEEO ' + (MAT.VERSION ? MAT.VERSION.version : '');
     var idx = -1; nav.querySelectorAll('a').forEach(function (a, n) { var a0 = a.getAttribute('data-r') === rt.name || (a.getAttribute('data-r') === 'play' && rt.name === 'new'); if (a0) idx = n; }); nav.style.setProperty('--i', String(Math.max(0, idx))); nav.classList.toggle('no-tab', idx < 0);
     nav.querySelectorAll('a').forEach(function (a) { var act = a.getAttribute('data-r') === rt.name || (a.getAttribute('data-r') === 'play' && rt.name === 'new'); a.classList.toggle('active', act); if (act) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var n = MAT.store.chat && MAT.store.chat.totalUnread ? MAT.store.chat.totalUnread() : 0, b = nav.querySelector('.mn-badge');

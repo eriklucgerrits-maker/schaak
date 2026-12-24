@@ -44,6 +44,7 @@
     if (S().mode === 'server' && S().scores) { try { rows = (await S().scores.top(g)).rows; } catch (e) { rows = null; } }
     else { var b = MAT.boardGames.localBest(g), me = S().me(); rows = Object.keys(b).map(function (m) { return { name: me ? me.name : '', mode: m, score: b[m] }; }); }
     if (rows === null) { box.innerHTML = '<p class="sheet-text">' + t('err.network') + '</p>'; return; }
+    { var me2 = S().me(); if (me2) rows = rows.filter(function (r) { return r.user ? r.user === me2.id : r.name === me2.name; }); }   /* 0.9.9: een familie-app, geen competitie: alleen jouw eigen records */
     if (!rows.length) { box.innerHTML = '<p class="sheet-text">' + t('solo.noScores') + '</p>'; return; }
     var by = {}; rows.forEach(function (r) { (by[r.mode] = by[r.mode] || []).push(r); });
     box.innerHTML = Object.keys(by).map(function (m) { return '<h3 class="rank-mode">' + esc(modeLabel(g, m)) + '</h3><ol class="rank">' + by[m].slice(0, 5).map(function (r) { return '<li><span class="rank-n">' + esc(r.name) + '</span><b>' + esc(fmt(r.score, g)) + '</b></li>'; }).join('') + '</ol>'; }).join('');

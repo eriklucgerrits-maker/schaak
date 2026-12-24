@@ -12,7 +12,7 @@
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
   function seed() {
     var users = (MAT.DEMO_SEED && MAT.DEMO_SEED.users || []).map(function (u) {
-      return { id: u.id, name: u.name, role: u.role, pinHash: u.pinHash, rating: 1200, played: 0 };
+      return { id: u.id, name: u.name, role: u.role, pinHash: u.pinHash };
     });
     return { v: 1, users: users, games: [], pairs: {} };
   }
@@ -20,7 +20,6 @@
     if (!db || typeof db !== 'object' || !Array.isArray(db.users) || !Array.isArray(db.games)) return null;
     db.pairs = db.pairs && typeof db.pairs === 'object' ? db.pairs : {};
     db.users = db.users.filter(function (u) { return u && typeof u.id === 'string'; });
-    db.users.forEach(function (u) { u.rating = Number.isFinite(u.rating) ? Math.max(100, Math.min(3500, Math.round(u.rating))) : 1200; u.played = Number.isFinite(u.played) ? u.played : 0; });
     db.games = db.games.filter(function (g) { return g && typeof g.id === 'string' && Array.isArray(g.moves); }).slice(-400);
     return db;
   }
@@ -37,7 +36,7 @@
   function emit(ev) { listeners.slice().forEach(function (fn) { try { fn(ev); } catch (e) { console.error(e); } }); }
   window.addEventListener('storage', function (e) { if (e.key === KEY) emit({ type: 'remote' }); });
 
-  function pub(u) { return u ? { id: u.id, name: u.name, role: u.role, rating: u.rating, played: u.played } : null; }
+  function pub(u) { return u ? { id: u.id, name: u.name, role: u.role } : null; }
   function meId() { try { return sess.getItem(SKEY) || null; } catch (e) { return null; } }
   function clone(g) { return JSON.parse(JSON.stringify(g)); }
   function find(db, gid) { return db.games.find(function (x) { return x.id === gid; }); }
@@ -47,10 +46,7 @@
   }
   /* na afloop: paar vrijgeven en (alleen mens-mens) rating bijwerken – zelfde volgorde als op de server */
   function afterFinish(db, g) {
-    delete db.pairs[g.pairKey];
-    if (!F.isHuman(g)) return;
-    var W = db.users.find(function (u) { return u.id === g.w; }), B = db.users.find(function (u) { return u.id === g.b; });
-    if (W && B) F.applyRating(g, W, B);
+    delete db.pairs[g.pairKey];   /* 0.9.9: geen rating meer */
   }
 
   /* 0.9.3: partijen waarvan de tijd voor de zet om is, worden beëindigd zodra ze worden bekeken of opgevraagd */
@@ -65,7 +61,7 @@
     init: function () { load(); return Promise.resolve(); },
     subscribe: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     users: function () { return load().users.map(pub); },
-    user: function (id) { if (id === 'cpu') return { id: 'cpu', name: MAT.t('common.computer'), role: 'cpu', rating: null }; return pub(load().users.find(function (u) { return u.id === id; })); },
+    user: function (id) { if (id === 'cpu') return { id: 'cpu', name: MAT.t('common.computer'), role: 'cpu' }; return pub(load().users.find(function (u) { return u.id === id; })); },
     me: function () { var id = meId(); if (!id) return null; return store.user(id); },
     lockLeft: function (uid) { var v = 0; try { v = parseInt(localStorage.getItem(LKEY + uid) || '0', 10) || 0; } catch (e) {} return Math.max(0, Math.ceil(((v > 1e12 ? v : 0) - U.now()) / 1000)); },
     login: async function (uid, pin) {

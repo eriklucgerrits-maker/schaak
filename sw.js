@@ -1,6 +1,7 @@
-/* MAT service worker: netwerk eerst, cache als vangnet. Verhoog CACHE bij elke release. */
-var CACHE = 'mat-0.9.8';
-var CORE = ['./', 'index.html', 'manifest.webmanifest?v=0.9.8', 'icons/apple-touch-icon.png?v=0.9.8', 'icons/icon-192.png?v=0.9.8', 'css/app.css?v=0.9.8', 'css/ios27.css?v=0.9.8', 'css/games.css?v=0.9.8', 'css/chat.css?v=0.9.8', 'css/groups.css?v=0.9.8', 'css/neo.css?v=0.9.8', 'css/chess.css?v=0.9.8', 'css/board2d.css?v=0.9.8', 'js/theme.js?v=0.9.8', 'config.js?v=0.9.8', 'js/version.js?v=0.9.8', 'js/history.js?v=0.9.8', 'js/history-0.9.js?v=0.9.8', 'js/history-0.9b.js?v=0.9.8', 'js/i18n.js?v=0.9.8', 'js/i18n-0.7.js?v=0.9.8', 'js/i18n-0.8.js?v=0.9.8', 'js/i18n-0.9.js?v=0.9.8', 'js/i18n-0.9b.js?v=0.9.8', 'js/i18n-0.9c.js?v=0.9.8', 'js/i18n-0.9d.js?v=0.9.8', 'js/i18n-0.9e.js?v=0.9.8', 'js/core.js?v=0.9.8', 'js/heeo.js?v=0.9.8', 'js/rules.js?v=0.9.8', 'js/referee.js?v=0.9.8', 'js/games.js?v=0.9.8', 'js/solo-logic.js?v=0.9.8', 'js/media.js?v=0.9.8', 'js/saves.js?v=0.9.8', 'js/demo-seed.js?v=0.9.8', 'js/engine-lite.js?v=0.9.8', 'js/store.js?v=0.9.8', 'js/store-pb.js?v=0.9.8', 'js/board3d.js?v=0.9.8', 'js/board2d.js?v=0.9.8', 'js/boardview.js?v=0.9.8', 'js/cinematic.js?v=0.9.8', 'js/pages.js?v=0.9.8', 'js/chat.js?v=0.9.8', 'js/chatfix.js?v=0.9.8', 'js/games-ui.js?v=0.9.8', 'js/solo-ui.js?v=0.9.8', 'js/solo-ui2.js?v=0.9.8', 'js/admin.js?v=0.9.8', 'js/menu.js?v=0.9.8', 'js/ui27.js?v=0.9.8', 'js/neo.js?v=0.9.8', 'js/push.js?v=0.9.8', 'js/pull-refresh.js?v=0.9.8', 'js/app.js?v=0.9.8'];
+/* HEEO service worker: bestanden met ?v=<versie> komen eerst uit de cache (elke release heeft nieuwe adressen, dus ze veranderen nooit: direct en ook offline);
+   al het andere (index.html, config.js, server.json) gaat netwerk-eerst met de cache als vangnet. Verhoog CACHE bij elke release. */
+var CACHE = 'mat-0.9.9';
+var CORE = ['./', 'index.html', 'manifest.webmanifest?v=0.9.9', 'icons/apple-touch-icon.png?v=0.9.9', 'icons/icon-192.png?v=0.9.9', 'css/app.css?v=0.9.9', 'css/ios27.css?v=0.9.9', 'css/games.css?v=0.9.9', 'css/chat.css?v=0.9.9', 'css/groups.css?v=0.9.9', 'css/neo.css?v=0.9.9', 'css/chess.css?v=0.9.9', 'css/board2d.css?v=0.9.9', 'css/family.css?v=0.9.9', 'js/theme.js?v=0.9.9', 'config.js?v=0.9.9', 'js/version.js?v=0.9.9', 'js/history.js?v=0.9.9', 'js/history-0.9.js?v=0.9.9', 'js/history-0.9b.js?v=0.9.9', 'js/history-0.9c.js?v=0.9.9', 'js/i18n-base.js?v=0.9.9', 'js/i18n-0.9f.js?v=0.9.9', 'js/core.js?v=0.9.9', 'js/heeo.js?v=0.9.9', 'js/rules.js?v=0.9.9', 'js/referee.js?v=0.9.9', 'js/games.js?v=0.9.9', 'js/solo-logic.js?v=0.9.9', 'js/media.js?v=0.9.9', 'js/saves.js?v=0.9.9', 'js/demo-seed.js?v=0.9.9', 'js/engine-lite.js?v=0.9.9', 'js/store.js?v=0.9.9', 'js/store-pb.js?v=0.9.9', 'js/board3d.js?v=0.9.9', 'js/board2d.js?v=0.9.9', 'js/boardview.js?v=0.9.9', 'js/cinematic.js?v=0.9.9', 'js/pages.js?v=0.9.9', 'js/chat.js?v=0.9.9', 'js/chatfix.js?v=0.9.9', 'js/games-ui.js?v=0.9.9', 'js/solo-ui.js?v=0.9.9', 'js/solo-ui2.js?v=0.9.9', 'js/admin.js?v=0.9.9', 'js/menu.js?v=0.9.9', 'js/ui27.js?v=0.9.9', 'js/neo.js?v=0.9.9', 'js/push.js?v=0.9.9', 'js/pull-refresh.js?v=0.9.9', 'js/app.js?v=0.9.9'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).catch(function () {})); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('message', function (e) { if (e.data === 'skipWaiting') self.skipWaiting(); });
@@ -34,6 +35,7 @@ self.addEventListener('notificationclick', function (e) {
     if (self.clients.openWindow) return self.clients.openWindow(target);
   }));
 });
+function putCopy(req, res) { if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); } return res; }
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
@@ -42,8 +44,10 @@ self.addEventListener('fetch', function (e) {
   if (/\/server\.json$/.test(url.pathname)) return; /* actueel serveradres nooit uit de cache */
   if (url.pathname.indexOf('/api/') === 0 || url.pathname.indexOf('/_/') === 0) return; /* server en beheer nooit cachen */
   if (url.searchParams.has('secret') || url.searchParams.has('userId')) return; /* herstel-links nooit cachen */
-  e.respondWith(fetch(req).then(function (res) {
-    if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
-    return res;
-  }).catch(function () { return caches.match(req).then(function (m) { return m || caches.match('index.html'); }); }));
+  /* vaste bestanden van deze versie: eerst de cache. config.js pas je zelf aan en blijft daarom netwerk-eerst. */
+  if (url.searchParams.has('v') && !/\/config\.js$/.test(url.pathname) && /\.(js|css|png|webmanifest|svg)$/.test(url.pathname)) {
+    e.respondWith(caches.match(req).then(function (m) { return m || fetch(req).then(function (res) { return putCopy(req, res); }); }));
+    return;
+  }
+  e.respondWith(fetch(req).then(function (res) { return putCopy(req, res); }).catch(function () { return caches.match(req).then(function (m) { return m || caches.match('index.html'); }); }));
 });

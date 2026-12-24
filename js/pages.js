@@ -5,7 +5,11 @@
 
   function localPhoto(u) { try { return u && localStorage.getItem('mat.avatar.' + u.id); } catch (e) { return null; } }
   function boardDesign() { try { return localStorage.getItem('mat.board.design') || 'obsidian'; } catch(e) { return 'obsidian'; } }
+  /* 0.9.9: vervangt de inhoud van een element alleen als die echt anders is (voorkomt dat scrollen, foto's en animaties teruggezet worden bij elke verversing) */
+  function setHtml(el, html) { if (!el || el.__h === html) return false; el.__h = html; el.innerHTML = html; return true; }
+  var USERS_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5"/><circle cx="17.2" cy="9.2" r="2.5"/><path d="M15.6 14.3c2.7-.3 4.5 1.1 4.9 4.4"/></svg>';
   function avatar(u, extra) {
+    if (u && u.group) return '<span class="av av-group ' + (extra || '') + '">' + USERS_SVG + '</span>';
     var photo=(u && u.avatarData) || localPhoto(u); if (photo) return '<span class="av av-photo ' + (u && u.online ? 'av-online ' : '') + (extra || '') + '"><img alt="" src="' + esc(photo) + '"></span>';
     if (u && u.id === 'cpu') return '<span class="av av-cpu ' + (extra || '') + '">' + I('chip') + '</span>';
     return '<span class="av ' + (u && u.online ? 'av-online ' : '') + (extra || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
@@ -37,47 +41,75 @@
   }
 
   /* ================= LOGIN ================= */
-  MAT.routes.login = {
-    html: function () {
-      var us = S().users();
-      return '<div class="login">' +
-        '<div class="brand"><div class="wordmark">HEEO</div><div class="brand-line"></div><p class="tagline">' + t('app.tagline') + '</p></div>' +
-        '<h1 class="h-section center">' + t('login.title') + '</h1>' +
-        '<div class="player-grid">' + us.map(function (u) {
-          return '<button type="button" class="player-tile" data-act="login.pick" data-id="' + esc(u.id) + '">' + avatar(u, 'av-lg') + '<span class="pt-name">' + esc(u.name) + '</span><span class="pt-sub">' + u.rating + '</span></button>';
-        }).join('') + '</div>' +
-        (!us.length ? '<div class="empty">' + I('info') + '<p>' + t(S().offline ? 'login.offline' : 'login.noPlayers') + '</p><button type="button" class="btn btn-ghost btn-block mt" data-act="login.retry">' + t('login.retry') + '</button></div>' : '') +
-        '<p class="fine center">' + t(S().mode === 'demo' ? 'login.demo' : 'login.server') + '</p></div>';
+  /* ================= INLOGGEN (0.9.9): kies je naam (met foto) en tik je code ================= */
+  var LOGIN = { uid: null, pin: '', busy: false, kb: null };
+  function lastUserId() { try { return localStorage.getItem('mat.last.user'); } catch (e) { return null; } }
+  function whoHtml() {
+    var us = S().users(), sel = LOGIN.uid;
+    return us.map(function (u) {
+      var on = u.id === sel, q = Object.assign({}, u, { online: false });
+      return '<button type="button" class="who-item' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="login.pick" data-id="' + esc(u.id) + '">' + avatar(q, 'av-lg') + '<span class="who-name">' + esc(u.name) + '</span></button>';
+    }).join('');
+  }
+  function pinHtml() {
+    var u = LOGIN.uid ? S().user(LOGIN.uid) : null;
+    if (!u) return '<p class="pin-hint">' + esc(t('login.choose')) + '</p>';
+    var left = S().lockLeft ? S().lockLeft(u.id) : 0;
+    return '<p class="pin-hello">' + esc(t('login.hello', { name: u.name })) + '</p><p class="pin-msg' + (left ? ' err' : '') + '" id="pin-msg" role="status" aria-live="polite">' + esc(left ? t('login.locked', { s: left }) : t('login.pin')) + '</p>' +
+      '<div class="pin-dots" id="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="keypad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" class="key" data-k="' + n + '">' + n + '</button>'; }).join('') +
+      '<span></span><button type="button" class="key" data-k="0">0</button><button type="button" class="key key-del" data-k="del" aria-label="' + esc(t('common.erase')) + '">' + I('del') + '</button></div>';
+  }
+  function pinPaint() { var d = document.querySelectorAll('#pin-dots i'); d.forEach(function (x, i) { x.classList.toggle('on', i < LOGIN.pin.length); }); }
+  function loginHtml() {
+    var us = S().users();
+    if (!LOGIN.uid || !us.some(function (u) { return u.id === LOGIN.uid; })) { LOGIN.uid = null; var lu = lastUserId(); if (lu && us.some(function (u) { return u.id === lu; })) LOGIN.uid = lu; else if (us.length === 1) LOGIN.uid = us[0].id; }
+    LOGIN.pin = ''; LOGIN.busy = false;
+    return '<div class="login fl"><div class="brand"><div class="wordmark">HEEO</div><div class="brand-line"></div><p class="tagline">' + t('app.tagline') + '</p></div>' +
+      (us.length
+        ? '<h1 class="fl-title">' + esc(t('login.title')) + '</h1><div class="who' + (LOGIN.uid ? ' has-sel' : '') + '" id="who" role="radiogroup" aria-label="' + esc(t('login.title')) + '">' + whoHtml() + '</div><div class="pin-panel" id="pin-panel">' + pinHtml() + '</div>'
+        : '<div class="empty">' + I('info') + '<p>' + t(S().offline ? 'login.offline' : 'login.noPlayers') + '</p><button type="button" class="btn btn-ghost btn-block mt" data-act="login.retry">' + t('login.retry') + '</button></div>') +
+      '<p class="fine center">' + t(S().mode === 'demo' ? 'login.demo' : 'login.server') + '</p></div>';
+  }
+  async function pinTry() {
+    var uid = LOGIN.uid, pin = LOGIN.pin; if (!uid || LOGIN.busy) return; LOGIN.busy = true;
+    var msg = document.getElementById('pin-msg'), dots = document.getElementById('pin-dots');
+    try { await S().login(uid, pin); try { localStorage.setItem('mat.last.user', uid); } catch (e) {} MAT.go('home'); }
+    catch (e) {
+      if (msg) { msg.textContent = e.code === 'locked' ? t('login.locked', { s: e.seconds }) : e.code === 'network' ? t('err.network') : t('login.wrong'); msg.classList.add('err'); }
+      if (dots) { dots.classList.add('shake'); setTimeout(function () { dots.classList.remove('shake'); }, 450); }
+      LOGIN.pin = ''; pinPaint();
     }
+    LOGIN.busy = false;
+  }
+  function pinPress(k) {
+    if (LOGIN.busy || !LOGIN.uid || !document.getElementById('pin-dots')) return;
+    if (k === 'del') LOGIN.pin = LOGIN.pin.slice(0, -1); else if (LOGIN.pin.length < 4) LOGIN.pin += k;
+    pinPaint(); if (LOGIN.pin.length === 4) pinTry();
+  }
+  MAT.routes.login = {
+    html: function () { return loginHtml(); },
+    mount: function (root) {
+      root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.key'); if (b) pinPress(b.getAttribute('data-k')); });
+      LOGIN.kb = function (e) { if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key >= '0' && e.key <= '9' && e.key.length === 1) pinPress(e.key); else if (e.key === 'Backspace') pinPress('del'); };
+      document.addEventListener('keydown', LOGIN.kb);
+    },
+    /* de foto's komen soms iets later binnen: alleen het keuzerijtje bijwerken, nooit het hele scherm (dan raak je je ingetikte code kwijt) */
+    update: function () {
+      var w = document.getElementById('who'), root = document.querySelector('.page-login');
+      if (w) { var us = S().users(); if (!us.length) return; setHtml(w, whoHtml()); return; }
+      if (root && S().users().length) { root.innerHTML = loginHtml(); }
+    },
+    leave: function () { if (LOGIN.kb) document.removeEventListener('keydown', LOGIN.kb); LOGIN.kb = null; LOGIN.pin = ''; LOGIN.busy = false; }
   };
   MAT.act['login.retry'] = function () { location.reload(); };
   MAT.act['login.pick'] = function (el) {
-    var uid = el.getAttribute('data-id'), u = S().user(uid), pin = '';
-    var sh = MAT.ui.sheet('<div class="pin">' + avatar(u, 'av-lg') + '<h2 class="sheet-title center">' + esc(u.name) + '</h2><p class="sheet-text center" id="pin-msg">' + t('login.pin') + '</p>' +
-      '<div class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
-      '<div class="keypad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" class="key" data-k="' + n + '">' + n + '</button>'; }).join('') +
-      '<span></span><button type="button" class="key" data-k="0">0</button><button type="button" class="key key-del" data-k="del" aria-label="' + t('common.erase') + '">' + I('del') + '</button></div></div>', { noFocus: true });
-    var dots = sh.querySelectorAll('.pin-dots i'), msg = sh.querySelector('#pin-msg'), busy = false;
-    function paint() { dots.forEach(function (d, i) { d.classList.toggle('on', i < pin.length); }); }
-    var left = S().lockLeft(uid); if (left) { msg.textContent = t('login.locked', { s: left }); msg.classList.add('err'); }
-    async function tryLogin() {
-      busy = true;
-      try { await S().login(uid, pin); MAT.ui.closeSheet(true); MAT.go('home'); }
-      catch (e) {
-        msg.textContent = e.code === 'locked' ? t('login.locked', { s: e.seconds }) : e.code === 'network' ? t('err.network') : t('login.wrong'); msg.classList.add('err');
-        sh.querySelector('.pin-dots').classList.add('shake'); setTimeout(function () { var d = sh.querySelector('.pin-dots'); if (d) d.classList.remove('shake'); }, 450);
-        pin = ''; paint();
-      }
-      busy = false;
-    }
-    sh.querySelectorAll('.key').forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (busy) return;
-        var k = b.getAttribute('data-k');
-        if (k === 'del') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
-        paint(); if (pin.length === 4) tryLogin();
-      });
-    });
+    if (LOGIN.busy) return;
+    LOGIN.uid = el.getAttribute('data-id'); LOGIN.pin = '';
+    var w = document.getElementById('who'), pp = document.getElementById('pin-panel');
+    if (w) { w.classList.add('has-sel'); setHtml(w, whoHtml()); }
+    if (pp) setHtml(pp, pinHtml());
+    pinPaint();
   };
 
   /* ================= HOME ================= */
@@ -91,44 +123,109 @@
       '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + t('home.youPlay', { color: t('color.' + mc) }) + ' · ' + t('home.moves', { n: gtype(g) === 'chess' ? Math.ceil(g.ply / 2) : g.ply }) + '</span></span>' +
       I('chevron', 'gc-chev') + '</a>';
   }
+  /* ================= HOME (0.9.9): overzicht van het gezin =================
+     De pagina bestaat uit vaste blokken (data-sec). Bij een verversing wordt een blok alleen vervangen als de inhoud echt anders is;
+     daardoor blijven scrollen en animaties staan en "springt" er niets meer terug. */
+  var HOME_LAST = {};
+  function seenShort(u) {
+    if (u.online) return '<span class="fh-on">' + esc(t('chat.online')) + '</span>';
+    var sn = u.seen || 0; if (!sn) return '';
+    var m = Math.max(1, Math.round((Date.now() - sn) / 60000));
+    return esc(m < 60 ? t('home.seenMin', { n: m }) : m < 1440 ? t('home.seenHr', { n: Math.round(m / 60) }) : t('home.seenDay', { n: Math.round(m / 1440) }));
+  }
+  function shortTime(ts) {
+    var d = new Date(ts), n = new Date(), L = MAT.i18n.lang;
+    try {
+      if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString(L, { hour: '2-digit', minute: '2-digit' });
+      if (d.toDateString() === new Date(n.getTime() - 86400000).toDateString()) return t('time.yesterday');
+      return d.toLocaleDateString(L, { day: 'numeric', month: 'short' });
+    } catch (e) { return ''; }
+  }
+  function chatPreview(l, id) {
+    var me = S().me(), txt = (MAT.chat && MAT.chat.preview) ? MAT.chat.preview(l, id) : (l.text || '');
+    return (l.from === me.id && !l.del && !(l.reply && l.reply.sys) ? t('home.youPrefix') + ' ' : '') + txt;
+  }
+  function homeSections() {
+    var me = S().me(), list = S().games.list(), out = [];
+    var active = list.filter(function (g) { return g.status === 'active'; });
+    var mineTurn = function (g) { return turnOf(g) === myColor(g, me.id); };
+    active.sort(function (a, b) { return (mineTurn(a) ? 0 : 1) - (mineTurn(b) ? 0 : 1) || b.updated - a.updated; });
+    var pend = list.filter(function (g) { return g.status === 'pending'; });
+    var inc = pend.filter(function (g) { return g.challenger !== me.id; }), sent = pend.filter(function (g) { return g.challenger === me.id; });
+    var mine = active.filter(mineTurn), rest = active.filter(function (g) { return !mineTurn(g); });
+    var done = list.filter(function (g) { return g.status === 'finished'; }).slice(0, 3);
+    var sec = function (id, html) { out.push([id, html || '']); };
+    var L = MAT.i18n.lang, dateStr = ''; try { dateStr = new Date().toLocaleDateString(L, { weekday: 'long', day: 'numeric', month: 'long' }); dateStr = dateStr.charAt(0).toUpperCase() + dateStr.slice(1); } catch (e) {}
+    /* kop */
+    sec('head', '<header class="home-head fh-head"><div><p class="eyebrow">' + esc(greet()) + '</p><h1 class="h-title">' + esc(me.name) + '</h1>' + (dateStr ? '<p class="fh-date">' + esc(dateStr) + '</p>' : '') + '</div><a class="me-chip" href="#/profile" aria-label="' + esc(t('profile.title')) + '">' + avatar(Object.assign({}, me, { online: false })) + '</a></header>');
+    var stt = S().settings ? S().settings() : null;
+    sec('notice', stt && stt.announcement ? '<div class="notice" role="note">' + esc(stt.announcement) + '</div>' : '');
+    sec('tips', (MAT.neo ? MAT.neo.installTip() : '') + (MAT.push ? MAT.push.homeTip() : ''));
+    /* het gezin */
+    var fam = S().users().slice().sort(function (a, b) { return (a.id === me.id ? -1 : 0) - (b.id === me.id ? -1 : 0) || (b.online ? 1 : 0) - (a.online ? 1 : 0) || String(a.name).localeCompare(String(b.name)); });
+    sec('family', fam.length > 1 ? '<h2 class="h-section">' + esc(t('home.family')) + '</h2><div class="fh-family">' + fam.map(function (u) {
+      var href = u.id === me.id ? '#/profile' : (S().chat ? '#/chat/' + esc(u.id) : '#/home');
+      return '<a class="fh-member" href="' + href + '">' + avatar(u.id === me.id ? Object.assign({}, u, { online: false }) : u, 'av-lg') + '<b>' + esc(u.id === me.id ? t('common.you') : u.name) + '</b><small>' + (u.id === me.id ? '' : seenShort(u)) + '</small></a>';
+    }).join('') + '</div>' : '');
+    /* voor jou: uitdagingen en partijen waar je aan zet bent */
+    var h = '';
+    if (inc.length || mine.length) {
+      h += '<h2 class="h-section">' + esc(t('home.foryou')) + ' <span class="badge" aria-label="' + esc(t('home.yourTurn')) + '">' + (inc.length + mine.length) + '</span></h2>';
+      if (inc.length) h += '<div class="group">' + inc.map(function (g) { return inviteRow(g, me, true); }).join('') + '</div>';
+      if (mine.length) h += '<div class="cards">' + mine.map(function (g) { return gameCard(g, me.id); }).join('') + '</div>';
+    }
+    sec('todo', h);
+    /* laatste chats */
+    h = '';
+    if (S().chat && S().chat.last) {
+      var items = [];
+      S().users().forEach(function (u) { if (u.id !== me.id) items.push({ u: u, l: S().chat.last(u.id) }); });
+      (S().groups ? S().groups.list() : []).forEach(function (g) { var gu = S().user(g.id); if (gu) items.push({ u: gu, l: S().chat.last(g.id) }); });
+      items = items.filter(function (x) { return x.l; }).sort(function (a, b) { return b.l.ts - a.l.ts; }).slice(0, 3);
+      if (items.length) {
+        h = '<h2 class="h-section">' + esc(t('home.chats')) + '<a class="h-link" href="#/chat">' + esc(t('home.allChats')) + '</a></h2><div class="group fh-chats">' + items.map(function (x) {
+          var n = S().chat.unread(x.u.id);
+          return '<a class="row fh-chat' + (n ? ' unread' : '') + '" href="#/chat/' + esc(x.u.id) + '">' + avatar(x.u) + '<div class="row-main"><div class="row-title">' + esc(x.u.name) + '<time>' + esc(shortTime(x.l.ts)) + '</time></div><div class="row-sub' + (n ? ' strong' : '') + '">' + esc(chatPreview(x.l, x.u.id)) + '</div></div>' + (n ? '<span class="chat-count">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</a>';
+        }).join('') + '</div>';
+      }
+    }
+    sec('chats', h);
+    /* lopende spellen */
+    var hero = homeContinue();
+    h = '';
+    if (rest.length || sent.length || hero) {
+      h += '<h2 class="h-section">' + esc(t('home.games')) + '</h2>' + hero;
+      if (sent.length) h += '<div class="group">' + sent.map(function (g) { return inviteRow(g, me, false); }).join('') + '</div>';
+      if (rest.length) h += '<div class="cards">' + rest.map(function (g) { return gameCard(g, me.id); }).join('') + '</div>';
+    } else if (!mine.length && !inc.length) h = '<h2 class="h-section">' + esc(t('home.games')) + '</h2><div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
+    sec('running', h);
+    /* speel iets */
+    var gm = ['chess', 'checkers', 'backgammon'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
+    var ic = function (x) { return MAT.boardGames ? MAT.boardGames.icon(x) : ''; };
+    sec('play', (gm.length || so.length) ? '<h2 class="h-section">' + esc(t('home.play')) + '<a class="h-link" href="#/play">' + esc(t('home.allGames')) + '</a></h2><div class="fh-tiles">' +
+      gm.map(function (x) { return '<a class="fh-tile" href="#/new/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; }).concat(so.map(function (x) { return '<a class="fh-tile" href="#/play/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; })).join('') + '</div>' : '');
+    /* net gespeeld (zonder uitslag of punten) */
+    sec('recent', done.length ? '<h2 class="h-section">' + esc(t('home.recent')) + '</h2><div class="group">' + done.map(function (g) {
+      var opp = S().user(oppOf(g, me.id)); if (!opp) return '';
+      return '<a class="row" href="#/game/' + esc(g.id) + '">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(t('home.withGame', { game: t('game.name.' + gtype(g)), name: opp.id === 'cpu' ? t('common.computer') : opp.name })) + '</div><div class="row-sub">' + esc(t('reason.' + g.reason)) + ' \u00b7 ' + esc(shortTime(g.ended || g.updated)) + '</div></div>' + I('chevron', 'gc-chev') + '</a>';
+    }).join('') + '</div>' : '');
+    return out;
+  }
+  function inviteRow(g, me, incoming) {
+    var opp = S().user(oppOf(g, me.id));
+    return '<div class="row invite">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.name) + '</div><div class="row-sub">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' \u00b7 ' : '') + t(incoming ? 'home.gotSub' : 'home.sentSub', { color: t('color.' + myColor(g, me.id)) }) + '</div></div></div>' +
+      '<div class="row-actions">' + (incoming
+        ? '<button type="button" class="btn btn-primary btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.decline') + '</button>'
+        : '<button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.withdraw') + '</button>') + '</div>';
+  }
+  function homeHtml() { HOME_LAST = {}; return homeSections().map(function (x) { HOME_LAST[x[0]] = x[1]; return '<div class="fh-sec" data-sec="' + x[0] + '">' + x[1] + '</div>'; }).join(''); }
   MAT.routes.home = {
-    html: function () {
-      var me = S().me(), list = S().games.list();
-      var active = list.filter(function (g) { return g.status === 'active'; });
-      active.sort(function (a, b) { var ta = turnOf(a) === myColor(a, me.id) ? 0 : 1, tb = turnOf(b) === myColor(b, me.id) ? 0 : 1; return ta - tb || b.updated - a.updated; });
-      var mineN = active.filter(function (g) { return turnOf(g) === myColor(g, me.id); }).length;
-      var pend = list.filter(function (g) { return g.status === 'pending'; });
-      var done = list.filter(function (g) { return g.status === 'finished'; }).slice(0, 5);
-      var h = '<header class="home-head"><div><p class="eyebrow">' + greet() + '</p><h1 class="h-title">' + esc(me.name) + '</h1></div>' +
-        '<a class="me-chip" href="#/profile" aria-label="' + t('profile.title') + '">' + avatar(me) + '<span class="rating">' + me.rating + '</span></a></header>';
-      var stt = S().settings ? S().settings() : null;
-      if (stt && stt.announcement) h += '<div class="notice" role="note">' + esc(stt.announcement) + '</div>';
-      h += '<button type="button" class="btn btn-primary btn-block" data-act="home.new">' + I('swords') + '<span>' + t('home.challenge') + '</span></button>';
-      h += homeContinue(); h += quickChips(); h += (MAT.neo ? MAT.neo.installTip() : ''); h += (MAT.push ? MAT.push.homeTip() : '');
-      if (pend.length) {
-        h += '<h2 class="h-section">' + t('home.invites') + '</h2><div class="group">';
-        pend.forEach(function (g) {
-          var opp = S().user(oppOf(g, me.id)), incoming = g.challenger !== me.id;
-          h += '<div class="row invite">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.name) + '</div><div class="row-sub">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + t(incoming ? 'home.gotSub' : 'home.sentSub', { color: t('color.' + myColor(g, me.id)) }) + '</div></div></div>' +
-            '<div class="row-actions">' + (incoming
-              ? '<button type="button" class="btn btn-primary btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="1">' + t('home.accept') + '</button><button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.decline') + '</button>'
-              : '<button type="button" class="btn btn-ghost btn-sm" data-act="home.respond" data-id="' + g.id + '" data-a="0">' + t('home.withdraw') + '</button>') + '</div>';
-        });
-        h += '</div>';
-      }
-      h += '<h2 class="h-section">' + t('home.games') + (mineN ? ' <span class="badge" aria-label="' + t('home.yourTurn') + '">' + mineN + '</span>' : '') + '</h2>';
-      if (!active.length) h += '<div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
-      else h += '<div class="cards">' + active.map(function (g) { return gameCard(g, me.id); }).join('') + '</div>';
-      if (done.length) {
-        h += '<h2 class="h-section">' + t('home.recent') + '</h2><div class="group">';
-        done.forEach(function (g) {
-          var opp = S().user(oppOf(g, me.id)), mc = myColor(g, me.id);
-          var res = g.result === '1/2-1/2' ? 'd' : ((g.result === '1-0') === (mc === 'w') ? 'w' : 'l');
-          h += '<a class="row" href="#/game/' + g.id + '">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.id === 'cpu' ? t('common.computer') + ' · ' + lvlName(g.level) : opp.name) + '</div><div class="row-sub">' + t('reason.' + g.reason) + '</div></div><span class="res res-' + res + '">' + (res === 'w' ? '1' : res === 'l' ? '0' : '½') + '</span></a>';
-        });
-        h += '</div>';
-      }
-      return h;
+    html: function () { return homeHtml(); },
+    update: function () {
+      var root = document.querySelector('.page-home'); if (!root) return;
+      var secs = homeSections(), miss = secs.some(function (x) { return !root.querySelector('[data-sec="' + x[0] + '"]'); });
+      if (miss) { root.innerHTML = homeHtml(); return; }
+      secs.forEach(function (x) { if (HOME_LAST[x[0]] === x[1]) return; HOME_LAST[x[0]] = x[1]; root.querySelector('[data-sec="' + x[0] + '"]').innerHTML = x[1]; });
     }
   };
   MAT.act['home.new'] = function () { MAT.go('play'); };
@@ -145,12 +242,6 @@
       return '<a class="hero-card" href="#/game/' + esc(g.id) + '"><span class="hero-ic">' + (MAT.boardGames ? MAT.boardGames.icon(gtype(g)) : '') + '</span><span class="hero-t"><small>' + key('home.continue') + '</small><b>' + esc(t('game.name.' + gtype(g))) + ' · ' + esc(opp ? opp.name : '') + '</b><span>' + esc(t(mine ? 'home.yourTurn' : 'home.waitFor', { name: opp ? opp.name : '' })) + '</span></span><span class="hero-go">' + I('chevron') + '</span></a>';
     }
     return '';
-  }
-  function quickChips() {
-    var gm = ['chess', 'checkers', 'backgammon'].filter(function (g) { return !S().gameOn || S().gameOn(g); }), so = ['sudoku', 'tetris', 'snake', 'solitaire'].filter(function (g) { return !S().gameOn || S().gameOn(g); });
-    var ic = function (g) { return MAT.boardGames ? MAT.boardGames.icon(g) : ''; };
-    if (!gm.length && !so.length) return '';
-    return '<div class="chips" aria-label="' + esc(t('play.title')) + '">' + gm.map(function (g) { return '<a href="#/new/' + g + '">' + ic(g) + esc(t('game.name.' + g)) + '</a>'; }).concat(so.map(function (g) { return '<a href="#/play/' + g + '">' + ic(g) + esc(t('game.name.' + g)) + '</a>'; })).join('') + '</div>';
   }
   MAT.act['home.resume'] = function (el) { MAT._autoResume = el.getAttribute('data-g'); MAT.go('play/' + el.getAttribute('data-g')); };
   MAT.act['home.respond'] = async function (el) {
@@ -171,7 +262,7 @@
       h += '<h2 class="h-section">' + t('new.opponent') + '</h2><div class="group" role="radiogroup">';
       us.forEach(function (u) {
         var busy = S().games.activeWith(u.id, gm);
-        var sub = u.id === 'cpu' ? t('profile.cpuNote') : (u.online ? t('chat.online') + ' · ' : '') + (gm === 'chess' ? u.rating : '');
+        var sub = u.id === 'cpu' ? t('profile.cpuNote') : (u.online ? t('chat.online') : '');
         if (busy) h += '<a class="row" href="#/game/' + busy.id + '" aria-label="' + esc(t('new.busyHint', { name: u.name })) + '">' + avatar(u) + '<div class="row-main"><div class="row-title">' + esc(u.name) + '</div><div class="row-sub">' + t('new.busySub') + '</div></div><span class="chip">' + t('new.busy') + '</span></a>';
         else h += '<button type="button" role="radio" aria-checked="' + (NEW.opp === u.id) + '" class="row row-btn' + (NEW.opp === u.id ? ' on' : '') + '" data-act="new.set" data-k="opp" data-v="' + u.id + '">' + avatar(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(String(sub || '')) + '</span></span><span class="radio" aria-hidden="true">' + I('check') + '</span></button>';
       });
@@ -256,8 +347,8 @@
     function playerRow(u, color, isMe) {
       var doc = GS.doc, cap = capturedBy(GS.rules), active = doc.status === 'active' && turnOf(doc) === color;
       var diff = cap.mat[color] - cap.mat[color === 'w' ? 'b' : 'w'];
-      var sub = u.id === 'cpu' ? lvlName(doc.level) : String(u.rating);
-      return avatar(u, active ? 'av-turn' : '') + '<div class="pr-main"><div class="pr-name">' + esc(isMe ? t('common.you') : u.name) + ' <span class="pr-rating">' + esc(sub) + '</span></div>' +
+      var sub = u.id === 'cpu' ? lvlName(doc.level) : '';
+      return avatar(u, active ? 'av-turn' : '') + '<div class="pr-main"><div class="pr-name">' + esc(isMe ? t('common.you') : u.name) + (sub ? ' <span class="pr-rating">' + esc(sub) + '</span>' : '') + '</div>' +
         '<div class="pr-cap">' + cap[color].map(function (ty) { return MAT.pieceIcon(ty, color === 'w' ? 'b' : 'w'); }).join('') + (diff > 0 ? '<span class="pr-diff">+' + diff + '</span>' : '') + '</div></div>' +
         clockHtml(color) + (active ? '<span class="turn-dot" aria-hidden="true"></span>' : '');
     }
@@ -312,18 +403,28 @@
     function paint() {
       var root = document.querySelector('.page-game'); if (!root || !GS) return;
       var top = GS.mc === 'b' ? 'w' : 'b';
-      root.querySelector('#g-title').textContent = GS.oppId === 'cpu' ? t('common.computer') + ' · ' + lvlName(GS.doc.level) : t('game.vs', { name: GS.opp.name });
-      root.querySelector('#g-opp').innerHTML = playerRow(GS.opp, top, false);
-      root.querySelector('#g-me').innerHTML = playerRow(S().user(GS.me), GS.mc || 'w', true);
-      var mvs = root.querySelector('#g-moves'); if (mvs) { mvs.innerHTML = movesStrip(); var on = mvs.querySelector('.mv.on'), lst = mvs.querySelector('.mv-list'); if (lst) { if (on) lst.scrollLeft = on.offsetLeft - lst.clientWidth / 2 + on.offsetWidth / 2; else lst.scrollLeft = lst.scrollWidth; } }
-      root.querySelector('#g-status').innerHTML = statusText();
-      root.querySelector('#g-actions').innerHTML = actions();
+      var ttl = GS.oppId === 'cpu' ? t('common.computer') + ' \u00b7 ' + lvlName(GS.doc.level) : t('game.vs', { name: GS.opp.name }), te = root.querySelector('#g-title');
+      if (te && te.textContent !== ttl) te.textContent = ttl;
+      setHtml(root.querySelector('#g-opp'), playerRow(GS.opp, top, false));
+      setHtml(root.querySelector('#g-me'), playerRow(S().user(GS.me), GS.mc || 'w', true));
+      var mvs = root.querySelector('#g-moves');
+      if (mvs && setHtml(mvs, movesStrip())) {
+        var on = mvs.querySelector('.mv.on'), lst = mvs.querySelector('.mv-list');
+        if (lst) lst.scrollLeft = on ? on.offsetLeft - lst.clientWidth / 2 + on.offsetWidth / 2 : lst.scrollWidth;
+      }
+      setHtml(root.querySelector('#g-status'), statusText());
+      setHtml(root.querySelector('#g-actions'), actions());
     }
-    function refresh() {
+  /* 0.9.9: het bord en de tekst eromheen worden alleen vervangen als er echt iets veranderd is (anders knipperde en haperde het bij elke verversing) */
+  function setBoard(force) {
+    var st = boardState(), sg = JSON.stringify(st) + '|' + (GS.mc || '');
+    if (!force && sg === GS.bsig) return; GS.bsig = sg; GS.board.set(st);
+  }
+  function refresh() {
     if (!GS || !load()) { MAT.go('home'); return; }
-    GS.board.setOrientation(GS.mc || 'w');
+    var orient = GS.mc || 'w'; if (GS.orient !== orient) { GS.orient = orient; GS.board.setOrientation(orient); GS.bsig = null; }
     if (GS.sel && GS.rules.turn() !== GS.mc) GS.sel = null;
-    GS.board.set(boardState()); paint(); afterRefresh();
+    setBoard(); paint(); afterRefresh();
   }
   function afterRefresh() {
       var d = GS.doc;
@@ -366,6 +467,7 @@
         await GS.board.animateMove(res.move, next, seed, speed);
       }
       if (hud) { MAT.cinematic.close(); MAT.cinematic.sound(); }
+      if (GS) GS.bsig = JSON.stringify(next) + '|' + (GS.mc || '');
       if (GS) GS.replay = hud ? { mv: res.move, san: san, before: before, next: next, seed: seed, speed: speed, ply: res.game.ply } : null;
     }
     async function doMove(from, to) {
@@ -401,7 +503,7 @@
     }
     var p = r.get(sq);
     if (p && p.color === GS.mc && GS.sel !== sq && r.moves({ square: sq }).length) GS.sel = sq; else GS.sel = null;
-    GS.board.set(boardState());
+    setBoard();
   }
   function showDrawIncoming() {
     var sh = MAT.ui.sheet('<h2 class="sheet-title">' + t('game.drawIncoming', { name: esc(GS.opp.name) }) + '</h2><p class="sheet-text">' + t('game.drawIncomingSub') + '</p>' +
@@ -416,11 +518,9 @@
   }
   function showOver() {
     if (!GS) return;
-    var d = GS.doc, rt = d.rating && d.rating[GS.me];
-    var delta = rt ? (rt.to - rt.from) : 0;
+    var d = GS.doc;
     var sh = MAT.ui.sheet('<div class="over"><div class="over-mark ' + (d.result === '1/2-1/2' ? 'is-draw' : ((d.result === '1-0') === (GS.mc === 'w') ? 'is-win' : 'is-loss')) + '">' + I(d.result === '1/2-1/2' ? 'half' : 'crown') + '</div>' +
       '<h2 class="sheet-title center">' + overTitle() + '</h2><p class="sheet-text center">' + t('reason.' + d.reason) + (d.reason === 'resign' && d.resignedBy !== GS.me ? ' · ' + esc(GS.opp.name) : '') + '</p>' +
-      (rt ? '<p class="over-rating center">' + t('over.rating', { from: rt.from, to: rt.to }) + ' <span class="' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '+' : '') + delta + '</span></p>' : '') +
       '<div class="btn-stack"><button type="button" class="btn btn-primary" data-act="game.rematch">' + t('over.rematch') + '</button><button type="button" class="btn btn-ghost" data-act="ui.closeSheet">' + t('over.view') + '</button></div></div>');
   }
   var chessRoute;
@@ -503,7 +603,7 @@
     }
     MAT.act['game.view.set'] = function (el) {
       if (!GS || !GS.board) return; var v = el.getAttribute('data-v'); if (GS.busy && GS.board.skipAnimation) GS.board.skipAnimation();
-      if (GS.board.setView(v)) { GS.replay = v === '2d' ? null : GS.replay; paintTools(); GS.board.set(boardState()); paint(); }
+      if (GS.board.setView(v)) { GS.replay = v === '2d' ? null : GS.replay; paintTools(); setBoard(true); paint(); }
     };
     MAT.act['game.camera.reset'] = function () { if(GS && GS.board) GS.board.resetCamera(); };
   MAT.act['game.respond'] = async function (el) { try { await S().games.respond(GS.id, el.getAttribute('data-a') === '1'); } catch (e) { MAT.ui.toast(errMsg(e)); } if (el.getAttribute('data-a') === '1') refresh(); else MAT.go('home'); };
@@ -559,37 +659,39 @@
     leave: function () { var c = curRoute; curRoute = null; if (c && c.leave) c.leave(); }
   };
 
+  /* ================= PROFIEL (0.9.9): alles wat bij elkaar hoort bij elkaar =================
+     Bovenaan jij (tik op je foto om hem te wijzigen), daaronder Uiterlijk, Schaken en spellen, Meldingen, Over HEEO en Uitloggen. */
+  var CAM_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>';
+  function seg2(act, opts, cur) {
+    return '<div class="segment" role="radiogroup">' + opts.map(function (o) { var on = o[0] === cur; return '<button type="button" role="radio" aria-checked="' + on + '" class="seg' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  }
+  function setRow(label, inner) { return '<div class="pf-set"><span class="pf-lab">' + esc(label) + '</span>' + inner + '</div>'; }
+  function navRow(act, icon, title, sub, extra) { return '<button type="button" class="row row-btn" data-act="' + act + '"><span class="row-ic">' + icon + '</span><span class="row-main"><span class="row-title">' + esc(title) + '</span>' + (sub ? '<span class="row-sub">' + esc(sub) + '</span>' : '') + '</span>' + (extra || I('chevron', 'gc-chev')) + '</button>'; }
   MAT.routes.profile = {
     html: function () {
-      var me = S().me(), st = S().stats(me.id), V = MAT.VERSION;
+      var me = S().me(), V = MAT.VERSION, server = S().mode === 'server', L = MAT.i18n.lang;
       var h = '<header class="topbar"><a class="icon-btn" href="#/home" aria-label="' + t('common.back') + '">' + I('back') + '</a><h1 class="tb-title">' + t('profile.title') + '</h1><span class="icon-btn-sp"></span></header>';
-      h += '<div class="prof-head">' + avatar(me, 'av-xl') + '<h2 class="h-title">' + esc(me.name) + '</h2><p class="prof-rating"><span>' + me.rating + '</span> ' + t('profile.rating') + '</p></div>';
-      h += '<div class="stats"><div><b>' + st.w + '</b><span>' + t('profile.wins') + '</span></div><div><b>' + st.d + '</b><span>' + t('profile.draws') + '</span></div><div><b>' + st.l + '</b><span>' + t('profile.losses') + '</span></div></div>';
-      var opps = S().users().filter(function (u) { return u.id !== me.id; });
-      h += '<h2 class="h-section">' + t('profile.h2h') + '</h2><div class="group">';
-      opps.forEach(function (u) {
-        var x = st.h2h[u.id] || { w: 0, d: 0, l: 0, last: [] };
-        h += '<div class="row">' + avatar(u) + '<div class="row-main"><div class="row-title">' + esc(u.name) + '</div><div class="row-sub">' + x.w + '–' + x.d + '–' + x.l + '</div></div><span class="form">' + x.last.map(function (r) { return '<i class="f-' + r + '"></i>'; }).join('') + '</span></div>';
-      });
-      h += '<div class="row">' + avatar({ id: 'cpu' }) + '<div class="row-main"><div class="row-title">' + t('profile.cpu') + '</div><div class="row-sub">' + st.cpu.w + '–' + st.cpu.d + '–' + st.cpu.l + ' · ' + t('profile.cpuNote') + '</div></div></div></div>';
-      h += '<h2 class="h-section">' + t('profile.lang') + '</h2><div class="segment" role="radiogroup"><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'nl') + '" class="seg' + (MAT.i18n.lang === 'nl' ? ' on' : '') + '" data-act="prof.lang" data-v="nl">Nederlands</button><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'en') + '" class="seg' + (MAT.i18n.lang === 'en' ? ' on' : '') + '" data-act="prof.lang" data-v="en">English</button></div>';
-      h += '<div class="group mt"><button type="button" class="row row-btn" data-act="cinematic.settings"><span class="row-main"><span class="row-title">Gevechten en geluid</span><span class="row-sub">Effecten, snelheid en geluid</span></span></button></div>';
-        if (MAT.push && S().mode === 'server') h += '<div class="group mt"><button type="button" class="row row-btn" data-act="push.open"><span class="row-ic">' + MAT.push.icon + '</span><span class="row-main"><span class="row-title">' + t('push.title') + '</span><span class="row-sub">' + t('push.rowSub') + '</span></span>' + I('chevron', 'gc-chev') + '</button></div>';
-      if (S().mode === 'server') {
-        var gl = ['checkers', 'backgammon'].filter(function (x) { return S().gameOn(x); });
-        if (gl.length) { h += '<h2 class="h-section">' + t('profile.games') + '</h2><div class="group">' + gl.map(function (x) { var q = S().stats(me.id, x); return '<div class="row"><span class="row-ic">' + (MAT.boardGames ? MAT.boardGames.icon(x) : '') + '</span><div class="row-main"><div class="row-title">' + esc(t('game.name.' + x)) + '</div><div class="row-sub">' + q.w + '–' + q.d + '–' + q.l + (q.cpu.w + q.cpu.d + q.cpu.l ? ' · ' + t('common.computer') + ' ' + q.cpu.w + '–' + q.cpu.d + '–' + q.cpu.l : '') + '</div></div></div>'; }).join('') + '</div>'; }
-      }
-      h += '<h2 class="h-section">' + t('theme.title') + '</h2><div class="segment" role="radiogroup" aria-label="' + t('theme.title') + '">' + [['auto', t('theme.auto')], ['day', t('theme.day')], ['night', t('theme.night')]].map(function (o) { var on = (MAT.theme ? MAT.theme.get() : 'auto') === o[0]; return '<button type="button" role="radio" aria-checked="' + on + '" class="seg' + (on ? ' on' : '') + '" data-act="theme.set" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
-      h += '<div class="group mt"><div class="row swatches" role="group" aria-label="' + esc(t('accent.title')) + '"><span class="row-main"><span class="row-title">' + esc(t('accent.title')) + '</span></span>' + (MAT.accent ? MAT.accent.list.map(function (a) { return '<button type="button" class="sw-' + a + '" data-act="accent.set" data-v="' + a + '" aria-label="' + esc(t('accent.' + a)) + '" aria-pressed="' + (MAT.accent.get() === a) + '"></button>'; }).join('') : '') + '</div></div>';
-      if (S().mode === 'server' && S().profile) h += '<div class="group mt"><button type="button" class="row row-btn about-row" data-act="prof.about"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + esc(t('profile.about')) + '</span><span class="row-sub">' + esc(me.about || t('profile.aboutEmpty')) + '</span></span>' + I('chevron', 'gc-chev') + '</button></div>';
-      h += '<h2 class="h-section">Persoonlijk</h2><div class="group"><button type="button" class="row row-btn" data-act="prof.design"><span class="row-main"><span class="row-title">Schaakstukken en design</span><span class="row-sub">Obsidiaan, marmer of koninklijk</span></span></button><button type="button" class="row row-btn" data-act="prof.avatar"><span class="row-main"><span class="row-title">Mijn profielfoto</span><span class="row-sub">Kies een foto op dit apparaat</span></span></button></div>';
-      h += '<div class="group mt"><button type="button" class="row row-btn" data-act="prof.privacy">' + '<span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('profile.privacy') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
-        '<button type="button" class="row row-btn" data-act="prof.versions"><span class="row-ic">' + I('info') + '</span><span class="row-main"><span class="row-title">' + t('profile.versions') + '</span></span>' + I('chevron', 'gc-chev') + '</button>' +
-        '<button type="button" class="row row-btn" data-act="prof.reload"><span class="row-ic">' + I('refresh') + '</span><span class="row-main"><span class="row-title">' + t('profile.reload') + '</span></span></button>' +
-        '<button type="button" class="row row-btn" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
-      if (me.role === 'admin' && S().mode === 'server') h += '<h2 class="h-section">' + t('admin.title') + '</h2><div class="group"><a class="row row-btn" href="#/admin"><span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('admin.open') + '</span><span class="row-sub">' + t('admin.openSub') + '</span></span>' + I('chevron', 'gc-chev') + '</a></div>';
+      /* jij */
+      h += '<div class="pf-head"><button type="button" class="pf-avatar" data-act="prof.avatar" aria-label="' + esc(t('profile.changePhoto')) + '">' + avatar(Object.assign({}, me, { online: false }), 'av-xl') + '<span class="pf-cam">' + CAM_SVG + '</span></button><h2 class="h-title">' + esc(me.name) + '</h2>' +
+        (server && S().profile ? '<button type="button" class="pf-about" data-act="prof.about">' + esc(me.about || t('profile.aboutEmpty')) + '</button>' : '') + '<p class="pf-hint">' + esc(t('profile.tapPhoto')) + '</p></div>';
+      /* uiterlijk */
+      h += '<h2 class="h-section">' + t('profile.sec.look') + '</h2><div class="group pf-card">' +
+        setRow(t('profile.theme'), seg2('theme.set', [['auto', t('theme.auto')], ['day', t('theme.day')], ['night', t('theme.night')]], MAT.theme ? MAT.theme.get() : 'auto')) +
+        setRow(t('accent.title'), '<div class="swatches" role="group" aria-label="' + esc(t('accent.title')) + '">' + (MAT.accent ? MAT.accent.list.map(function (a) { return '<button type="button" class="sw-' + a + '" data-act="accent.set" data-v="' + a + '" aria-label="' + esc(t('accent.' + a)) + '" aria-pressed="' + (MAT.accent.get() === a) + '"></button>'; }).join('') : '') + '</div>') +
+        setRow(t('profile.lang'), seg2('prof.lang', [['nl', 'Nederlands'], ['en', 'English']], L)) + '</div>';
+      /* schaken en spellen */
+      h += '<h2 class="h-section">' + t('profile.sec.games') + '</h2><div class="group">' +
+        navRow('prof.design', I('crown'), t('profile.design'), t('profile.designSub')) + navRow('cinematic.settings', I('swords'), t('profile.fights'), t('profile.fightsSub')) + '</div>';
+      /* meldingen */
+      if (MAT.push && server) h += '<h2 class="h-section">' + t('push.title') + '</h2><div class="group">' + navRow('push.open', MAT.push.icon, t('push.title'), t('push.rowSub')) + '</div>';
+      /* over HEEO */
+      h += '<h2 class="h-section">' + t('profile.sec.about') + '</h2><div class="group">' +
+        navRow('prof.privacy', I('shield'), t('profile.privacy'), '') + navRow('prof.versions', I('info'), t('profile.versions'), '') + navRow('prof.reload', I('refresh'), t('profile.reload'), '', '') + '</div>';
+      h += '<div class="group mt"><button type="button" class="row row-btn danger" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
+      /* beheer */
+      if (me.role === 'admin' && server) h += '<h2 class="h-section">' + t('admin.title') + '</h2><div class="group"><a class="row row-btn" href="#/admin"><span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('admin.open') + '</span><span class="row-sub">' + t('admin.openSub') + '</span></span>' + I('chevron', 'gc-chev') + '</a></div>';
       if (me.role === 'admin' && S().mode === 'demo') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
-      h += '<p class="version-line">HEEO ' + esc(V.version) + ' · ' + esc(V.date) + ' · ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
+      h += '<p class="version-line">HEEO ' + esc(V.version) + ' \u00b7 ' + esc(V.date) + ' \u00b7 ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
       return h;
     }
   };
@@ -606,7 +708,9 @@
   };
   MAT.act['prof.avatar'] = function () {
     var me = S().me(), busy = false, server = S().mode === 'server' && !!S().avatar;
-    var sh = MAT.ui.sheet('<h2 class="sheet-title">Mijn profielfoto</h2><p class="sheet-text">' + (server ? 'Je foto is zichtbaar voor de andere spelers.' : 'Deze foto blijft alleen op dit apparaat.') + '</p><input type="file" id="avatar-file" accept="image/*" aria-label="Kies profielfoto"><p class="sheet-text" id="avatar-msg" role="status" aria-live="polite"></p><button type="button" class="btn btn-ghost btn-block mt" id="avatar-clear">Foto verwijderen</button>');
+    var sh = MAT.ui.sheet('<h2 class="sheet-title center">' + esc(t('profile.photoTitle')) + '</h2><div class="pf-preview">' + avatar(Object.assign({}, me, { online: false }), 'av-xl') + '</div><p class="sheet-text center">' + esc(t(server ? 'profile.photoSrv' : 'profile.photoLocal')) + '</p>' +
+      '<label class="btn btn-primary btn-block" for="avatar-file">' + CAM_SVG + '<span>' + esc(t('profile.photoPick')) + '</span></label><input type="file" id="avatar-file" class="vh" accept="image/*" aria-label="' + esc(t('profile.photoPick')) + '">' +
+      '<p class="sheet-text center" id="avatar-msg" role="status" aria-live="polite"></p><button type="button" class="btn btn-ghost btn-block" id="avatar-clear">' + esc(t('profile.photoRemove')) + '</button>');
     var msg = sh.querySelector('#avatar-msg'), input = sh.querySelector('#avatar-file'), clear = sh.querySelector('#avatar-clear');
     function say(t) { msg.textContent = t; }
     function finish() { MAT.ui.closeSheet(true); MAT.render({ keepScroll: true }); MAT.ui.toast('Profielfoto bijgewerkt'); }

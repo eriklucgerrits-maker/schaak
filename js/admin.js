@@ -27,7 +27,7 @@
     if (A.tab === 'players') {
       if (!A.players) return '<p class="fine center">' + t('solo.loading') + '</p>';
       return '<button type="button" class="btn btn-primary btn-block" data-act="adm.addPlayer">' + MAT.icon('plus') + '<span>' + esc(t('adm.addPlayer')) + '</span></button><div class="group mt">' + A.players.map(function (u) {
-        return '<button type="button" class="row row-btn" data-act="adm.player" data-id="' + esc(u.id) + '">' + av(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(ago(u.lastSeen)) + ' · ' + u.rating + '</span></span>' + (u.blocked ? '<span class="chip chip-bad">' + esc(t('adm.blocked')) + '</span>' : u.role === 'admin' ? '<span class="chip">' + esc(t('adm.admin')) + '</span>' : (u.online ? '<span class="chip chip-ok">' + esc(t('chat.online')) + '</span>' : '')) + '</button>'; }).join('') + '</div>';
+        return '<button type="button" class="row row-btn" data-act="adm.player" data-id="' + esc(u.id) + '">' + av(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(ago(u.lastSeen)) + '</span></span>' + (u.blocked ? '<span class="chip chip-bad">' + esc(t('adm.blocked')) + '</span>' : u.role === 'admin' ? '<span class="chip">' + esc(t('adm.admin')) + '</span>' : (u.online ? '<span class="chip chip-ok">' + esc(t('chat.online')) + '</span>' : '')) + '</button>'; }).join('') + '</div>';
     }
     if (A.tab === 'games') {
       if (!A.settings) return '<p class="fine center">' + t('solo.loading') + '</p>';
@@ -77,13 +77,13 @@
   };
   MAT.act['adm.player'] = function (el) {
     var u = (A.players || []).filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (!u) return;
-    var sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(u.name) + '</h2><p class="sheet-text">' + esc(ago(u.lastSeen)) + '</p><div class="adm-form">' + field(t('adm.name'), 'u-name', u.name, 'maxlength="30"') + '<div class="adm-grid">' + field(t('profile.rating'), 'u-rating', u.rating, 'type="number" min="100" max="3500" inputmode="numeric"') + field(t('adm.newPin'), 'u-pin', '', 'type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"') + '</div>' +
+    var sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(u.name) + '</h2><p class="sheet-text">' + esc(ago(u.lastSeen)) + '</p><div class="adm-form">' + field(t('adm.name'), 'u-name', u.name, 'maxlength="30"') + '<div class="adm-grid">' + field(t('adm.newPin'), 'u-pin', '', 'type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"') + '</div>' +
       '<label class="adm-switch group"><span>' + esc(t('adm.admin')) + '</span><input type="checkbox" id="u-admin"' + (u.role === 'admin' ? ' checked' : '') + '></label><label class="adm-switch group"><span>' + esc(t('adm.blocked')) + '</span><input type="checkbox" id="u-block"' + (u.blocked ? ' checked' : '') + '></label><p class="adm-note">' + esc(t('adm.blockNote')) + '</p>' +
       '<button type="button" class="btn btn-primary btn-block" id="u-save">' + esc(t('adm.save')) + '</button><button type="button" class="btn btn-ghost btn-block" id="u-unlock">' + esc(t('adm.unlock')) + '</button></div>');
     function q(i) { return sh.querySelector(i); }
     q('#u-save').onclick = async function () {
-      var f = {}, nm = q('#u-name').value.trim(), rt = parseInt(q('#u-rating').value, 10), pin = q('#u-pin').value;
-      if (nm !== u.name) f.name = nm; if (!isNaN(rt) && rt !== u.rating) f.rating = rt; if (pin) { if (!/^\d{4}$/.test(pin)) { MAT.ui.toast(t('adm.pin4')); return; } f.pin = pin; }
+      var f = {}, nm = q('#u-name').value.trim(), pin = q('#u-pin').value;
+      if (nm !== u.name) f.name = nm; if (pin) { if (!/^\d{4}$/.test(pin)) { MAT.ui.toast(t('adm.pin4')); return; } f.pin = pin; }
       if (q('#u-admin').checked !== (u.role === 'admin')) f.role = q('#u-admin').checked ? 'admin' : 'player'; if (q('#u-block').checked !== !!u.blocked) f.blocked = q('#u-block').checked;
       if (!Object.keys(f).length) { MAT.ui.closeSheet(true); return; }
       this.disabled = true; try { await S().admin.updatePlayer(u.id, f); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.saved')); A.players = null; loadTab(); } catch (e) { this.disabled = false; MAT.ui.toast(errMsg(e)); }

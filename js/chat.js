@@ -464,6 +464,14 @@
     },
     destroyInline: function () { if (INL) { INL.destroy(); INL = null; } },
     icon: function () { return ic('chat'); },
+    /* 0.9.9: de tekst voor een gesprek in het overzicht (ook op Home): gebeurtenis, foto, of bericht; in een groep met de naam van de afzender */
+    preview: function (m, oid) {
+      var me = S().me(), u = S().user(oid), who = '';
+      if (!m) return '';
+      if (m.reply && m.reply.sys) return sysText(m);
+      if (u && u.group && me && m.from !== me.id && !m.del) who = userName(m.from) + ': ';
+      return who + previewText(m);
+    },
     openSheet: function (oid) {
       if (!api()) { MAT.ui.toast(t('chat.demo')); return; } if (!oid || oid === 'cpu' || !S().user(oid)) { MAT.ui.toast(t('chat.cpu')); return; }
       var sh = MAT.ui.sheet('<div class="cv-sheet-host"></div>', { cls: 'chat-sheet', noFocus: true }), v = createView(sh.querySelector('.cv-sheet-host'), oid, { rev: true, inline: true });

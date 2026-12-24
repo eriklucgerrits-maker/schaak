@@ -20,7 +20,7 @@
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
   var chat = { msgs: [], byId: {}, cursor: 0, loaded: false, local: { hide: {}, clear: {}, mute: {} }, pending: [], media: {}, mediaP: {}, hist: {}, readT: {}, typingAt: {} }, tmpSeq = 0, netFails = 0;
-  var cache = { players: [], games: [], groups: [], avatars: {}, settings: null }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
+  var cache = { players: [], games: [], groups: [], avatars: readLoginAv(), settings: null }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
 
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
   async function discover() {
@@ -63,12 +63,27 @@
   function away() { var tk = get(TK); if (!tk) return; try { fetch(BASE + '/api/mat/presence', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: tk }, body: '{"away":true}', keepalive: true }).catch(function () {}); } catch (e) {} }
   /* 0.6.1: foto's apart ophalen, alleen als de handtekening van een speler wijzigt */
   function withAv(u) { if (u && cache.avatars[u.id]) u.avatarData = cache.avatars[u.id]; return u; }
+  /* 0.9.9: de pasfoto's voor het inlogscherm. Je moet kunnen kiezen wie je bent voordat je bent ingelogd, dus deze lijst is openbaar
+     (zelfde kleine foto's, alleen voor spelers die niet geblokkeerd zijn). Ze worden op het toestel bewaard, zodat het inlogscherm direct compleet is. */
+  function readLoginAv() { try { var o = JSON.parse(localStorage.getItem('mat.login.av') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function loadLoginAvatars() {
+    if (get(TK)) return Promise.resolve();
+    return call('avatars_public').then(function (d) {
+      if (get(TK)) return;
+      cache.avatars = d.avatars || {}; avatarSeen = {}; sig = '';
+      try { localStorage.setItem('mat.login.av', JSON.stringify(cache.avatars)); } catch (e) {}
+      emit({ type: 'remote' });
+    }).catch(function () {});
+  }
+  var avatarGen = 0;   /* 0.9.9: een ophaalactie die begon voordat je je foto wijzigde mag het resultaat niet meer overschrijven */
   function checkAvatars() {
     if (!get(TK) || avatarFetch) return;
     var changed = cache.players.some(function (p) { return (p.avatarSig || '') !== (avatarSeen[p.id] || ''); });
     if (!changed) return;
     var sigs = {}; cache.players.forEach(function (p) { sigs[p.id] = p.avatarSig || ''; });
+    var gen = avatarGen;
     avatarFetch = call('avatars').then(function (d) {
+      if (gen !== avatarGen) return;
       cache.avatars = d.avatars || {}; avatarSeen = sigs; emit({ type: 'remote' });
     }).catch(function (e) { if (e.code !== 'auth') console.warn('avatars', e.code); }).then(function () { avatarFetch = null; });
   }
@@ -138,6 +153,7 @@
       store.offline = false;
       if (DISCOVER) { try { await discover(); } catch (e) { /* laatst bekende adres blijft staan */ } }
       try { apply(await call('players')); } catch (e) { store.offline = true; }
+      if (!get(TK)) loadLoginAvatars();   /* zonder te wachten: het inlogscherm staat meteen, de foto's komen erbij */
       if (get(TK)) { loadRead(); await sync(); }
       startPoll();
     },
@@ -147,11 +163,11 @@
     subscribe: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
     users: function () { return cache.players.map(clone).map(withAv); },
     user: function (id) {
-      if (id === 'cpu') return { id: 'cpu', name: MAT.t('common.computer'), role: 'cpu', rating: null };
-      if (isG(id)) { var gg = gOf(id); return gg ? { id: gg.id, name: gg.name, role: 'group', group: true, members: gg.members.slice(), creator: gg.creator, rating: null, online: false } : null; }
+      if (id === 'cpu') return { id: 'cpu', name: MAT.t('common.computer'), role: 'cpu' };
+      if (isG(id)) { var gg = gOf(id); return gg ? { id: gg.id, name: gg.name, role: 'group', group: true, members: gg.members.slice(), creator: gg.creator, online: false } : null; }
       return withAv(clone(cache.players.find(function (u) { return u.id === id; })) || null);
     },
-    me: function () { var id = get(TK) && get(UK); return id ? (store.user(id) || { id: id, name: '…', role: 'player', rating: 1200 }) : null; },
+    me: function () { var id = get(TK) && get(UK); return id ? (store.user(id) || { id: id, name: '…', role: 'player' }) : null; },
     lockLeft: function () { return 0; },
     login: async function (uid, pin) {
       var d = await call('login', { uid: uid, pin: String(pin) });
@@ -159,7 +175,7 @@
       resetChat(); loadRead(); await sync(); emit({ type: 'auth' });
       return d.user;
     },
-    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.groups = []; cache.avatars = {}; avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); },
+    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.groups = []; cache.avatars = readLoginAv(); avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); loadLoginAvatars(); },
     games: {
       list: function () { var me = get(UK); return cache.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; }).map(clone); },
       get: function (id) { return clone(cache.games.find(function (g) { return g.id === id; })) || null; },
@@ -183,7 +199,7 @@
           var cg = cache.games.find(function (x) { return x.id === id; }), other = cg && cg.type && cg.type !== 'chess';
           var d = await call('move', other ? { id: id, mv: uci, ply: ply, cpu: !!asCpu } : { id: id, uci: uci, ply: ply, cpu: !!asCpu });
           upsert(d.game); emit({ type: 'local' });
-          if (d.game.status === 'finished') sync(); /* ratings bijwerken */
+          if (d.game.status === 'finished') sync();
           return { move: d.move, game: clone(d.game) };
         } catch (e) { if (e.code === 'stale' || e.code === 'timeout') await sync(); throw e; }
       }
@@ -277,7 +293,9 @@
     },
     /* data = JPEG data-URL, of '' om de foto te verwijderen. Gooit een fout met .code als de server weigert. */
     avatar: { save: async function (data) {
+      avatarGen++;
       var r = await call('avatar', { data: data || '' });
+      avatarGen++;
       var me = get(UK);
       if (me) { if (data) cache.avatars[me] = data; else delete cache.avatars[me]; avatarSeen[me] = null; }
       emit({ type: 'local' }); sync();

@@ -1,0 +1,47 @@
+/* Teksten voor 0.9.9 (inloggen, Home als gezinsoverzicht, profiel) en een paar aangepaste teksten: geen rating of ranglijst meer. Laadt als laatste, dus deze teksten winnen. Alleen ASCII. */
+(function () {
+  'use strict';
+  if (!window.MAT || !MAT.i18n || !MAT.i18n.addRows) return;
+  MAT.i18n.addRows([
+    ["app.tagline", "van ons", "ours"],
+    ["login.title", "Wie ben jij?", "Who are you?"],
+    ["login.choose", "Kies wie je bent", "Choose who you are"],
+    ["login.hello", "Hoi {name}", "Hi {name}"],
+    ["login.server", "Je speelt via de HEEO-server. Je blijft 30 dagen ingelogd.", "You play via the HEEO server. You stay logged in for 30 days."],
+    ["home.family", "Het gezin", "The family"],
+    ["home.foryou", "Voor jou", "For you"],
+    ["home.chats", "Laatste chats", "Latest chats"],
+    ["home.allChats", "Alle chats", "All chats"],
+    ["home.play", "Speel iets", "Play something"],
+    ["home.allGames", "Alle spellen", "All games"],
+    ["home.seenMin", "{n} min", "{n} min"],
+    ["home.seenHr", "{n} u", "{n} h"],
+    ["home.seenDay", "{n} d", "{n} d"],
+    ["home.withGame", "{game} met {name}", "{game} with {name}"],
+    ["home.youPrefix", "Jij:", "You:"],
+    ["home.recent", "Net gespeeld", "Played recently"],
+    ["time.yesterday", "gisteren", "yesterday"],
+    ["profile.theme", "Thema", "Theme"],
+    ["profile.sec.look", "Uiterlijk", "Look"],
+    ["profile.sec.games", "Schaken en spellen", "Chess and games"],
+    ["profile.sec.about", "Over HEEO", "About HEEO"],
+    ["profile.changePhoto", "Profielfoto wijzigen", "Change profile photo"],
+    ["profile.tapPhoto", "Tik op je foto om hem te wijzigen", "Tap your photo to change it"],
+    ["profile.design", "Schaakstukken en design", "Chess pieces and design"],
+    ["profile.designSub", "Obsidiaan, marmer of koninklijk", "Obsidian, marble or royal"],
+    ["profile.fights", "Gevechten en geluid", "Fights and sound"],
+    ["profile.fightsSub", "Effecten, snelheid en geluid", "Effects, speed and sound"],
+    ["profile.photoTitle", "Mijn profielfoto", "My profile photo"],
+    ["profile.photoSrv", "Je foto is zichtbaar voor de andere spelers en op het inlogscherm.", "Your photo is visible to the other players and on the login screen."],
+    ["profile.photoLocal", "Deze foto blijft alleen op dit apparaat.", "This photo stays on this device only."],
+    ["profile.photoPick", "Foto kiezen", "Choose photo"],
+    ["profile.photoRemove", "Foto verwijderen", "Remove photo"],
+    ["profile.cpuNote", "Oefenen tegen de computer.", "Practice against the computer."],
+    ["profile.privacyText", "In deze demo-versie staat alles alleen op dit toestel: spelers en partijen. Er gaat niets naar een server. Wissen kan via Beheer of door de websitegegevens te verwijderen.", "In this demo version everything stays on this device: players and games. Nothing is sent to a server. You can erase it via Admin or by deleting the website data."],
+    ["profile.privacyServer", "Op de HEEO-server (de iMac van Erik) staan alleen: je naam, je foto, je partijen, je berichten en een versleutelde code. Er gaat niets naar andere diensten. Erik is verantwoordelijk voor de gegevens. Wil je alles laten verwijderen, vraag het Erik.", "The HEEO server (the iMac of Erik) only stores your name, your photo, your games, your messages and an encrypted code. Nothing is sent to other services. Erik is responsible for the data. If you want everything removed, ask Erik."],
+    ["profile.resetQ", "Alle partijen op dit toestel worden gewist. Dit kun je niet terugdraaien.", "All games on this device will be erased. This cannot be undone."],
+    ["adm.closeQ", "De partij wordt beeindigd (remise) en de spelers kunnen daarna een nieuwe starten.", "The game ends (draw) and the players can start a new one."],
+    ["solo.ranking", "Jouw records", "Your records"],
+    ["solo.noScores", "Nog geen record. Speel een potje!", "No record yet. Play a game!"]
+  ]);
+})();
