@@ -53,8 +53,14 @@
     if (res.status === 401 && action !== 'login') { set(TK, null); set(UK, null); cache.games = []; emit({ type: 'auth' }); throw err('auth'); }
     if (!res.ok) throw err(data.code || 'generic', data);
     if (store && store.offline) netOk();
+    if (data && data.push) triggerFlush();   /* er staat een melding klaar: laat de server hem op de achtergrond versturen */
     return data;
   }
+  /* 0.9.5 meldingen: de server zet meldingen klaar en verstuurt ze op de achtergrond. Dit verzoek hoeft niemand af te wachten. */
+  var flushAt = 0;
+  function triggerFlush() { var n = Date.now(); if (n - flushAt < 1500) return; flushAt = n; setTimeout(function () { call('push_flush', {}).catch(function () {}); }, 250); }
+  /* de app gaat naar de achtergrond: meteen offline melden (keepalive: het verzoek mag blijven doorlopen), zodat meldingen dan wel doorkomen */
+  function away() { var tk = get(TK); if (!tk) return; try { fetch(BASE + '/api/mat/presence', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: tk }, body: '{"away":true}', keepalive: true }).catch(function () {}); } catch (e) {} }
   /* 0.6.1: foto's apart ophalen, alleen als de handtekening van een speler wijzigt */
   function withAv(u) { if (u && cache.avatars[u.id]) u.avatarData = cache.avatars[u.id]; return u; }
   function checkAvatars() {
@@ -122,7 +128,8 @@
     clearInterval(timer);
     timer = setInterval(function () { if (document.visibilityState === 'visible' && get(TK)) sync(); }, POLL_MS);
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sync(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { lastPresence = 0; sync(); } else away(); });
+  window.addEventListener('pagehide', away);
 
   var store = {
     mode: 'server',
@@ -273,6 +280,17 @@
       emit({ type: 'local' }); sync();
       return r;
     } },
+    /* 0.9.5 meldingen */
+    push: {
+      key: async function () { return call('push_key'); },
+      status: async function (endpoint) { return call('push_status', { endpoint: endpoint || '' }); },
+      subscribe: async function (sub, dev) { return call('push_subscribe', { sub: sub, dev: dev || '', tz: new Date().getTimezoneOffset(), lang: MAT.i18n.lang }); },
+      unsubscribe: async function (endpoint) { return call('push_unsubscribe', { endpoint: endpoint }); },
+      prefs: async function (prefs) { return call('push_prefs', { prefs: prefs, tz: new Date().getTimezoneOffset(), lang: MAT.i18n.lang }); },
+      test: async function () { return call('push_test'); },
+      seen: async function () { return call('push_seen', { tz: new Date().getTimezoneOffset() }); },
+      admin: async function (subject) { return call('push_admin', subject ? { subject: subject } : {}); }
+    },
     resetDemo: function () { throw err('forbidden'); }
   };
   MAT.store = store;

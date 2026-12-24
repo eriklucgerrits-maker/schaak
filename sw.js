@@ -1,9 +1,39 @@
 /* MAT service worker: netwerk eerst, cache als vangnet. Verhoog CACHE bij elke release. */
-var CACHE = 'mat-0.9.4';
-var CORE = ['./', 'index.html', 'manifest.webmanifest?v=0.9.4', 'icons/apple-touch-icon.png?v=0.9.4', 'icons/icon-192.png?v=0.9.4', 'css/app.css?v=0.9.4', 'css/ios27.css?v=0.9.4', 'css/games.css?v=0.9.4', 'css/chat.css?v=0.9.4', 'css/neo.css?v=0.9.4', 'css/chess.css?v=0.9.4', 'css/board2d.css?v=0.9.4', 'js/theme.js?v=0.9.4', 'config.js?v=0.9.4', 'js/version.js?v=0.9.4', 'js/history.js?v=0.9.4', 'js/history-0.9.js?v=0.9.4', 'js/i18n.js?v=0.9.4', 'js/i18n-0.7.js?v=0.9.4', 'js/i18n-0.8.js?v=0.9.4', 'js/i18n-0.9.js?v=0.9.4', 'js/i18n-0.9b.js?v=0.9.4', 'js/i18n-0.9c.js?v=0.9.4', 'js/core.js?v=0.9.4', 'js/rules.js?v=0.9.4', 'js/referee.js?v=0.9.4', 'js/games.js?v=0.9.4', 'js/solo-logic.js?v=0.9.4', 'js/media.js?v=0.9.4', 'js/saves.js?v=0.9.4', 'js/demo-seed.js?v=0.9.4', 'js/engine-lite.js?v=0.9.4', 'js/store.js?v=0.9.4', 'js/store-pb.js?v=0.9.4', 'js/board3d.js?v=0.9.4', 'js/board2d.js?v=0.9.4', 'js/boardview.js?v=0.9.4', 'js/cinematic.js?v=0.9.4', 'js/pages.js?v=0.9.4', 'js/chat.js?v=0.9.4', 'js/games-ui.js?v=0.9.4', 'js/solo-ui.js?v=0.9.4', 'js/solo-ui2.js?v=0.9.4', 'js/admin.js?v=0.9.4', 'js/menu.js?v=0.9.4', 'js/ui27.js?v=0.9.4', 'js/neo.js?v=0.9.4', 'js/pull-refresh.js?v=0.9.4', 'js/app.js?v=0.9.4'];
+var CACHE = 'mat-0.9.5';
+var CORE = ['./', 'index.html', 'manifest.webmanifest?v=0.9.5', 'icons/apple-touch-icon.png?v=0.9.5', 'icons/icon-192.png?v=0.9.5', 'css/app.css?v=0.9.5', 'css/ios27.css?v=0.9.5', 'css/games.css?v=0.9.5', 'css/chat.css?v=0.9.5', 'css/neo.css?v=0.9.5', 'css/chess.css?v=0.9.5', 'css/board2d.css?v=0.9.5', 'js/theme.js?v=0.9.5', 'config.js?v=0.9.5', 'js/version.js?v=0.9.5', 'js/history.js?v=0.9.5', 'js/history-0.9.js?v=0.9.5', 'js/i18n.js?v=0.9.5', 'js/i18n-0.7.js?v=0.9.5', 'js/i18n-0.8.js?v=0.9.5', 'js/i18n-0.9.js?v=0.9.5', 'js/i18n-0.9b.js?v=0.9.5', 'js/i18n-0.9c.js?v=0.9.5', 'js/i18n-0.9d.js?v=0.9.5', 'js/core.js?v=0.9.5', 'js/rules.js?v=0.9.5', 'js/referee.js?v=0.9.5', 'js/games.js?v=0.9.5', 'js/solo-logic.js?v=0.9.5', 'js/media.js?v=0.9.5', 'js/saves.js?v=0.9.5', 'js/demo-seed.js?v=0.9.5', 'js/engine-lite.js?v=0.9.5', 'js/store.js?v=0.9.5', 'js/store-pb.js?v=0.9.5', 'js/board3d.js?v=0.9.5', 'js/board2d.js?v=0.9.5', 'js/boardview.js?v=0.9.5', 'js/cinematic.js?v=0.9.5', 'js/pages.js?v=0.9.5', 'js/chat.js?v=0.9.5', 'js/games-ui.js?v=0.9.5', 'js/solo-ui.js?v=0.9.5', 'js/solo-ui2.js?v=0.9.5', 'js/admin.js?v=0.9.5', 'js/menu.js?v=0.9.5', 'js/ui27.js?v=0.9.5', 'js/neo.js?v=0.9.5', 'js/push.js?v=0.9.5', 'js/pull-refresh.js?v=0.9.5', 'js/app.js?v=0.9.5'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).catch(function () {})); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('message', function (e) { if (e.data === 'skipWaiting') self.skipWaiting(); });
+/* ---------- meldingen (0.9.5) ----------
+   De server stuurt een versleuteld bericht via Apple of Google; de browser ontsleutelt het en geeft het hier af.
+   Elke push MOET een zichtbare melding opleveren: doet een service worker dat niet, dan trekt Safari het abonnement in. */
+/* alleen plekken binnen de app zijn toegestaan (bijvoorbeeld #/chat/abc); al het andere wordt #/home */
+function safePlace(u) { u = String(u || ''); return /^#\/[A-Za-z0-9_\/-]*$/.test(u) ? u : '#/home'; }
+self.addEventListener('push', function (e) {
+  var d = {}, title, opts, jobs;
+  try { d = e.data ? e.data.json() : {}; } catch (x) { try { d = { t: 'MAT', b: e.data.text() }; } catch (y) { d = {}; } }
+  title = String(d.t || 'MAT');
+  opts = { body: String(d.b || ''), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { u: safePlace(d.u) } };
+  if (d.g) { opts.tag = String(d.g); opts.renotify = true; }
+  jobs = [self.registration.showNotification(title, opts)];
+  /* het getal op het icoon van de app (waar het toestel dat toestaat) */
+  try { if (typeof d.n === 'number' && self.navigator && self.navigator.setAppBadge) jobs.push(Promise.resolve(self.navigator.setAppBadge(d.n)).catch(function () {})); } catch (z) {}
+  e.waitUntil(Promise.all(jobs));
+});
+/* een tik op de melding: de app die al open is krijgt de nieuwe plek te zien; staat hij niet open, dan wordt hij gestart */
+self.addEventListener('notificationclick', function (e) {
+  var u = safePlace(e.notification && e.notification.data && e.notification.data.u), target;
+  e.notification.close();
+  try { target = new URL(u, self.registration.scope).href; } catch (x) { target = self.registration.scope; }
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    var i, c;
+    for (i = 0; i < list.length; i++) {
+      c = list[i];
+      if (c && 'focus' in c) { try { c.postMessage({ type: 'nav', url: u }); } catch (y) {} return c.focus(); }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(target);
+  }));
+});
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;

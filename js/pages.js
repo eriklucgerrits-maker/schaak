@@ -104,7 +104,7 @@
       var stt = S().settings ? S().settings() : null;
       if (stt && stt.announcement) h += '<div class="notice" role="note">' + esc(stt.announcement) + '</div>';
       h += '<button type="button" class="btn btn-primary btn-block" data-act="home.new">' + I('swords') + '<span>' + t('home.challenge') + '</span></button>';
-      h += homeContinue(); h += quickChips(); h += (MAT.neo ? MAT.neo.installTip() : '');
+      h += homeContinue(); h += quickChips(); h += (MAT.neo ? MAT.neo.installTip() : ''); h += (MAT.push ? MAT.push.homeTip() : '');
       if (pend.length) {
         h += '<h2 class="h-section">' + t('home.invites') + '</h2><div class="group">';
         pend.forEach(function (g) {
@@ -574,6 +574,7 @@
       h += '<div class="row">' + avatar({ id: 'cpu' }) + '<div class="row-main"><div class="row-title">' + t('profile.cpu') + '</div><div class="row-sub">' + st.cpu.w + '–' + st.cpu.d + '–' + st.cpu.l + ' · ' + t('profile.cpuNote') + '</div></div></div></div>';
       h += '<h2 class="h-section">' + t('profile.lang') + '</h2><div class="segment" role="radiogroup"><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'nl') + '" class="seg' + (MAT.i18n.lang === 'nl' ? ' on' : '') + '" data-act="prof.lang" data-v="nl">Nederlands</button><button type="button" role="radio" aria-checked="' + (MAT.i18n.lang === 'en') + '" class="seg' + (MAT.i18n.lang === 'en' ? ' on' : '') + '" data-act="prof.lang" data-v="en">English</button></div>';
       h += '<div class="group mt"><button type="button" class="row row-btn" data-act="cinematic.settings"><span class="row-main"><span class="row-title">Gevechten en geluid</span><span class="row-sub">Effecten, snelheid en geluid</span></span></button></div>';
+        if (MAT.push && S().mode === 'server') h += '<div class="group mt"><button type="button" class="row row-btn" data-act="push.open"><span class="row-ic">' + MAT.push.icon + '</span><span class="row-main"><span class="row-title">' + t('push.title') + '</span><span class="row-sub">' + t('push.rowSub') + '</span></span>' + I('chevron', 'gc-chev') + '</button></div>';
       if (S().mode === 'server') {
         var gl = ['checkers', 'backgammon'].filter(function (x) { return S().gameOn(x); });
         if (gl.length) { h += '<h2 class="h-section">' + t('profile.games') + '</h2><div class="group">' + gl.map(function (x) { var q = S().stats(me.id, x); return '<div class="row"><span class="row-ic">' + (MAT.boardGames ? MAT.boardGames.icon(x) : '') + '</span><div class="row-main"><div class="row-title">' + esc(t('game.name.' + x)) + '</div><div class="row-sub">' + q.w + '–' + q.d + '–' + q.l + (q.cpu.w + q.cpu.d + q.cpu.l ? ' · ' + t('common.computer') + ' ' + q.cpu.w + '–' + q.cpu.d + '–' + q.cpu.l : '') + '</div></div></div>'; }).join('') + '</div>'; }
@@ -657,7 +658,7 @@
     sh.querySelector('#about-save').onclick = async function () { this.disabled = true; try { await S().profile.setAbout(sh.querySelector('#about-in').value); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.saved')); MAT.render({ keepScroll: true }); } catch (e) { this.disabled = false; MAT.ui.toast(errMsg(e)); } };
   };
   MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
-  MAT.act['prof.logout'] = function () { S().logout(); MAT.go('login'); };
+  MAT.act['prof.logout'] = function () { var go = function () { S().logout(); MAT.go('login'); }; if (MAT.push && MAT.push.beforeLogout) MAT.push.beforeLogout().then(go, go); else go(); };
   MAT.act['prof.reload'] = function () { MAT.fullReload(); };
   MAT.act['prof.privacy'] = function () { MAT.ui.sheet('<h2 class="sheet-title">' + t('profile.privacy') + '</h2><p class="sheet-text">' + t(S().mode === 'demo' ? 'profile.privacyText' : 'profile.privacyServer') + '</p><button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>'); };
   MAT.act['prof.versions'] = function () {
