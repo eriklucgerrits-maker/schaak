@@ -1,14 +1,12 @@
-# HEEO_v0.9.11 - changelog (24 december 2026)
-
-## Nieuw
-- Meer accentkleuren: acht nieuwe (blauw, indigo, turkoois, mint, limoen, oranje, koraal, magenta) en een eigen kleur uit de kleurkiezer. Elke kleur wordt automatisch bijgesteld zodat tekst leesbaar blijft, in Dag en Nacht.
-- Achtergronden voor de app en apart voor de chat: maan, zon, groene weide, winter, zon en strand, woestijn, stad bij nacht, jungle, of een eigen foto. Een schaduwlaag houdt de tekst leesbaar; met een schuifje stel je die bij.
-- Spelmodus: bij een spel alleen het spel tonen (zonder menu, kopbalk, zettenlijst en chat). Knop op het spelscherm en een schakelaar in het profiel; de keuze wordt onthouden.
+# HEEO_v0.9.12 - changelog (24 december 2026)
 
 ## Verbeterd
-- Meldingenblad opnieuw opgebouwd: de eerste keer met een belletje en een grote knop, daarna een nette lijst met echte schakelaars, de stille uren naast elkaar en de toestellen als kaart.
-- Het kaartje "Zet meldingen aan" op Home heeft knoppen die netjes naast elkaar staan.
-- Profiel: nieuw blok Achtergronden.
+- **Statusbalk:** de app (op het beginscherm) loopt nu tot helemaal bovenaan achter de statusbalk; geen zwarte band meer. De vaste kopbalk begint onder de statusbalk en schuift er bij scrollen netjes achter door. In Dag staat er een zachte donkere sluier achter de statusbalk (die is altijd wit).
+- **Rustiger wisselen tussen Home, Spellen en Chat:** alleen nog een korte fade (0,2 s). Geen schuivende pagina en geen aparte beweging per kaart. Met een achtergrond staat het bewegende licht stil en is de vervaging lichter.
+- **Spellen:** de kaarten "Verder waar je was" en de labels "Hervatten" staan er meteen; de rest van het scherm schuift niet meer omlaag.
+- **Chat:** de lijst wordt bij een verversing alleen opnieuw getekend als er echt iets verandert (geen flikkerende foto's).
+- **Foto rechtsboven:** weer een cirkel (52 px) op Home, Spellen en Chat.
+- **Liggend:** een rustige melding met de tip om de schermrotatie-vergrendeling aan te zetten; het menu en andere vaste onderdelen verdwijnen dan.
 
-## Niet in deze versie
-- Agenda, bellen en videobellen.
+## Niet mogelijk
+- Staand vergrendelen vanuit de app: iOS laat dat een webapp niet doen. Gebruik het Bedieningspaneel van de iPhone (Staande-richtingvergrendeling).

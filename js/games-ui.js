@@ -33,17 +33,18 @@
       if (r && r.id && MAT.solo && MAT.solo.ui) return MAT.solo.ui.html(r);
       var me = S().me(), list = S().games.list ? S().games.list() : [], h = '<header class="home-head"><div><p class="eyebrow">' + esc(t('play.sub')) + '</p><h1 class="h-title">' + esc(t('play.title')) + '</h1></div></header>';
       var multi = MULTI.filter(function (g) { return on(g) && (g === 'chess' || server()); });
-      h += '<div class="hub-resume" id="hub-resume"></div><h2 class="h-section">' + esc(t('play.together')) + '</h2><div class="tiles">' + (multi.length ? multi.map(function (g) {
+      var rmap = localSaves();
+      h += '<div class="hub-resume" id="hub-resume">' + resumeHtml(rmap) + '</div><h2 class="h-section">' + esc(t('play.together')) + '</h2><div class="tiles">' + (multi.length ? multi.map(function (g) {
         var n = list.filter(function (x) { return (x.type || 'chess') === g && x.status === 'active'; }).length;
         return '<a class="tile tile-' + g + '" href="#/new/' + g + '">' + icon(g, 'tile-ic') + '<span class="tile-name">' + esc(t('game.name.' + g)) + '</span><span class="tile-sub">' + esc(t('play.sub.' + g)) + '</span>' + (n ? '<span class="tile-badge" aria-label="' + n + '">' + n + '</span>' : '') + '</a>';
       }).join('') : '<p class="fine">' + esc(t('play.none')) + '</p>') + '</div>';
       var solo = SOLO.filter(on);
       h += '<h2 class="h-section">' + esc(t('play.alone')) + '</h2><div class="tiles">' + (solo.length ? solo.map(function (g) {
-        return '<a class="tile tile-' + g + '" data-g="' + g + '" href="#/play/' + g + '">' + icon(g, 'tile-ic') + '<span class="tile-name">' + esc(t('game.name.' + g)) + '</span><span class="tile-sub">' + esc(t('play.sub.' + g)) + '</span><span class="tile-best" data-best="' + g + '"></span></a>';
+        return '<a class="tile tile-' + g + '" data-g="' + g + '" href="#/play/' + g + '">' + icon(g, 'tile-ic') + '<span class="tile-name">' + esc(t('game.name.' + g)) + '</span><span class="tile-sub">' + esc(t('play.sub.' + g)) + '</span><span class="tile-best" data-best="' + g + '"></span>' + resumeBadge(rmap, g) + '</a>';
       }).join('') : '<p class="fine">' + esc(t('play.none')) + '</p>') + '</div>';
       return h;
     },
-    mount: function (root, r) { if (r && r.id && MAT.solo && MAT.solo.ui) MAT.solo.ui.mount(root, r); else { root._h = MAT.routes.play.html({}); fillBest(true); } },
+    mount: function (root, r) { if (r && r.id && MAT.solo && MAT.solo.ui) MAT.solo.ui.mount(root, r); else { root._h = MAT.routes.play.html({}); var hb = root.querySelector('#hub-resume'); if (hb) hb.__h = resumeHtml(localSaves()); fillBest(true); } },
     update: function (r) {
       if (r && r.id) return; var v = document.querySelector('#view .page-play'); if (!v) return;
       var h = MAT.routes.play.html({}); if (h !== v._h) { v._h = h; v.innerHTML = h; } fillBest();
@@ -52,13 +53,20 @@
   };
   function fmtBest(g, mode, v) { if (v == null) return ''; return (g === 'sudoku' || g === 'solitaire') ? t('solo.bestTime', { v: fmtTime(v) }) : t('solo.bestScore', { v: v }); }
   function fmtTime(s) { s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), x = s % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
+  /* 0.9.12: de kaarten "Verder waar je was" en de labels op de tegels worden meteen mee getekend (uit de bewaarde standen op dit toestel). De server mag ze daarna
+     alleen nog bijwerken als er echt iets anders is; zo schuift de rest van het scherm niet meer naar beneden. */
+  function localSaves() { return (MAT.saves && MAT.saves.listLocal) ? MAT.saves.listLocal() : {}; }
+  function resumeHtml(map) {
+    var arr = Object.keys(map).map(function (k) { return map[k]; }).filter(function (x) { return on(x.game); }).sort(function (a, b) { return b.ts - a.ts; });
+    return arr.slice(0, 2).map(function (x) { return '<button type="button" class="hero-card" data-act="home.resume" data-g="' + esc(x.game) + '"><span class="hero-ic">' + icon(x.game) + '</span><span class="hero-t"><small>' + esc(t('home.continue')) + '</small><b>' + esc(t('game.name.' + x.game)) + '</b><span>' + esc(x.sum || '') + '</span></span><span class="hero-go">' + MAT.icon('chevron') + '</span></button>'; }).join('');
+  }
+  function resumeBadge(map, g) { return map[g] ? '<span class="tile-resume">' + esc(t('solo.resumeShort')) + '</span>' : ''; }
   var lastSaves = 0;
   function fillSaves(force) {
     if (!MAT.saves || (!force && Date.now() - lastSaves < 20000)) return; lastSaves = Date.now(); MAT.saves.list().then(function (map) {
       var box = document.getElementById('hub-resume'); if (!box) return;
-      var arr = Object.keys(map).map(function (k) { return map[k]; }).filter(function (x) { return on(x.game); }).sort(function (a, b) { return b.ts - a.ts; });
-      box.innerHTML = arr.slice(0, 2).map(function (x) { return '<button type="button" class="hero-card" data-act="home.resume" data-g="' + esc(x.game) + '"><span class="hero-ic">' + icon(x.game) + '</span><span class="hero-t"><small>' + esc(t('home.continue')) + '</small><b>' + esc(t('game.name.' + x.game)) + '</b><span>' + esc(x.sum || '') + '</span></span><span class="hero-go">' + MAT.icon('chevron') + '</span></button>'; }).join('');
-      document.querySelectorAll('.tile[data-g]').forEach(function (tl) { var s = map[tl.getAttribute('data-g')], old = tl.querySelector('.tile-resume'); if (old) old.remove(); if (s) tl.insertAdjacentHTML('beforeend', '<span class="tile-resume">' + esc(t('solo.resumeShort')) + '</span>'); });
+      var rh = resumeHtml(map); if (box.__h !== rh) { box.__h = rh; box.innerHTML = rh; }
+      document.querySelectorAll('.tile[data-g]').forEach(function (tl) { var g = tl.getAttribute('data-g'), s = map[g], old = tl.querySelector('.tile-resume'); if (s && !old) tl.insertAdjacentHTML('beforeend', resumeBadge(map, g)); else if (!s && old) old.remove(); });
     });
   }
   function fillBest(force) { fillSaves(force);

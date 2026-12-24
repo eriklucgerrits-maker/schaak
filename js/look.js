@@ -153,6 +153,8 @@
   document.addEventListener('heeo-look', function () { apply(); });   /* thema of accent gewijzigd: schaduwlaag opnieuw berekenen */
   if (MAT.onRender) MAT.onRender(function () { syncFocus(); });
 
+  /* 0.9.12: als de app op het beginscherm staat loopt de pagina onder de statusbalk door; dan hebben we in Dag een zachte donkere sluier nodig voor de witte tijd en batterij */
+  try { if (window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) H.classList.add('standalone'); } catch (e) {}
   MAT.look = { apply: apply, choice: choice, name: name, open: open, focusOn: focusOn, setFocus: setFocus, order: ORDER, _scrim: scrim, _alpha: alphaFor, _stats: LUM, _grid: null };
   if (document.body) { apply(); syncFocus(); } else document.addEventListener('DOMContentLoaded', function () { apply(); syncFocus(); });
 })();

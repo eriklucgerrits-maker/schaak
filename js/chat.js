@@ -431,12 +431,13 @@
   MAT.routes.chat = {
     html: function (r) { return r.id ? convShell(r.id) : '<header class="home-head"><div><p class="eyebrow">' + esc(t('chat.sub')) + '</p><h1 class="h-title">' + esc(t('chat.title')) + '</h1></div></header><div id="chat-inbox">' + inboxInner() + '</div>'; },
     mount: function (root, r) {
-      if (!r.id || !api() || !S().user(r.id) || r.id === 'cpu') return;
+      if (!r.id) { var ib = root.querySelector('#chat-inbox'); if (ib) ib.__h = inboxInner(); return; }   /* 0.9.12: onthoud wat er staat, dan hoeft de lijst bij een verversing niet opnieuw getekend te worden */
+      if (!api() || !S().user(r.id) || r.id === 'cpu') return;
       PAGE = createView(root.querySelector('#cv-host'), r.id, { rev: false, inline: false, onStatus: function (u) { var s = document.getElementById('cv-status'); if (s) s.innerHTML = statusLine(u, r.id); } });
       var q = root.querySelector('#cv-q'); if (q) q.addEventListener('input', function () { var n = PAGE.search(q.value); document.getElementById('cv-cnt').textContent = q.value.trim() ? (n ? (PAGE.st.hitIdx + 1) + '/' + n : '0') : ''; });
     },
     update: function (r) {
-      if (r.id) { if (isGid(r.id) && !S().user(r.id)) { MAT.ui.toast(t('chat.g.gone')); MAT.go('chat'); return; } if (PAGE) PAGE.update(); if (isGid(r.id)) { var gu = S().user(r.id), hb = document.querySelector('.cv-who-t b'); if (gu && hb && hb.textContent !== gu.name) hb.textContent = gu.name; } } else { var el = document.getElementById('chat-inbox'); if (el) el.innerHTML = inboxInner(); }
+      if (r.id) { if (isGid(r.id) && !S().user(r.id)) { MAT.ui.toast(t('chat.g.gone')); MAT.go('chat'); return; } if (PAGE) PAGE.update(); if (isGid(r.id)) { var gu = S().user(r.id), hb = document.querySelector('.cv-who-t b'); if (gu && hb && hb.textContent !== gu.name) hb.textContent = gu.name; } } else { var el = document.getElementById('chat-inbox'); if (el) { var ih = inboxInner(); if (el.__h !== ih) { el.__h = ih; el.innerHTML = ih; } } }
     },
     leave: function () { if (PAGE) { PAGE.destroy(); PAGE = null; } }
   };

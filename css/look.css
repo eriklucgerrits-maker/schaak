@@ -110,3 +110,43 @@ html.focus .page-game,html.focus .page-play{min-height:calc(100vh - var(--sa-t,0
 /* kaartje op Home */
 .tip-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .tip-actions .btn{flex:1 1 auto;min-width:112px}
+
+/* =====================================================================================================
+   0.9.12 - rustiger en strakker
+   ===================================================================================================== */
+
+/* ---------- statusbalk: de pagina loopt als app op het beginscherm tot helemaal bovenaan (black-translucent) ---------- */
+/* de vaste kopbalk moet onder de statusbalk beginnen en er bij scrollen netjes achter doorgaan: hij neemt de ruimte van de statusbalk zelf mee */
+.topbar{margin-top:calc(var(--sa-t,0px) * -1);padding-top:calc(var(--sa-t,0px) + 6px)}
+.cv-search{top:calc(var(--sa-t,0px) + 64px)}
+/* een statusbalk is altijd wit; op een lichte pagina (Dag) leest hij dan niet. Een zachte donkere sluier erachter lost dat op. Alleen als app op het beginscherm. */
+html.standalone[data-theme="light"]::after{content:"";position:fixed;left:0;right:0;top:0;height:calc(var(--sa-t,0px) * 1.3);z-index:47;pointer-events:none;background:linear-gradient(rgba(14,13,12,.56),rgba(14,13,12,.34) 55%,rgba(14,13,12,0))}
+#heeo-bg{bottom:0}
+
+/* ---------- overgang tussen pagina's: alleen zacht vervagen. Niets schuift, krimpt of verschijnt per kaart ---------- */
+.page.view-enter{animation:pgFade .2s ease-out both!important}
+@keyframes pgFade{from{opacity:0}to{opacity:1}}
+.view-enter .gcard,.view-enter .tile,.view-enter .row,.view-enter .inbox-row,.view-enter .solo-mode,.view-enter .hero-card{animation:none!important}
+@media (prefers-reduced-motion:reduce){.page.view-enter{animation:none!important}}
+
+/* ---------- met een achtergrond: het bewegende licht staat stil en de vervaging is lichter (dat is veel rustiger en minder zwaar voor de telefoon) ---------- */
+html.has-bg body::before{animation:none!important}
+html.has-bg{--blur:saturate(150%) blur(12px)}
+@media (prefers-reduced-transparency:reduce){html.has-bg{--blur:none}}
+
+/* ---------- je foto rechtsboven: een cirkel ---------- */
+.me-chip{box-sizing:border-box;width:52px;height:52px;min-height:52px;padding:0;gap:0;border-radius:50%;justify-content:center;align-items:center}
+.me-chip .av{width:44px;height:44px;margin:0}
+
+/* ---------- liggend: HEEO werkt staand. Alles wat vastzit verdwijnt en er staat een rustige melding ---------- */
+#rotate-note .rn{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:440px;text-align:center;color:var(--text)}
+#rotate-note .rn-ic{width:56px;height:56px;color:var(--amber2);margin-bottom:4px}
+#rotate-note b{font-size:20px;font-weight:750;letter-spacing:-.01em}
+#rotate-note span{font-size:14px;line-height:1.4;color:var(--muted)}
+#rotate-note [lang]{display:block}
+#rotate-note [lang="en"]{display:none}
+html[lang="en"] #rotate-note [lang="nl"]{display:none}
+html[lang="en"] #rotate-note [lang="en"]{display:block}
+@media (orientation:landscape) and (max-height:500px){
+  #mat-bottom-nav,#mat-nav-version,#focus-btn,.focus-btn,.undo-bar,#net-bar,#update-bar,#toast-host,#sheet-host,#mat-pull{display:none!important}
+}

@@ -29,8 +29,13 @@
   }
   function del(g) { clearTimeout(timers[g]); delete pendingSrv[g]; try { localStorage.removeItem(key(g)); } catch (e) {} var s = srv(); return s ? s.del(g).catch(function () {}) : Promise.resolve(); }
   /* overzicht van alle bewaarde spellen (lokaal + server) */
-  function list() {
+  /* 0.9.12: de lokale lijst is meteen beschikbaar (geen wachttijd op de server), zodat het spellenscherm in een keer goed wordt getekend */
+  function listLocal() {
     var out = {}; ['sudoku', 'solitaire', 'tetris', 'snake'].forEach(function (g) { var l = rd(g); if (l) out[g] = { game: g, mode: l.mode, sum: l.sum, ts: l.ts }; });
+    return out;
+  }
+  function list() {
+    var out = listLocal();
     var s = srv(); if (!s) return Promise.resolve(out);
     return Promise.race([s.list().catch(function () { return []; }), new Promise(function (r) { setTimeout(function () { r([]); }, 1500); })]).then(function (arr) {
       (arr || []).forEach(function (x) { if (!out[x.game] || x.ts > out[x.game].ts) out[x.game] = x; }); return out;
@@ -41,6 +46,6 @@
   /* laatste spel of partij onthouden */
   function lkey() { return 'mat.last.' + uid(); }
   var last = { set: function (o) { o.ts = Date.now(); try { localStorage.setItem(lkey(), JSON.stringify(o)); } catch (e) {} }, get: function () { try { return JSON.parse(localStorage.getItem(lkey()) || 'null'); } catch (e) { return null; } } };
-  MAT.saves = { put: put, get: get, del: del, list: list, flush: flush, local: rd };
+  MAT.saves = { put: put, get: get, del: del, list: list, listLocal: listLocal, flush: flush, local: rd };
   MAT.last = last;
 })();
