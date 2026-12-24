@@ -1,0 +1,45 @@
+/* HEEO 0.9.10 - veegbare spelkaarten, de ongedaan-maken-balk en de codekiezer. Komt na family.css. */
+
+/* ---------- veegbare kaart ---------- */
+.swp{position:relative;border-radius:var(--r-lg,30px);-webkit-tap-highlight-color:transparent}
+.swp-front{position:relative;z-index:1;touch-action:pan-y;will-change:transform;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.swp-front .gcard,.swp-front a,.swp-front img{-webkit-touch-callout:none;-webkit-user-drag:none;user-drag:none}
+.swp-acts{position:absolute;z-index:0;top:0;bottom:0;right:0;width:0;display:flex;align-items:stretch;justify-content:flex-end;gap:8px;padding-left:8px;overflow:hidden;visibility:hidden;border-radius:var(--r-lg,30px)}
+.swp.open .swp-acts,.swp.drag .swp-acts,.swp.peek .swp-acts,.swp.armed .swp-acts{visibility:visible}
+.swp-btn{flex:0 0 auto;width:84px;min-height:44px;border-radius:var(--r-lg,30px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0 6px;font-size:13px;font-weight:750;letter-spacing:-.005em;color:#fff;line-height:1.1;text-align:center;transition:flex .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1),opacity .18s ease,margin .28s cubic-bezier(.2,.8,.2,1),transform .2s cubic-bezier(.34,1.56,.64,1)}
+.swp-btn:active{transform:scale(.96)}
+.swp-btn .ic{width:24px;height:24px;flex:none}
+.swp-btn span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swp-draw{background:linear-gradient(160deg,color-mix(in srgb,var(--amber,#e0a14c) 88%,#fff),var(--amber,#e0a14c));color:var(--amber-ink,#1d1306);box-shadow:0 6px 18px var(--glow1,rgba(224,161,76,.25))}
+.swp-resign,.swp-end{background:linear-gradient(160deg,#ff6e64,#e2362c);box-shadow:0 6px 18px rgba(226,54,44,.3)}
+/* doorvegen: de laatste knop neemt alle ruimte in, de andere schuiven weg */
+.swp.armed .swp-btn:not(:last-child){flex:0 0 0;width:0;opacity:0;padding:0;margin-left:-8px;overflow:hidden}
+.swp.armed .swp-btn:last-child{flex:1 1 auto;width:auto}
+.swp.armed .swp-btn:last-child .ic{transform:scale(1.18);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.swp-pop{animation:swpPop .45s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes swpPop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.swp-pop{animation:none}.swp-btn,.swp-front{transition:none!important}}
+
+/* ---------- ongedaan maken ---------- */
+.undo-bar{position:fixed;left:50%;bottom:calc(var(--sa-b,0px) + 96px);z-index:70;width:min(calc(100vw - 28px),440px);display:flex;align-items:center;gap:10px;padding:12px 8px 16px 18px;border-radius:22px;background:var(--bg2,#17171a);color:var(--text,#f5f2ec);border:1px solid var(--line2,rgba(255,255,255,.17));box-shadow:0 18px 44px rgba(0,0,0,.45);transform:translate(-50%,28px);opacity:0;transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .24s ease;overflow:hidden}
+.undo-bar.in{transform:translate(-50%,0);opacity:1}
+.undo-t{flex:1;min-width:0;font-size:14.5px;font-weight:600;line-height:1.3}
+.undo-btn{flex:none;min-height:44px;padding:0 14px;border-radius:999px;font-weight:750;font-size:14px;color:var(--amber2,#f2c07a)}
+.undo-btn:active{background:var(--amber-soft,rgba(224,161,76,.17))}
+.undo-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--amber,#e0a14c);transform-origin:left center;animation-name:undoProg;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes undoProg{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.undo-bar{transition:none}}
+
+/* ---------- eigen code kiezen ---------- */
+/* heel kleine schermen (iPhone SE van de eerste generatie, 568 hoog): toetsen iets kleiner (nog steeds 52 px) en de uitleg weg, zodat alles zonder scrollen past */
+.pin-sheet{display:flex;flex-direction:column;align-items:center;width:100%}
+.pin-sheet .ps-intro{margin:0 0 6px;max-width:30ch}
+.ps-step{font-weight:750;font-size:17px;margin:8px 0 2px;text-align:center}
+.pin-sheet .pin-msg{min-height:20px;margin:0 0 10px;font-size:14px;color:var(--muted,#a8a398);text-align:center}
+.pin-sheet .pin-msg.err{color:var(--danger,#ff6b61)}
+.pin-sheet .pin-dots{margin:0 0 18px}
+.pin-sheet .ps-skip{margin-top:14px}
+@media (max-height:720px){.pin-sheet .keypad{grid-template-columns:repeat(3,60px);gap:8px 20px}.pin-sheet .key{width:60px;height:60px;font-size:24px}.pin-sheet .pin-dots{margin-bottom:12px}.pin-sheet .ps-skip{margin-top:8px}}
+@media (max-height:600px){.pin-sheet .keypad{grid-template-columns:repeat(3,52px);gap:6px 18px}.pin-sheet .key{width:52px;height:52px;font-size:22px}.pin-sheet .ps-intro{display:none}.pin-sheet .ps-step{margin-top:2px}.pin-sheet .pin-dots{margin-bottom:8px}.pin-sheet .pin-msg{margin-bottom:6px;min-height:18px}}
+.code-big{display:flex;justify-content:center;gap:10px;margin:8px 0 14px}
+.code-big b{width:54px;height:68px;border-radius:16px;display:grid;place-items:center;font:800 32px ui-monospace,"SF Mono",Menlo,monospace;background:var(--card2,rgba(255,255,255,.1));border:1px solid var(--line2,rgba(255,255,255,.17));letter-spacing:-.03em}

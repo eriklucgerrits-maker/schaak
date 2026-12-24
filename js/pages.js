@@ -74,7 +74,11 @@
   async function pinTry() {
     var uid = LOGIN.uid, pin = LOGIN.pin; if (!uid || LOGIN.busy) return; LOGIN.busy = true;
     var msg = document.getElementById('pin-msg'), dots = document.getElementById('pin-dots');
-    try { await S().login(uid, pin); try { localStorage.setItem('mat.last.user', uid); } catch (e) {} MAT.go('home'); }
+    try {
+      var lu = await S().login(uid, pin); try { localStorage.setItem('mat.last.user', uid); } catch (e) {} MAT.go('home');
+      /* een code die de beheerder heeft gemaakt is tijdelijk: meteen de kans om een eigen code te kiezen (of later) */
+      if (lu && lu.mustChoose && S().pin) setTimeout(function () { pinSheet({ mode: 'first', old: pin }); }, 450);
+    }
     catch (e) {
       if (msg) { msg.textContent = e.code === 'locked' ? t('login.locked', { s: e.seconds }) : e.code === 'network' ? t('err.network') : t('login.wrong'); msg.classList.add('err'); }
       if (dots) { dots.classList.add('shake'); setTimeout(function () { dots.classList.remove('shake'); }, 450); }
@@ -127,6 +131,66 @@
      De pagina bestaat uit vaste blokken (data-sec). Bij een verversing wordt een blok alleen vervangen als de inhoud echt anders is;
      daardoor blijven scrollen en animaties staan en "springt" er niets meer terug. */
   var HOME_LAST = {};
+  /* ----- veeg een spelkaart naar links voor opties (remise, opgeven, beeindigen); helemaal doorvegen = de laatste optie (0.9.10) ----- */
+  var PEND = {}, UNDO_MS = 5000, UNDO_EL = null, RESTORED = {}, HOMEW = null, HOMEV = null;
+  function swpActions(g, me) {
+    var cpu = oppOf(g, me) === 'cpu', ty = gtype(g), out = [], canEnd = !!(S().games && typeof S().games.end === 'function');
+    /* remise: schaken (ook tegen de computer, die beslist zelf) en dammen tegen een speler; backgammon kent geen remise */
+    if (ty === 'chess' || (ty === 'checkers' && !cpu)) out.push({ id: 'draw', label: t('swp.draw'), icon: I('half') });
+    if (cpu && canEnd) out.push({ id: 'end', label: t('swp.end'), icon: I('x') });
+    else out.push({ id: 'resign', label: t('swp.resign'), icon: I('flag') });
+    return out;
+  }
+  function swpCard(g, me) {
+    var opp = S().user(oppOf(g, me)) || { id: '?', name: '?' }, name = opp.id === 'cpu' ? t('common.computer') : opp.name;
+    return '<div class="swp' + (RESTORED[g.id] ? ' swp-pop' : '') + '" data-g="' + esc(g.id) + '" role="group" aria-label="' + esc(t('swp.aria', { name: name })) + '"><div class="swp-acts" aria-hidden="true">' +
+      swpActions(g, me).map(function (a) { return '<button type="button" class="swp-btn swp-' + a.id + '" data-a="' + a.id + '" tabindex="-1">' + a.icon + '<span>' + esc(a.label) + '</span></button>'; }).join('') +
+      '</div><div class="swp-front">' + gameCard(g, me) + '</div></div>';
+  }
+  function refreshHome() { if (document.body.dataset.route === 'home' && MAT.routes.home.update) MAT.routes.home.update(); }
+  function undoText(p) { return p.human ? t('swp.undoHuman', { name: p.name }) : t('swp.undoCpu'); }
+  function hideUndo(now) {
+    if (!UNDO_EL) return; var el = UNDO_EL; UNDO_EL = null; el.classList.remove('in');
+    if (now) { if (el.parentNode) el.parentNode.removeChild(el); } else setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 320);
+  }
+  function showUndo(gid) {
+    hideUndo(true); var p = PEND[gid]; if (!p) return;
+    var el = document.createElement('div'); el.className = 'undo-bar'; el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="undo-t">' + esc(undoText(p)) + '</span><button type="button" class="undo-btn">' + esc(t('swp.undo')) + '</button><i class="undo-prog" style="animation-duration:' + UNDO_MS + 'ms"></i>';
+    el.querySelector('.undo-btn').addEventListener('click', function () { undoPending(gid); });
+    document.body.appendChild(el); UNDO_EL = el; requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
+  }
+  function undoPending(gid) {
+    var p = PEND[gid]; if (!p || p.running) return;
+    clearTimeout(p.timer); delete PEND[gid]; RESTORED[gid] = 1; hideUndo(); refreshHome(); setTimeout(function () { RESTORED = {}; }, 700);
+  }
+  function runPending(gid) {
+    var p = PEND[gid]; if (!p || p.running) return; p.running = true; clearTimeout(p.timer); hideUndo();
+    var useEnd = p.kind === 'end' && S().games && typeof S().games.end === 'function';
+    Promise.resolve().then(function () { return useEnd ? S().games.end(gid) : S().games.resign(gid); })
+      .then(function () { delete PEND[gid]; refreshHome(); }, function (e) { delete PEND[gid]; MAT.ui.toast(errMsg(e)); refreshHome(); });
+  }
+  function flushPending() { Object.keys(PEND).forEach(function (id) { runPending(id); }); }
+  function swpCommit(item, kind) {
+    var gid = item.getAttribute('data-g'), g = S().games.get(gid), me = S().me(); if (!g || !me) return;
+    flushPending();   /* een eerdere, nog niet uitgevoerde beeindiging gaat nu meteen door: er staat altijd maar een ongedaan-maken-balk */
+    var opp = S().user(oppOf(g, me.id)) || { id: '?', name: '?' };
+    PEND[gid] = { kind: kind, human: opp.id !== 'cpu', name: opp.name, timer: setTimeout(function () { runPending(gid); }, UNDO_MS) };
+    showUndo(gid);
+    MAT.swipe.collapse(item, function () { refreshHome(); });
+  }
+  async function swpDraw(gid) {
+    var g = S().games.get(gid), me = S().me(); if (!g || !me) return; var opp = S().user(oppOf(g, me.id)) || { name: '?' };
+    try {
+      var r = await S().games.offerDraw(gid);
+      if (r.cpu) MAT.ui.toast(r.accepted ? t('game.cpuAccepts') : t('game.cpuDeclines')); else MAT.ui.toast(t('game.drawSent', { name: opp.name }));
+    } catch (e) {
+      if (e.code === 'draw_cooldown') MAT.ui.toast(t('game.drawCooldown', { n: e.left }));
+      else if (e.code === 'draw_open') MAT.ui.toast(t('game.drawOpen'));
+      else if (e.code === 'draw_incoming') MAT.go('game/' + gid);    /* de ander heeft remise voorgesteld: in de partij kun je antwoorden */
+      else MAT.ui.toast(errMsg(e));
+    }
+  }
   function seenShort(u) {
     if (u.online) return '<span class="fh-on">' + esc(t('chat.online')) + '</span>';
     var sn = u.seen || 0; if (!sn) return '';
@@ -147,7 +211,7 @@
   }
   function homeSections() {
     var me = S().me(), list = S().games.list(), out = [];
-    var active = list.filter(function (g) { return g.status === 'active'; });
+    var active = list.filter(function (g) { return g.status === 'active' && !PEND[g.id]; });   /* een partij die je net hebt beeindigd is weg, ook al wacht de server nog */
     var mineTurn = function (g) { return turnOf(g) === myColor(g, me.id); };
     active.sort(function (a, b) { return (mineTurn(a) ? 0 : 1) - (mineTurn(b) ? 0 : 1) || b.updated - a.updated; });
     var pend = list.filter(function (g) { return g.status === 'pending'; });
@@ -161,18 +225,12 @@
     var stt = S().settings ? S().settings() : null;
     sec('notice', stt && stt.announcement ? '<div class="notice" role="note">' + esc(stt.announcement) + '</div>' : '');
     sec('tips', (MAT.neo ? MAT.neo.installTip() : '') + (MAT.push ? MAT.push.homeTip() : ''));
-    /* het gezin */
-    var fam = S().users().slice().sort(function (a, b) { return (a.id === me.id ? -1 : 0) - (b.id === me.id ? -1 : 0) || (b.online ? 1 : 0) - (a.online ? 1 : 0) || String(a.name).localeCompare(String(b.name)); });
-    sec('family', fam.length > 1 ? '<h2 class="h-section">' + esc(t('home.family')) + '</h2><div class="fh-family">' + fam.map(function (u) {
-      var href = u.id === me.id ? '#/profile' : (S().chat ? '#/chat/' + esc(u.id) : '#/home');
-      return '<a class="fh-member" href="' + href + '">' + avatar(u.id === me.id ? Object.assign({}, u, { online: false }) : u, 'av-lg') + '<b>' + esc(u.id === me.id ? t('common.you') : u.name) + '</b><small>' + (u.id === me.id ? '' : seenShort(u)) + '</small></a>';
-    }).join('') + '</div>' : '');
     /* voor jou: uitdagingen en partijen waar je aan zet bent */
     var h = '';
     if (inc.length || mine.length) {
       h += '<h2 class="h-section">' + esc(t('home.foryou')) + ' <span class="badge" aria-label="' + esc(t('home.yourTurn')) + '">' + (inc.length + mine.length) + '</span></h2>';
       if (inc.length) h += '<div class="group">' + inc.map(function (g) { return inviteRow(g, me, true); }).join('') + '</div>';
-      if (mine.length) h += '<div class="cards">' + mine.map(function (g) { return gameCard(g, me.id); }).join('') + '</div>';
+      if (mine.length) h += '<div class="cards">' + mine.map(function (g) { return swpCard(g, me.id); }).join('') + '</div>';
     }
     sec('todo', h);
     /* laatste chats */
@@ -196,7 +254,7 @@
     if (rest.length || sent.length || hero) {
       h += '<h2 class="h-section">' + esc(t('home.games')) + '</h2>' + hero;
       if (sent.length) h += '<div class="group">' + sent.map(function (g) { return inviteRow(g, me, false); }).join('') + '</div>';
-      if (rest.length) h += '<div class="cards">' + rest.map(function (g) { return gameCard(g, me.id); }).join('') + '</div>';
+      if (rest.length) h += '<div class="cards">' + rest.map(function (g) { return swpCard(g, me.id); }).join('') + '</div>';
     } else if (!mine.length && !inc.length) h = '<h2 class="h-section">' + esc(t('home.games')) + '</h2><div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
     sec('running', h);
     /* speel iets */
@@ -221,6 +279,16 @@
   function homeHtml() { HOME_LAST = {}; return homeSections().map(function (x) { HOME_LAST[x[0]] = x[1]; return '<div class="fh-sec" data-sec="' + x[0] + '">' + x[1] + '</div>'; }).join(''); }
   MAT.routes.home = {
     html: function () { return homeHtml(); },
+    mount: function (root) {
+      if (MAT.swipe) HOMEW = MAT.swipe.attach(root, { item: '.swp', hint: true, onAction: function (item, id) { if (id === 'draw') swpDraw(item.getAttribute('data-g')); }, onCommit: function (item, id) { swpCommit(item, id); } });
+      HOMEV = function () { if (document.visibilityState === 'hidden') flushPending(); };
+      document.addEventListener('visibilitychange', HOMEV); window.addEventListener('pagehide', flushPending);
+    },
+    leave: function () {
+      if (HOMEW) { HOMEW.destroy(); HOMEW = null; }
+      if (HOMEV) { document.removeEventListener('visibilitychange', HOMEV); window.removeEventListener('pagehide', flushPending); HOMEV = null; }
+      flushPending(); hideUndo(true);   /* verlaat je Home binnen de 5 seconden, dan gaat de beeindiging meteen door */
+    },
     update: function () {
       var root = document.querySelector('.page-home'); if (!root) return;
       var secs = homeSections(), miss = secs.some(function (x) { return !root.querySelector('[data-sec="' + x[0] + '"]'); });
@@ -661,6 +729,7 @@
 
   /* ================= PROFIEL (0.9.9): alles wat bij elkaar hoort bij elkaar =================
      Bovenaan jij (tik op je foto om hem te wijzigen), daaronder Uiterlijk, Schaken en spellen, Meldingen, Over HEEO en Uitloggen. */
+  var LOCK_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.1"/></svg>';
   var CAM_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>';
   function seg2(act, opts, cur) {
     return '<div class="segment" role="radiogroup">' + opts.map(function (o) { var on = o[0] === cur; return '<button type="button" role="radio" aria-checked="' + on + '" class="seg' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
@@ -684,10 +753,11 @@
         navRow('prof.design', I('crown'), t('profile.design'), t('profile.designSub')) + navRow('cinematic.settings', I('swords'), t('profile.fights'), t('profile.fightsSub')) + '</div>';
       /* meldingen */
       if (MAT.push && server) h += '<h2 class="h-section">' + t('push.title') + '</h2><div class="group">' + navRow('push.open', MAT.push.icon, t('push.title'), t('push.rowSub')) + '</div>';
+      /* account: je eigen code en uitloggen bij elkaar */
+      h += '<h2 class="h-section">' + t('profile.sec.account') + '</h2><div class="group">' + (server && S().pin ? navRow('code.change', LOCK_SVG, t('code.change'), t('code.changeSub')) : '') + '<button type="button" class="row row-btn danger" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
       /* over HEEO */
       h += '<h2 class="h-section">' + t('profile.sec.about') + '</h2><div class="group">' +
         navRow('prof.privacy', I('shield'), t('profile.privacy'), '') + navRow('prof.versions', I('info'), t('profile.versions'), '') + navRow('prof.reload', I('refresh'), t('profile.reload'), '', '') + '</div>';
-      h += '<div class="group mt"><button type="button" class="row row-btn danger" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
       /* beheer */
       if (me.role === 'admin' && server) h += '<h2 class="h-section">' + t('admin.title') + '</h2><div class="group"><a class="row row-btn" href="#/admin"><span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('admin.open') + '</span><span class="row-sub">' + t('admin.openSub') + '</span></span>' + I('chevron', 'gc-chev') + '</a></div>';
       if (me.role === 'admin' && S().mode === 'demo') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
@@ -762,6 +832,62 @@
     sh.querySelector('#about-save').onclick = async function () { this.disabled = true; try { await S().profile.setAbout(sh.querySelector('#about-in').value); MAT.ui.closeSheet(true); MAT.ui.toast(t('adm.saved')); MAT.render({ keepScroll: true }); } catch (e) { this.disabled = false; MAT.ui.toast(errMsg(e)); } };
   };
   MAT.act['prof.lang'] = function (el) { MAT.i18n.setLang(el.getAttribute('data-v')); MAT.render({ keepScroll: true }); };
+  /* ================= EIGEN CODE KIEZEN OF WIJZIGEN (0.9.10) =================
+     Twee manieren: na het eerste inloggen met een code van de beheerder ("first": de oude code is al bekend, je kiest alleen de nieuwe) en via het profiel
+     ("change": eerst je huidige code, dan een nieuwe, dan nog eens). */
+  function weakPinC(p) {
+    var i, same = true, up = true, down = true, d; p = String(p);
+    for (i = 1; i < 4; i++) { d = +p.charAt(i) - +p.charAt(i - 1); if (d !== 0) same = false; if (d !== 1) up = false; if (d !== -1) down = false; }
+    return same || up || down || p.slice(0, 2) === p.slice(2) || p === '2580' || p === '1357' || p === '2468';
+  }
+  function pinSheet(opt) {
+    opt = opt || {}; var first = opt.mode === 'first', steps = opt.old ? ['new', 'again'] : ['old', 'new', 'again'], si = 0, vals = { old: opt.old || '', nw: '' }, cur = '', busy = false;
+    var keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" class="key" data-k="' + n + '">' + n + '</button>'; }).join('');
+    var sh = MAT.ui.sheet('<div class="pin pin-sheet"><h2 class="sheet-title center">' + esc(t(first ? 'code.welcome' : 'code.change')) + '</h2>' + (first ? '<p class="sheet-text center ps-intro">' + esc(t('code.welcomeText')) + '</p>' : '') +
+      '<p class="ps-step" id="ps-step"></p><p class="pin-msg" id="ps-msg" role="status" aria-live="polite"></p><div class="pin-dots" id="ps-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="keypad">' + keys + '<span></span><button type="button" class="key" data-k="0">0</button><button type="button" class="key key-del" data-k="del" aria-label="' + esc(t('common.erase')) + '">' + I('del') + '</button></div>' +
+      '<button type="button" class="btn btn-ghost btn-block ps-skip" data-act="code.later">' + esc(t(first ? 'code.later' : 'common.cancel')) + '</button></div>', { noFocus: true });
+    var dots = sh.querySelectorAll('#ps-dots i'), msg = sh.querySelector('#ps-msg'), stepEl = sh.querySelector('#ps-step');
+    function paint() { dots.forEach(function (d, i) { d.classList.toggle('on', i < cur.length); }); stepEl.textContent = t('code.step.' + steps[si]); }
+    function say(k, p, err) { msg.textContent = k ? t(k, p) : ''; msg.classList.toggle('err', !!err); }
+    function shake() { var d = sh.querySelector('#ps-dots'); if (!d) return; d.classList.add('shake'); setTimeout(function () { d.classList.remove('shake'); }, 450); }
+    function go(step, key, err) { si = steps.indexOf(step); cur = ''; paint(); say(key, null, err); if (err) shake(); }
+    async function submit() {
+      busy = true; say('code.saving');
+      try {
+        await S().pin.change(vals.old, vals.nw); MAT.ui.closeSheet(true); MAT.ui.toast(t('code.done'));
+      } catch (e) {
+        busy = false;
+        if (e.code === 'wrong_pin') go(steps.indexOf('old') >= 0 ? 'old' : 'new', 'code.wrong', true);
+        else if (e.code === 'locked') { go(steps[0], null); say('code.locked', { s: e.seconds }, true); shake(); }
+        else if (e.code === 'weak_pin') go('new', 'code.weak', true);
+        else if (e.code === 'same_pin') go('new', 'code.same', true);
+        else if (e.code === 'network') go('again', 'err.network', true);
+        else go('new', 'code.error', true);
+        return;
+      }
+      busy = false;
+    }
+    function done4() {
+      var step = steps[si];
+      if (step === 'old') { vals.old = cur; go('new'); }
+      else if (step === 'new') {
+        if (weakPinC(cur)) { go('new', 'code.weak', true); return; }
+        if (vals.old && cur === vals.old) { go('new', 'code.same', true); return; }
+        vals.nw = cur; go('again');
+      } else { if (cur !== vals.nw) { go('new', 'code.mismatch', true); return; } submit(); }
+    }
+    function press(k) {
+      if (busy || !document.body.contains(sh)) return;
+      if (k === 'del') cur = cur.slice(0, -1); else if (cur.length < 4) cur += k;
+      say(''); paint(); if (cur.length === 4) setTimeout(done4, 120);
+    }
+    sh.querySelectorAll('.key').forEach(function (b) { b.addEventListener('click', function () { press(b.getAttribute('data-k')); }); });
+    var kb = function (e) { if (!document.body.contains(sh)) { document.removeEventListener('keydown', kb); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key >= '0' && e.key <= '9' && e.key.length === 1) press(e.key); else if (e.key === 'Backspace') press('del'); };
+    document.addEventListener('keydown', kb); paint();
+  }
+  MAT.act['code.change'] = function () { if (S().pin) pinSheet({ mode: 'change' }); };
+  MAT.act['code.later'] = function () { MAT.ui.closeSheet(); };
   MAT.act['prof.logout'] = function () { var go = function () { S().logout(); MAT.go('login'); }; if (MAT.push && MAT.push.beforeLogout) MAT.push.beforeLogout().then(go, go); else go(); };
   MAT.act['prof.reload'] = function () { MAT.fullReload(); };
   MAT.act['prof.privacy'] = function () { MAT.ui.sheet('<h2 class="sheet-title">' + t('profile.privacy') + '</h2><p class="sheet-text">' + t(S().mode === 'demo' ? 'profile.privacyText' : 'profile.privacyServer') + '</p><button type="button" class="btn btn-ghost btn-block" data-act="ui.closeSheet">' + t('common.close') + '</button>'); };

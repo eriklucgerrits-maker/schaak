@@ -173,7 +173,7 @@
       var d = await call('login', { uid: uid, pin: String(pin) });
       set(TK, d.token); set(UK, d.user.id);
       resetChat(); loadRead(); await sync(); emit({ type: 'auth' });
-      return d.user;
+      return Object.assign({}, d.user, { mustChoose: !!d.choose });   /* 0.9.10: de beheerder heeft een tijdelijke code gemaakt */
     },
     logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.groups = []; cache.avatars = readLoginAv(); avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); loadLoginAvatars(); },
     games: {
@@ -191,7 +191,9 @@
       answerTakeback: async function (id, accept) { var d = await call('takeback_answer', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
       /* tijd per zet, uitgerekend met de klok van de server: { tpm, turn, deadline, left } of null */
       clock: function (g) { return F.clock(g, Date.now() + skew); },
-      resign: async function (id) { var d = await call('resign', { id: id }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); }
+      resign: async function (id) { var d = await call('resign', { id: id }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      /* 0.9.10: een partij tegen de computer beeindigen (zonder verliezer) */
+      end: async function (id) { var d = await call('game_end', { id: id }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); }
     },
     moves: {
       submit: async function (id, uci, ply, asCpu) {
@@ -223,6 +225,7 @@
       resetScores: async function (game, user) { return call('admin_scores_reset', { game: game || '', user: user || '' }); },
       deleteMessage: async function (id) { return call('admin_chat_delete', { id: id }); },
       stats: async function () { return call('admin_stats'); },
+      resetPin: async function (id) { return call('admin_reset_pin', { id: id }); },
       purgePhotos: async function (days) { return call('admin_media_purge', { days: days }); }
     },
     chat: {
@@ -301,6 +304,10 @@
       emit({ type: 'local' }); sync();
       return r;
     } },
+    /* 0.9.10: je eigen code kiezen of wijzigen; de server geeft een verse inlogsleutel terug (een nieuwe code kan de oude ongeldig maken) */
+    pin: {
+      change: async function (oldPin, newPin) { var d = await call('pin_change', { old: String(oldPin), 'new': String(newPin) }); if (d && d.token) set(TK, d.token); return d; }
+    },
     /* 0.9.5 meldingen */
     push: {
       key: async function () { return call('push_key'); },

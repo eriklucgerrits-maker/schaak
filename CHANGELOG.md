@@ -1,17 +1,13 @@
-# HEEO_v0.9.9 - changelog (24 december 2026)
+# HEEO_v0.9.10 - changelog (24 december 2026)
 
 ## Nieuw
-- Inloggen: kies je naam (met profielfoto) en tik je code op hetzelfde scherm. Tagline "van ons". De laatste speler staat al gekozen.
-- Home is een gezinsoverzicht: het gezin (wie is online), Voor jou, laatste chats, lopende spellen, Speel iets en net gespeeld.
-- Profiel opnieuw ingedeeld: tik op je foto om hem te wijzigen.
-- Alle teksten samengevoegd in i18n-base.js; nieuwe teksten in i18n-0.9f.js.
-- Service worker: vaste bestanden komen uit de cache (snelle start, werkt offline).
+- Eigen code kiezen: na het eerste inloggen met een code van de beheerder, en via Profiel > Account > Code wijzigen.
+- Beheerder: "Nieuwe code maken" met Delen en Kopieer.
+- Veeg een spelkaart op Home naar links voor Remise, Opgeven of Beeindigen. Helemaal doorvegen beeindigt het spel, met 5 seconden om het ongedaan te maken.
 
-## Verwijderd
-- Rating en ranglijst, overal. Solo-scores tonen alleen jouw eigen records.
-
-## Opgelost
-- Home en de zettenlijst bij het schaken haperen niet meer.
+## Veranderd
+- Het gezin is van Home gehaald.
+- Profiel: Code wijzigen en Uitloggen staan samen in een blok "Account".
 
 ## Niet in deze versie
-- Agenda, bellen en videobellen.
+- Accentkleuren, achtergronden, spelmodus, uitlijning van het meldingenblad (volgen na de stijlbladen), agenda, bellen.

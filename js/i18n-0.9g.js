@@ -1,0 +1,47 @@
+/* Teksten voor 0.9.10: eigen code kiezen, nieuwe code door de beheerder en veegbare spelkaarten. Laadt na i18n-0.9f.js. Alleen ASCII: speciale tekens staan als \u-code. */
+(function () {
+  'use strict';
+  if (!window.MAT || !MAT.i18n || !MAT.i18n.addRows) return;
+  MAT.i18n.addRows([
+    ["code.change", "Code wijzigen", "Change code"],
+    ["code.changeSub", "Kies je eigen code van 4 cijfers", "Choose your own 4-digit code"],
+    ["code.welcome", "Welkom bij HEEO", "Welcome to HEEO"],
+    ["code.welcomeText", "Je hebt een tijdelijke code gekregen. Kies nu je eigen code van 4 cijfers, die alleen jij kent.", "You were given a temporary code. Choose your own 4-digit code now, one that only you know."],
+    ["code.later", "Later", "Later"],
+    ["code.step.old", "Voer je huidige code in", "Enter your current code"],
+    ["code.step.new", "Kies een nieuwe code", "Choose a new code"],
+    ["code.step.again", "Herhaal je nieuwe code", "Repeat your new code"],
+    ["code.mismatch", "De twee codes zijn niet gelijk. Kies opnieuw.", "The two codes do not match. Choose again."],
+    ["code.weak", "Kies een code die niet te makkelijk te raden is (niet 1234 of 1111).", "Choose a code that is not too easy to guess (not 1234 or 1111)."],
+    ["code.same", "Kies een andere code dan je huidige.", "Choose a different code than your current one."],
+    ["code.wrong", "Je huidige code klopt niet.", "Your current code is not correct."],
+    ["code.locked", "Te vaak geprobeerd. Wacht {s} seconden.", "Too many attempts. Wait {s} seconds."],
+    ["code.saving", "Even geduld\u2026", "One moment\u2026"],
+    ["code.done", "Je nieuwe code is ingesteld", "Your new code is set"],
+    ["code.error", "Er ging iets mis. Probeer het later opnieuw.", "Something went wrong. Please try again later."],
+    ["profile.sec.account", "Account", "Account"],
+    ["adm.newCode", "Nieuwe code maken", "Make a new code"],
+    ["adm.newCodeQ", "Een nieuwe code voor {name} maken? De oude code werkt dan niet meer.", "Make a new code for {name}? The old code will stop working."],
+    ["adm.newCodeOk", "Nieuwe code maken", "Make new code"],
+    ["adm.codeIs", "Nieuwe code voor {name}", "New code for {name}"],
+    ["adm.codeNote", "Stuur de code alleen naar {name}. Na het inloggen kiest {name} een eigen code.", "Send this code only to {name}. After logging in, {name} chooses their own code."],
+    ["adm.codeShare", "Delen", "Share"],
+    ["adm.codeCopy", "Kopieer", "Copy"],
+    ["adm.codeCopied", "Gekopieerd", "Copied"],
+    ["adm.codeText", "Je nieuwe HEEO-code is {pin}. Na het inloggen kun je zelf een eigen code kiezen.", "Your new HEEO code is {pin}. After logging in you can choose your own code."],
+    ["adm.pinOwn", "eigen code", "own code"],
+    ["adm.pinTemp", "tijdelijke code", "temporary code"],
+    ["swp.draw", "Remise", "Draw"],
+    ["swp.resign", "Opgeven", "Resign"],
+    ["swp.end", "Be\u00ebindigen", "End game"],
+    ["swp.undoHuman", "Je geeft op tegen {name}", "You resign against {name}"],
+    ["swp.undoCpu", "Partij tegen de computer be\u00ebindigd", "Game against the computer ended"],
+    ["swp.undo", "Ongedaan maken", "Undo"],
+    ["swp.aria", "Partij met {name}: veeg naar links voor opties", "Game with {name}: swipe left for options"],
+    ["reason.ended", "Be\u00ebindigd", "Ended"],
+    ["err.weak_pin", "Kies een code die niet te makkelijk te raden is.", "Choose a code that is not too easy to guess."],
+    ["err.wrong_pin", "Onjuiste code.", "Wrong code."],
+    ["err.same_pin", "Kies een andere code.", "Choose a different code."],
+    ["err.human_game", "Tegen een speler kun je remise voorstellen of opgeven.", "Against a player you can offer a draw or resign."]
+  ]);
+})();
