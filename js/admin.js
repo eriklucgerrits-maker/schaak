@@ -3,7 +3,7 @@
   'use strict';
   var MAT = window.MAT = window.MAT || {}, t = function (k, p) { return MAT.t(k, p); }, esc = function (s) { return MAT.util.esc(s); }, S = function () { return MAT.store; };
   var A = { tab: 'overview', players: null, games: null, settings: null, stats: null, busy: false };
-  var GAMES = ['chess', 'checkers', 'backgammon', 'snake', 'tetris', 'sudoku', 'solitaire'];
+  var GAMES = ['chess', 'checkers', 'backgammon', 'beverbende', 'snake', 'tetris', 'sudoku', 'solitaire'];
   function errMsg(e) { var k = 'err.' + (e && e.code), m = t(k); return m === k ? t('err.generic') : m; }
   function isAdmin() { var me = S().me(); return !!(me && me.role === 'admin' && S().mode === 'server' && S().admin); }
   function av(u) { var ph = u && u.avatarData; return ph ? '<span class="av av-photo"><img alt="" src="' + esc(ph) + '"></span>' : '<span class="av" data-h="' + (MAT.util.hash(u.id) % 5) + '">' + esc(MAT.util.initials(u.name)) + '</span>'; }

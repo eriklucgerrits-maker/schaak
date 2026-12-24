@@ -183,7 +183,7 @@
         var key = F.pairKey(get(UK), opp) + (type && type !== 'chess' ? '|' + type : '');
         return clone(cache.games.find(function (g) { return g.pairKey === key && (g.status === 'active' || g.status === 'pending'); })) || null;
       },
-      challenge: async function (opp, color, level, game, opts) { var d = await call('challenge', { opp: opp, color: color, level: level, game: game || 'chess', tpm: (opts && opts.tpm) || 0 }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
+      challenge: async function (opp, color, level, game, opts) { var d = await call('challenge', { opp: opp, color: color, level: level, game: game || 'chess', tpm: (opts && opts.tpm) || 0, rounds: (opts && opts.rounds) || 0 }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
       respond: async function (id, accept) { var d = await call('respond', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },
       offerDraw: async function (id) { var d = await call('draw', { id: id }); upsert(d.game); emit({ type: 'local' }); return { cpu: d.cpu, accepted: d.accepted, game: clone(d.game) }; },
       answerDraw: async function (id, accept) { var d = await call('answer', { id: id, accept: !!accept }); upsert(d.game); emit({ type: 'local' }); return clone(d.game); },

@@ -8,6 +8,7 @@
     chess: '<path d="M8 20h8M9 20l1-5-3-3 1-4 3-2 1-2h3l1 2 1 3-2 3 1 3 1 5"/>',
     checkers: '<circle cx="9" cy="15" r="5"/><circle cx="15" cy="9" r="5"/><circle cx="15" cy="9" r="2"/>',
     backgammon: '<path d="M3 20L6 6l3 14M9 20l3-14 3 14M15 20l3-14 3 14M3 4h18"/>',
+    beverbende: '<rect x="5" y="3" width="14" height="18" rx="2.6"/><path d="M9.4 11.5h5.2v3.6a2.6 2.6 0 0 1-5.2 0z"/><path d="M12 11.5v6.2"/><path d="M8.5 7.5h.01M15.5 7.5h.01"/>',
     snake: '<path d="M4 16c0-4 4-4 4 0s4 4 4 0 4-4 4 0 3 3 4 0"/><circle cx="20" cy="9" r="1.2"/><path d="M4 16V8h4"/>',
     tetris: '<rect x="4" y="4" width="5" height="5" rx="1"/><rect x="9" y="4" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/><rect x="14" y="14" width="5" height="5" rx="1"/><rect x="9" y="14" width="5" height="5" rx="1"/>',
     sudoku: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
@@ -21,7 +22,7 @@
     return '<span class="av ' + on + (cls || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
   }
   function errMsg(e) { var k = 'err.' + (e && e.code), m = t(k); return m === k ? t('err.generic') : m; }
-  var MULTI = ['chess', 'checkers', 'backgammon'], SOLO = ['snake', 'tetris', 'sudoku', 'solitaire'];
+  var MULTI = ['chess', 'checkers', 'backgammon', 'beverbende'], SOLO = ['snake', 'tetris', 'sudoku', 'solitaire'];
   function on(id) { return !S().gameOn || S().gameOn(id); }
   function server() { return S().mode === 'server'; }
 
@@ -36,7 +37,7 @@
       var rmap = localSaves();
       h += '<div class="hub-resume" id="hub-resume">' + resumeHtml(rmap) + '</div><h2 class="h-section">' + esc(t('play.together')) + '</h2><div class="tiles">' + (multi.length ? multi.map(function (g) {
         var n = list.filter(function (x) { return (x.type || 'chess') === g && x.status === 'active'; }).length;
-        return '<a class="tile tile-' + g + '" href="#/new/' + g + '">' + icon(g, 'tile-ic') + '<span class="tile-name">' + esc(t('game.name.' + g)) + '</span><span class="tile-sub">' + esc(t('play.sub.' + g)) + '</span>' + (n ? '<span class="tile-badge" aria-label="' + n + '">' + n + '</span>' : '') + '</a>';
+        return '<a class="tile tile-' + g + '" href="' + (g === 'beverbende' ? '#/bevnew' : '#/new/' + g) + '">' + icon(g, 'tile-ic') + '<span class="tile-name">' + esc(t('game.name.' + g)) + '</span><span class="tile-sub">' + esc(t('play.sub.' + g)) + '</span>' + (n ? '<span class="tile-badge" aria-label="' + n + '">' + n + '</span>' : '') + '</a>';
       }).join('') : '<p class="fine">' + esc(t('play.none')) + '</p>') + '</div>';
       var solo = SOLO.filter(on);
       h += '<h2 class="h-section">' + esc(t('play.alone')) + '</h2><div class="tiles">' + (solo.length ? solo.map(function (g) {
@@ -83,7 +84,7 @@
     var rows = MULTI.filter(on).map(function (g) {
       var busy = S().games.activeWith(oid, g);
       return busy ? '<a class="row" href="#/game/' + esc(busy.id) + '">' + icon(g, 'row-gic') + '<div class="row-main"><div class="row-title">' + esc(t('game.name.' + g)) + '</div><div class="row-sub">' + esc(t('new.busySub')) + '</div></div><span class="chip">' + esc(t('new.busy')) + '</span></a>'
-        : '<button type="button" class="row row-btn" data-act="pick.go" data-opp="' + esc(oid) + '" data-g="' + g + '">' + icon(g, 'row-gic') + '<span class="row-main"><span class="row-title">' + esc(t('game.name.' + g)) + '</span><span class="row-sub">' + esc(t('play.sub.' + g)) + '</span></span></button>';
+        : '<button type="button" class="row row-btn" data-act="' + (g === 'beverbende' ? 'bev.pick' : 'pick.go') + '" data-opp="' + esc(oid) + '" data-g="' + g + '">' + icon(g, 'row-gic') + '<span class="row-main"><span class="row-title">' + esc(t('game.name.' + g)) + '</span><span class="row-sub">' + esc(t('play.sub.' + g)) + '</span></span></button>';
     }).join('');
     MAT.ui.sheet('<h2 class="sheet-title">' + esc(t('pick.title', { name: u.name })) + '</h2><p class="sheet-text">' + esc(t('pick.text')) + '</p><div class="group">' + rows + '</div><button type="button" class="btn btn-ghost btn-block mt" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button>');
   };

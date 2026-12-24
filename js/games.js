@@ -1,4 +1,4 @@
-/* MAT games.js – Dammen (10x10, Nederlandse regels) en Backgammon: regels, scheidsrechter en computer.
+/* MAT games.js – Dammen (10x10, Nederlandse regels), Backgammon en Beverbende: regels, scheidsrechter en computer.
    Zuivere functies, alleen ES5: draait in de app én op de server (PocketBase pb_hooks, zelfde bestand).
    Positie-objecten zijn gewone JSON; elke functie geeft een nieuwe positie terug. */
 (function (root) {
@@ -242,27 +242,242 @@
     return best.seq;
   }
 
+  /* =====================  BEVERBENDE (0.9.14)  =====================
+     Kaartspel voor 2 spelers, tegen elkaar of tegen de computer. 66 kaarten: 0-8 elk 4x, 9 negen keer, en 21 speciale: 9x Ruilen (R), 7x Spieken (S), 5x Twee keer trekken (T).
+     Elke speler heeft 4 gedekte kaarten; wie na de afgesproken rondes de minste punten heeft wint. Kaarten staan als tekens in strings: '0'..'9', 'R', 'S', 'T'.
+     GEHEIME INFORMATIE: de server bewaart de hele stand (g.pos). Elke speler krijgt alleen bvView(g, kleur) te zien; de computer beslist uitsluitend op basis van die view (bvCpuDecide).
+     Een beurt is: (draw of b:i) -> (d / s:i / r:i:j / p:i / t) -> pass of knock. Alle zetten zijn teksten zonder kaartwaarden. */
+  var BV_N = 4;
+  function bvDeck() { var s = '', i, k; for (i = 0; i <= 8; i++) for (k = 0; k < 4; k++) s += i; for (k = 0; k < 9; k++) s += '9'; for (k = 0; k < 9; k++) s += 'R'; for (k = 0; k < 7; k++) s += 'S'; for (k = 0; k < 5; k++) s += 'T'; return s; }
+  function bvShuffle(s, rnd) { var a = s.split(''), i, j, t; rnd = rnd || Math.random; for (i = a.length - 1; i > 0; i--) { j = Math.floor(rnd() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; } return a.join(''); }
+  function bvSp(c) { return c === 'R' || c === 'S' || c === 'T'; }
+  function bvVal(c) { return bvSp(c) ? 0 : c.charCodeAt(0) - 48; }
+  function bvRep(s, i, c) { return s.slice(0, i) + c + s.slice(i + 1); }
+  function bvIdx(x, max) { var n = parseInt(x, 10); if (isNaN(n) || String(n) !== String(x) || n < 0 || n > max) throw err('bad_move'); return n; }
+
+  function bvDealRound(p, rnd) {
+    var d = bvShuffle(bvDeck(), rnd);
+    p.w = d.slice(0, BV_N); p.b = d.slice(BV_N, 2 * BV_N); p.dc = d.charAt(2 * BV_N); p.dk = d.slice(2 * BV_N + 1);
+    p.k = { w: bvRep(bvRep('----', 0, p.w.charAt(0)), 3, p.w.charAt(3)), b: bvRep(bvRep('----', 0, p.b.charAt(0)), 3, p.b.charAt(3)) };   /* aan het begin bekijkt iedereen de twee buitenste kaarten */
+    p.hd = ''; p.two = 0; p.pk = null; p.kn = ''; p.n = { w: 0, b: 0 }; p.sub = 'start'; p.fin = null; p.lt = null;
+    p.rdy = { w: p.cpu.w ? 1 : 0, b: p.cpu.b ? 1 : 0 }; p.ph = 'init'; p.t = p.st;
+    if (p.rdy.w && p.rdy.b) p.ph = 'play';   /* twee computers (alleen in tests) beginnen meteen */
+  }
+  function bvInit(rnd, opts) {
+    opts = opts || {}; var r = parseInt(opts.rounds, 10); if (isNaN(r) || r < 0) r = 0; if (r > 20) r = 20;
+    var p = { v: 1, rounds: r, rd: 1, st: 'w', cpu: { w: !!(opts.cpu && opts.cpu.w), b: !!(opts.cpu && opts.cpu.b) }, rs: [], tt: { w: 0, b: 0 } };
+    bvDealRound(p, rnd); return p;
+  }
+  /* trekt de bovenste kaart van de trekstapel; is die op, dan wordt de aflegstapel (behalve de bovenste kaart) geschud tot nieuwe trekstapel */
+  function bvPop(p, rnd) {
+    if (!p.dk.length) { var top = p.dc.slice(-1), rest = p.dc.slice(0, -1); if (!rest.length) throw err('deck_empty'); p.dk = bvShuffle(rest, rnd); p.dc = top; }
+    var c = p.dk.slice(-1); p.dk = p.dk.slice(0, -1); return c;
+  }
+  function bvScoreRow(row) { var s = 0, i; for (i = 0; i < BV_N; i++) s += bvVal(row.charAt(i)); return s; }
+  /* einde van een ronde: speciale kaarten worden vervangen door getallen van de trekstapel (de klopper eerst), daarna wordt alles omgedraaid en geteld */
+  function bvEndRound(g, now, rnd) {
+    var p = g.pos, order = p.kn === 'b' ? ['b', 'w'] : ['w', 'b'], i, j, c, row, x, rowRes = { w: p.w, b: p.b };
+    for (j = 0; j < 2; j++) {
+      c = order[j]; row = rowRes[c];
+      for (i = 0; i < BV_N; i++) if (bvSp(row.charAt(i))) { p.dc += row.charAt(i); do { x = bvPop(p, rnd); if (bvSp(x)) p.dc += x; } while (bvSp(x)); row = bvRep(row, i, x); }
+      rowRes[c] = row;
+    }
+    p.w = rowRes.w; p.b = rowRes.b;
+    var sw = bvScoreRow(p.w), sb = bvScoreRow(p.b);
+    p.fin = { w: p.w, b: p.b, sw: sw, sb: sb }; p.rs.push([sw, sb]); p.tt.w += sw; p.tt.b += sb;
+    p.hd = ''; p.two = 0; p.pk = null; p.sub = 'start';
+    if (p.rounds > 0 && p.rd >= p.rounds) { p.ph = 'over'; bvFinish(g, 'score', now); }
+    else { p.ph = 'between'; p.rdy = { w: p.cpu.w ? 1 : 0, b: p.cpu.b ? 1 : 0 }; if (p.rdy.w && p.rdy.b) { p.rd++; p.st = opp(p.st); bvDealRound(p, rnd); } }
+  }
+  function bvFinish(g, why, now) { var p = g.pos, res = p.tt.w < p.tt.b ? '1-0' : p.tt.b < p.tt.w ? '0-1' : '1/2-1/2'; p.ph = 'over'; finish(g, res, why, now); }
+
+  function bvNote(p, c, e) { if (!p.lt || p.lt.c !== c || p.lt.done) p.lt = { c: c, e: [] }; p.lt.e.push(e); }
+  /* voert een zet uit. Geeft { str, h } terug: h = true als de beurt is doorgegeven of het spel veranderde van fase (dan melden we de ander) */
+  function bvAct(g, actor, mv, now, rnd) {
+    if (!g || g.status !== 'active') throw err('not_active');
+    var p = g.pos, c = actor, o = opp(c), m = String(mv == null ? '' : mv), q = m.split(':'), a = q[0], i, j, x, old, row, res = { str: m, h: false };
+    if (c !== 'w' && c !== 'b') throw err('forbidden');
+    if (m.length > 12) throw err('bad_move');
+    /* een bevestiging die te laat aankomt (dubbel getikt, of de telefoon van de ander was sneller) is geen fout */
+    if (q.length === 1 && ((a === 'ready' && p.ph !== 'init') || (a === 'next' && p.ph === 'init'))) return res;
+    if (p.ph === 'init') {
+      if (a !== 'ready' || q.length !== 1) throw err('bad_move');
+      if (!p.rdy[c]) { p.rdy[c] = 1; if (p.rdy.w && p.rdy.b) { p.ph = 'play'; p.t = p.st; p.sub = 'start'; res.h = true; } }
+      return res;
+    }
+    if (p.ph === 'between') {
+      if (a === 'next' && q.length === 1) { if (!p.rdy[c]) { p.rdy[c] = 1; if (p.rdy.w && p.rdy.b) { p.rd++; p.st = opp(p.st); bvDealRound(p, rnd); res.h = true; } } return res; }
+      if (a === 'stop' && q.length === 1) { bvFinish(g, 'stopped', now); res.h = true; return res; }
+      throw err('bad_move');
+    }
+    if (p.ph !== 'play') throw err('not_active');
+    if (p.t !== c) throw err('not_your_turn');
+    row = p[c];
+    if (p.sub === 'start') {
+      if (a === 'draw' && q.length === 1) { p.lt = null; bvNote(p, c, 'dr'); p.hd = bvPop(p, rnd); p.two = 0; p.sub = 'hand'; return res; }
+      if (a === 'b' && q.length === 2) {
+        i = bvIdx(q[1], 3); x = p.dc.slice(-1); if (!x || bvSp(x)) throw err('bad_move');
+        old = row.charAt(i); p.dc = p.dc.slice(0, -1) + old; p[c] = bvRep(row, i, x); p.k[c] = bvRep(p.k[c], i, x);
+        p.lt = null; bvNote(p, c, 'b:' + i + ':' + old); p.sub = 'end'; return res;
+      }
+      throw err('bad_move');
+    }
+    if (p.sub === 'hand') {
+      x = p.hd;
+      if (a === 'd' && q.length === 1) { p.dc += x; bvNote(p, c, 'd:' + x); if (p.two) { p.hd = bvPop(p, rnd); p.two = 0; bvNote(p, c, 'dr'); } else { p.hd = ''; p.sub = 'end'; } return res; }
+      if (a === 's' && q.length === 2) {
+        if (bvSp(x)) throw err('bad_move'); i = bvIdx(q[1], 3); old = row.charAt(i); p.dc += old; p[c] = bvRep(row, i, x); p.k[c] = bvRep(p.k[c], i, x);
+        bvNote(p, c, 'sw:' + i + ':' + old); p.hd = ''; p.two = 0; p.sub = 'end'; return res;
+      }
+      if (a === 'r' && q.length === 3) {
+        if (x !== 'R') throw err('bad_move'); i = bvIdx(q[1], 3); j = bvIdx(q[2], 3);
+        var mine = row.charAt(i), theirs = p[o].charAt(j); p.dc += 'R'; p[c] = bvRep(row, i, theirs); p[o] = bvRep(p[o], j, mine); p.k[c] = bvRep(p.k[c], i, '-'); p.k[o] = bvRep(p.k[o], j, '-');
+        bvNote(p, c, 'R:' + i + ':' + j); p.hd = ''; p.two = 0; p.sub = 'end'; return res;
+      }
+      if (a === 'p' && q.length === 2) {
+        if (x !== 'S') throw err('bad_move'); i = bvIdx(q[1], 3); p.dc += 'S'; p.pk = { i: i, c: row.charAt(i) }; p.k[c] = bvRep(p.k[c], i, row.charAt(i));
+        bvNote(p, c, 'S:' + i); p.hd = ''; p.two = 0; p.sub = 'end'; return res;
+      }
+      if (a === 't' && q.length === 1) {
+        if (x !== 'T') throw err('bad_move'); p.dc += 'T'; bvNote(p, c, 'T'); p.hd = bvPop(p, rnd); p.two = 1; return res;
+      }
+      throw err('bad_move');
+    }
+    if (p.sub === 'end') {
+      if ((a !== 'pass' && a !== 'knock') || q.length !== 1) throw err('bad_move');
+      if (a === 'knock' && (p.kn || p.n[o] < 1)) throw err('cant_knock');   /* kloppen mag pas als de ander ook minstens een keer aan de beurt is geweest, en maar een keer per ronde */
+      p.n[c]++; p.pk = null;
+      if (a === 'knock') { p.kn = c; bvNote(p, c, 'k'); }
+      p.lt.done = 1; res.h = true;
+      if (p.kn && p.kn !== c) { bvEndRound(g, now, rnd); if (g.status === 'active') p.t = o; } else { p.t = o; p.sub = 'start'; }
+      return res;
+    }
+    throw err('bad_move');
+  }
+
+  /* ---------- wat een speler te zien krijgt ---------- */
+  function bvView(g, viewer, forCpu) {
+    var p = g.pos, me = viewer === 'w' || viewer === 'b' ? viewer : null, o = me ? opp(me) : 'b', fin = g.status === 'finished', show = {}, v, mine, theirs, i;
+    if (!me) me = 'w'; o = opp(me);
+    mine = '????'; theirs = '????';
+    if (p.ph === 'init' && !p.rdy[me]) { mine = bvRep(bvRep(mine, 0, p[me].charAt(0)), 3, p[me].charAt(3)); }
+    if (p.ph === 'play' && p.t === me && p.pk) mine = bvRep(mine, p.pk.i, p.pk.c);
+    if ((p.ph === 'between' || p.ph === 'over') && p.fin) { mine = p.fin[me]; theirs = p.fin[o]; }
+    if (fin && !p.fin) { mine = p[me]; theirs = p[o]; }
+    var vt = p.t; if (p.ph === 'init' || p.ph === 'between') vt = p.rdy[me] ? o : me;   /* nog niet bevestigd = jij bent aan zet */
+    v = { v: p.v, t: vt, ph: p.ph, sub: p.sub, me: me, rd: p.rd, rounds: p.rounds, st: p.st, dkn: p.dk.length, dc: p.dc.slice(-1), dcn: p.dc.length, mc: mine, mk: p.k[me], oc: theirs,
+      hd: p.t === me ? p.hd : (p.hd ? '?' : ''), two: p.two ? 1 : 0, kn: p.kn, rdy: { w: p.rdy.w ? 1 : 0, b: p.rdy.b ? 1 : 0 }, n: { w: p.n.w, b: p.n.b }, rs: p.rs.slice(), tt: { w: p.tt.w, b: p.tt.b }, lt: p.lt ? { c: p.lt.c, e: p.lt.e.slice() } : null,
+      can: { knock: p.ph === 'play' && p.t === me && p.sub === 'end' && !p.kn && p.n[o] >= 1 }, cpu: { w: !!p.cpu.w, b: !!p.cpu.b } };
+    if (p.ph === 'play' && p.t === me && p.pk) v.pk = { i: p.pk.i, c: p.pk.c };
+    if (p.fin) v.fin = { w: p.fin.w, b: p.fin.b, sw: p.fin.sw, sb: p.fin.sb };
+    if (forCpu) v.dh = p.dc;
+    return v;
+  }
+  /* een kopie van de partij die naar een speler mag: alleen zijn eigen zicht. Spelers die niet meespelen krijgen niets te zien (alleen de buitenkant). */
+  function bvPublicGame(g, viewer) {
+    var c = g.w === viewer ? 'w' : g.b === viewer ? 'b' : null, out = {}, k;
+    for (k in g) if (k !== 'pos' && k !== 'moves') out[k] = g[k];
+    out.moves = (g.moves || []).slice(-30);
+    out.pos = c ? bvView(g, c) : { v: g.pos.v, t: g.pos.t, ph: g.pos.ph, rd: g.pos.rd, rounds: g.pos.rounds, tt: g.pos.tt, rs: g.pos.rs };
+    return out;
+  }
+
+  /* ---------- de computer ----------
+     bvCpuDecide krijgt ALLEEN een view (wat de computer zelf mag weten) en kiest een zet. Hij kent zijn eigen bekeken kaarten (v.mk), de open aflegstapel en wat hij in handen heeft.
+     Niveau 1 vergeet vaak wat hij gezien heeft en speelt onhandig, niveau 2 is redelijk, niveau 3 onthoudt alles en rekent met kansen op de kaarten die er nog zijn. */
+  var BV_COUNT = { '0': 4, '1': 4, '2': 4, '3': 4, '4': 4, '5': 4, '6': 4, '7': 4, '8': 4, '9': 9 };
+  function bvExpect(v, lvl) {
+    var rem = {}, k, i, c, s = 0, n = 0;
+    for (k in BV_COUNT) rem[k] = BV_COUNT[k];
+    if (lvl >= 3) {
+      for (i = 0; i < (v.dh || '').length; i++) { c = v.dh.charAt(i); if (rem[c] > 0) rem[c]--; }
+      for (i = 0; i < v.mk.length; i++) { c = v.mk.charAt(i); if (rem[c] > 0) rem[c]--; }
+      if (v.hd && v.hd !== '?' && rem[v.hd] > 0) rem[v.hd]--;
+    } else return 4.6;
+    for (k in rem) { s += (+k) * rem[k]; n += rem[k]; }
+    return n > 0 ? s / n : 4.6;
+  }
+  function bvEst(v, lvl, e) { var out = [], i, c; for (i = 0; i < BV_N; i++) { c = v.mk.charAt(i); out.push(c === '-' || bvSp(c) ? e : bvVal(c)); } return out; }
+  function bvBest(est, gainOf, rnd) { var best = -1, bg = -99, i, g, ties = []; for (i = 0; i < est.length; i++) { g = est[i] - gainOf; if (g > bg + 1e-9) { bg = g; best = i; ties = [i]; } else if (Math.abs(g - bg) <= 1e-9) ties.push(i); } if (ties.length > 1) best = ties[Math.floor(rnd() * ties.length)]; return { i: best, g: bg }; }
+  function bvCpuDecide(v, lvl, rnd) {
+    rnd = rnd || Math.random; lvl = lvl >= 3 ? 3 : lvl === 2 ? 2 : 1;
+    var e = bvExpect(v, lvl), est = bvEst(v, lvl, e), thr = lvl === 3 ? 1 : lvl === 2 ? 1.6 : 2.4, b, x, i, unk = [], tot = 0, known = 0, lim, me = v.me;
+    if (v.ph === 'init') return 'ready';
+    if (v.ph === 'between') return 'next';
+    for (i = 0; i < BV_N; i++) { if (v.mk.charAt(i) === '-' || bvSp(v.mk.charAt(i))) unk.push(i); else known++; tot += est[i]; }
+    if (v.sub === 'start') {
+      x = v.dc; if (x && !bvSp(x)) { b = bvBest(est, bvVal(x), rnd); if (b.g >= thr) return 'b:' + b.i; }
+      return 'draw';
+    }
+    if (v.sub === 'hand') {
+      x = v.hd;
+      if (!bvSp(x)) { b = bvBest(est, bvVal(x), rnd); return (b.g >= thr || (!v.two && b.g >= thr - 0.4 && lvl === 3)) ? 's:' + b.i : 'd'; }
+      if (x === 'R') {
+        b = bvBest(est, 0, rnd); lim = lvl === 3 ? 2.2 : lvl === 2 ? 3 : 4;
+        if (est[b.i] - e >= lim && v.mk.charAt(b.i) !== '-') return 'r:' + b.i + ':' + Math.floor(rnd() * BV_N);
+        return 'd';
+      }
+      if (x === 'S') { if (unk.length) return 'p:' + unk[Math.floor(rnd() * unk.length)]; return 'd'; }
+      if (x === 'T') { if (lvl === 1 && rnd() < 0.5) return 'd'; return 't'; }
+      return 'd';
+    }
+    /* beurt afronden: kloppen als de geschatte som laag genoeg is (de drempel loopt langzaam op zodat een spel altijd eindigt) */
+    lim = (lvl === 3 ? 9 : lvl === 2 ? 10 : 12) + Math.floor((v.n[me] || 0) / 4);
+    if (v.can.knock && tot <= lim && known >= (lvl === 3 ? 3 : lvl === 2 ? 2 : 1) && (lvl > 1 || rnd() < 0.7)) return 'knock';
+    return 'pass';
+  }
+  /* de computer vergeet (niveau 1 en 2) soms wat hij gezien heeft; dat gebeurt aan het begin van zijn beurt */
+  function bvForget(p, c, lvl, rnd) {
+    var f = lvl >= 3 ? 0 : lvl === 2 ? 0.12 : 0.35, i, k = p.k[c];
+    if (!f) return; for (i = 0; i < BV_N; i++) if (k.charAt(i) !== '-' && rnd() < f) k = bvRep(k, i, '-');
+    p.k[c] = k;
+  }
+  function bvApply(g, actor, mv, now, rnd) {
+    var r = bvAct(g, actor, mv, now, rnd);
+    g.ply++; g.moves.push(actor + ':' + mv); if (g.moves.length > 120) g.moves = g.moves.slice(-60);
+    g.last = { str: mv, c: actor }; g.updated = now; return r;
+  }
+  function bvCpuRun(g, now, rnd) {
+    var p = g.pos, guard = 0, c, lvl = g.level || 1, mv, v;
+    while (g.status === 'active' && p.ph === 'play' && p.cpu[p.t] && guard++ < 80) {
+      c = p.t; if (p.sub === 'start') bvForget(p, c, lvl, rnd);
+      v = bvView(g, c, true); mv = bvCpuDecide(v, lvl, rnd); bvApply(g, c, mv, now, rnd);
+    }
+  }
+  /* de zet van een mens: controleren, uitvoeren, en daarna laat de server de computer spelen tot de mens weer aan de beurt is */
+  function bvMove(g, actor, mv, expectedPly, now, rnd) {
+    var a = String(mv == null ? '' : mv).split(':')[0], free = (a === 'ready' || a === 'next' || a === 'stop'), r;
+    if (!g || g.status !== 'active') throw err('not_active');
+    if (!colorOf(g, actor)) throw err('forbidden');
+    if (!free && parseInt(expectedPly, 10) !== g.ply) throw err('stale');
+    if (g.pos.cpu[colorOf(g, actor)]) throw err('forbidden');
+    r = bvApply(g, colorOf(g, actor), mv, now, rnd); bvCpuRun(g, now, rnd); return r;
+  }
+
   /* =====================  GEDEELDE SCHEIDSRECHTER (niet-schaakspellen)  ===================== */
   var KINDS = {
     checkers: { name: 'Dammen', humanDraw: true, cpuLevels: [1, 2, 3], init: function () { return ckStart(); }, play: ckPlay, legal: ckLegal, best: ckBest },
-    backgammon: { name: 'Backgammon', humanDraw: false, cpuLevels: [1, 2, 3], init: bgInit, play: bgPlay, legal: bgLegal, best: bgBest }
+    backgammon: { name: 'Backgammon', humanDraw: false, cpuLevels: [1, 2, 3], init: bgInit, play: bgPlay, legal: bgLegal, best: bgBest },
+    /* geheime kaarten: de zetten lopen via bvMove en de telefoons krijgen alleen bvView te zien (secret = true houdt de gewone move() erbuiten) */
+    beverbende: { name: 'Beverbende', humanDraw: false, secret: true, cpuLevels: [1, 2, 3], init: bvInit }
   };
   var DRAW_COOLDOWN = 3;
   function colorOf(g, uid) { return g.w === uid ? 'w' : g.b === uid ? 'b' : null; }
   function pairKey(a, b, type) { var k = [a, b].sort().join('|'); return type && type !== 'chess' ? k + '|' + type : k; }
-  function newGame(type, id, me, opp2, color, level, now, rnd) {
+  function newGame(type, id, me, opp2, color, level, now, rnd, opts) {
     var K = KINDS[type]; if (!K) throw err('bad_game');
     if (!me) throw err('auth'); if (!opp2 || opp2 === me) throw err('self');
     var c = color === 'w' || color === 'b' ? color : ((rnd || Math.random)() < 0.5 ? 'w' : 'b');
-    return { id: id, type: type, w: c === 'w' ? me : opp2, b: c === 'w' ? opp2 : me, challenger: me,
+    var W = c === 'w' ? me : opp2, B = c === 'w' ? opp2 : me;
+    return { id: id, type: type, w: W, b: B, challenger: me,
       status: opp2 === 'cpu' ? 'active' : 'pending', level: opp2 === 'cpu' ? (K.cpuLevels.indexOf(level) >= 0 ? level : 1) : null,
-      pos: K.init(rnd), moves: [], ply: 0, result: null, reason: null, last: null, draw: null, lastDraw: {},
+      pos: K.init(rnd, { rounds: opts && opts.rounds, cpu: { w: W === 'cpu', b: B === 'cpu' } }), moves: [], ply: 0, result: null, reason: null, last: null, draw: null, lastDraw: {},
       created: now, updated: now, pairKey: pairKey(me, opp2, type) };
   }
   function finish(g, result, reason, now) { g.status = 'finished'; g.result = result; g.reason = reason; g.draw = null; g.ended = now; }
   function move(g, actor, mv, expectedPly, now, rnd) {
     if (!g || g.status !== 'active') throw err('not_active');
-    var K = KINDS[g.type]; if (!K) throw err('bad_game');
+    var K = KINDS[g.type]; if (!K || K.secret) throw err('bad_game');
     var c = colorOf(g, actor); if (!c) throw err('forbidden');
     if (parseInt(expectedPly, 10) !== g.ply) throw err('stale');
     if (g.pos.t !== c) throw err('not_your_turn');
@@ -295,7 +510,8 @@
     finish(g, c === 'w' ? '0-1' : '1-0', 'resign', now); g.resignedBy = me; g.updated = now;
   }
   var api = { KINDS: KINDS, newGame: newGame, move: move, offerDraw: offerDraw, answerDraw: answerDraw, resign: resign, pairKey: pairKey, colorOf: colorOf,
-    ck: { start: ckStart, legal: ckLegal, play: ckPlay, best: ckBest, eval: ckEval }, bg: { init: bgInit, legal: bgLegal, play: bgPlay, best: bgBest, pips: bgPips, count: cnt, roll: bgRoll }, VERSION: '1.0' };
+    ck: { start: ckStart, legal: ckLegal, play: ckPlay, best: ckBest, eval: ckEval }, bg: { init: bgInit, legal: bgLegal, play: bgPlay, best: bgBest, pips: bgPips, count: cnt, roll: bgRoll },
+    bev: { init: bvInit, act: bvAct, move: bvMove, view: bvView, publicGame: bvPublicGame, cpuDecide: bvCpuDecide, cpuRun: bvCpuRun, forget: bvForget, deck: bvDeck, score: bvScoreRow, isSpecial: bvSp, val: bvVal }, VERSION: '1.1' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') { window.MAT = window.MAT || {}; window.MAT.games = api; }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
