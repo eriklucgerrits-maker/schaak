@@ -1,0 +1,112 @@
+/* HEEO 0.9.11 - achtergronden, spelmodus, accentkleuren, echte schakelaars en het meldingenblad. Komt als laatste stijlblad (na swipe.css). */
+
+/* ---------- schakelaar (zoals in iOS) ---------- */
+.tog{-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;margin:0;border-radius:999px;background:var(--line2);border:0;position:relative;cursor:pointer;transition:background .25s ease;-webkit-tap-highlight-color:transparent;outline-offset:3px}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .3s var(--spring,cubic-bezier(.34,1.56,.64,1))}
+.tog:checked{background:var(--amber)}
+.tog:checked::after{transform:translateX(20px)}
+@media (prefers-reduced-motion:reduce){.tog,.tog::after{transition:none}}
+
+/* ---------- achtergrondlagen ---------- */
+#heeo-bg{position:fixed;inset:0;z-index:-3;pointer-events:none;overflow:hidden}
+.hb-l{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .4s ease}
+.hb-l::after{content:"";position:absolute;inset:0;background:var(--hb-scrim,transparent)}
+.hb-l.plain{background-color:var(--bg)}
+.hb-app.on{opacity:1}
+html.cv-on .hb-chat.on{opacity:1}
+/* de pagina zelf mag niet meer dichtschilderen */
+html.has-bg body,html.cv-on.has-chatbg body{background:transparent!important}
+html.has-bg body::before{opacity:.4}
+html.has-bg body::after{opacity:.03}
+html.has-bg body.mat-has-nav #app::after{background:linear-gradient(to top,color-mix(in srgb,var(--bg) 50%,transparent) 20%,transparent)}
+/* chat met een achtergrond: de bellen en labels krijgen een bijna dichte ondergrond zodat de tekst altijd leest */
+html.cv-on.has-chatbg .theirs .cm-b{background:color-mix(in srgb,var(--bg2) 86%,transparent);border-color:var(--line2)}
+html.cv-on.has-chatbg .cv-day span,html.cv-on.has-chatbg .cm-sys span,html.cv-on.has-chatbg .cv-more{background:color-mix(in srgb,var(--bg2) 82%,transparent);color:var(--text);border-color:var(--line2);-webkit-backdrop-filter:none;backdrop-filter:none}
+html.cv-on.has-chatbg .cm-from{text-shadow:0 0 8px color-mix(in srgb,var(--bg) 80%,transparent)}
+html.cv-on.has-chatbg .cv-composer{background:color-mix(in srgb,var(--bg2) 82%,transparent)}
+html.cv-on.has-chatbg .cv-top .cv-who-t small{color:var(--text);opacity:.8}
+
+/* ---------- keuzeblad voor achtergronden ---------- */
+.bg-sheet{display:flex;flex-direction:column;gap:12px}
+.bg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bg-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;min-height:44px;-webkit-tap-highlight-color:transparent;transition:transform .25s var(--spring,ease)}
+.bg-tile:active{transform:scale(.96)}
+.bgt-img{display:block;width:100%;aspect-ratio:2/3;border-radius:16px;background:center/cover no-repeat var(--card2);box-shadow:inset 0 0 0 1px var(--line2);position:relative;overflow:hidden}
+.bgt-img.none{display:grid;place-items:center}
+.bgt-img.none i{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);position:relative}
+.bgt-img.none i::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--muted);transform:translateX(-50%) rotate(45deg)}
+.bg-tile.on .bgt-img{box-shadow:0 0 0 3px var(--bg2,var(--bg)),0 0 0 5.5px var(--amber)}
+.bg-tile.on .bgt-img::after{content:"";position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;background:var(--amber) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12.5l4.5 4.5L19 7.5'/></svg>") center/14px no-repeat}
+.bgt-name{font-size:12.5px;font-weight:650;color:var(--text);line-height:1.2;text-align:center;max-width:100%}
+.bg-tile.on .bgt-name{color:var(--amber2)}
+.bg-photo{gap:10px;cursor:pointer}.bg-photo .ic{width:20px;height:20px}
+.bg-dim{padding:4px 2px 0}.bg-dim[hidden]{display:none}
+.bg-dim-t{display:block;font-size:13px;font-weight:650;color:var(--muted);margin:0 0 6px}
+.bg-dim-r{display:flex;align-items:center;gap:10px}.bg-dim-r small{font-size:11.5px;color:var(--faint);flex:none}
+.bg-dim-r input{flex:1;min-width:0;height:44px;accent-color:var(--amber)}
+.bg-msg{min-height:18px;margin:0}
+.bg-row-ic{width:36px;height:36px;border-radius:10px;background:var(--card2);display:grid;place-items:center;color:var(--amber2)}
+
+/* ---------- profiel: kleuren en schakelrij ---------- */
+.pf-set .swatches{flex-wrap:wrap;gap:10px 12px;padding:2px 2px 6px}
+.swatches button,.swatches .sw-custom{width:44px;height:44px;border-radius:50%;flex:none}
+.sw-custom{position:relative;display:grid;place-items:center;cursor:pointer;background:conic-gradient(#ff5f6d,#ffc371,#f7ff6b,#5ff281,#4fc3f7,#9d7bff,#ff5f6d);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);transition:transform .3s var(--spring,ease)}
+.sw-custom:active{transform:scale(.88)}
+.sw-custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.sw-custom .ic{width:18px;height:18px;color:#111;filter:drop-shadow(0 0 3px rgba(255,255,255,.7));pointer-events:none}
+.sw-custom.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--amber),0 0 18px var(--glow1)}
+.look-sw{display:flex;align-items:center;gap:12px;cursor:pointer}
+
+/* ---------- spelmodus ---------- */
+.focus-btn{position:fixed;z-index:46;right:calc(var(--sa-r,0px) + 12px);top:calc(var(--sa-t,0px) + 64px);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text);background:var(--glass);border:1px solid var(--line2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent;transition:transform .25s var(--spring,ease),opacity .25s}
+.focus-btn[hidden]{display:none}
+.focus-btn:active{transform:scale(.9)}
+.focus-btn .ic{width:20px;height:20px}
+html.focus .focus-btn{top:calc(var(--sa-t,0px) + 10px);opacity:.6}
+html.focus .focus-btn:active,html.focus .focus-btn:focus-visible{opacity:1}
+html.focus #mat-bottom-nav,html.focus #mat-nav-version,html.focus body.mat-has-nav #app::after{display:none!important}
+html.focus body.mat-has-nav #app{padding-bottom:calc(var(--sa-b) + 24px)}
+html.focus .page-game .topbar,html.focus .page-play .topbar{display:none}
+html.focus .page-game .mvstrip,html.focus .page-game .g-status,html.focus .page-game .g-actions,html.focus .page-game .board-tools,html.focus .page-game .game-chat,html.focus .page-game .game-side,html.focus .page-game .chat-inline,html.focus .page-game .cv-inline,html.focus .page-game .st-sub,html.focus .page-game #g-status,html.focus .page-game #g-actions,html.focus .page-game #g-moves{display:none!important}
+html.focus .page-game .player-row{display:none}
+html.focus .page-game .player-row:has(.pr-clock:not(.idle)){display:flex;min-height:44px}
+html.focus .page-game .player-row:has(.pr-clock:not(.idle)) .pr-main{display:none}
+html.focus .page-game .player-row:has(.pr-clock:not(.idle)) .pr-clock{margin-left:auto}
+html.focus .page-play .solo-how,html.focus .page-play .solo-start .solo-big{display:none}
+html.focus #app{padding-top:calc(var(--sa-t,0px) + 8px)}
+html.focus .page-game,html.focus .page-play{min-height:calc(100vh - var(--sa-t,0px) - var(--sa-b,0px) - 40px);display:flex;flex-direction:column;justify-content:center}
+@media (prefers-reduced-motion:reduce){.focus-btn{transition:none}}
+
+/* ---------- meldingenblad ---------- */
+.push-sheet{display:flex;flex-direction:column;gap:12px}
+.push-sheet .sheet-title{margin:2px 0 0}
+.push-note{margin:4px auto;max-width:32ch}
+.push-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 4px 2px;text-align:center}
+.push-bell{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;color:var(--amber2);background:linear-gradient(145deg,color-mix(in srgb,var(--amber) 28%,transparent),transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amber) 34%,transparent),0 10px 30px var(--glow1)}
+.push-bell svg{width:38px;height:38px}
+.push-hero-t{margin:0;font-size:16px;font-weight:650;line-height:1.35;max-width:30ch}
+.push-hero-s{margin:0;font-size:14px;color:var(--muted);max-width:30ch}
+.push-err{min-height:18px;margin:0}
+.push-ok{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;font-size:14px;color:var(--muted)}
+.push-ok i{width:9px;height:9px;border-radius:50%;background:var(--live,#34d27b);box-shadow:0 0 10px var(--live,#34d27b)}
+.push-group{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.push-row{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer;color:var(--text);font-size:16px}
+.push-group>.push-row:first-child{border-top:0}
+.push-lab{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.push-lab b{font-weight:650;font-size:16px;line-height:1.25}
+.push-lab small{font-size:12.5px;color:var(--muted);font-weight:500;line-height:1.3}
+.quiet-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 16px 14px;border-top:1px solid var(--line)}
+.quiet-row label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:650;color:var(--muted)}
+.quiet-row .cin-select{margin:0;min-height:44px;padding:0 10px;width:100%}
+.push-h{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650;margin:6px 4px 0}
+.push-dev{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.push-dev li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:8px 16px;border-top:1px solid var(--line)}
+.push-dev li:first-child{border-top:0}
+.push-dev-n{display:flex;align-items:center;gap:8px;min-width:0}.push-dev-n b{font-weight:650}
+.push-dev small{font-size:12.5px;color:var(--muted);text-align:right}
+.push-lasterr{margin:0;font-size:13px;color:var(--danger);text-align:center}
+.push-btns{margin-top:2px}
+.push-close{margin-top:2px}
+/* kaartje op Home */
+.tip-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.tip-actions .btn{flex:1 1 auto;min-width:112px}

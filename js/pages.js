@@ -730,6 +730,25 @@
   /* ================= PROFIEL (0.9.9): alles wat bij elkaar hoort bij elkaar =================
      Bovenaan jij (tik op je foto om hem te wijzigen), daaronder Uiterlijk, Schaken en spellen, Meldingen, Over HEEO en Uitloggen. */
   var LOCK_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.1"/></svg>';
+  /* 0.9.11: de kleurkiezer: de vijf vaste kleuren, de acht nieuwe en een eigen kleur (kleurkiezer van het toestel) */
+  var OLDACC = ['amber', 'cyan', 'violet', 'emerald', 'rose'];
+  function swatchesHtml() {
+    if (!MAT.accent) return '';
+    var cur = MAT.accent.get(), h = '<div class="swatches" role="group" aria-label="' + esc(t('accent.title')) + '">';
+    MAT.accent.list.forEach(function (a) {
+      if (a === 'custom') {
+        h += '<label class="sw-custom' + (cur === 'custom' ? ' on' : '') + '" style="' + (cur === 'custom' ? 'background:' + esc(MAT.accent.custom()) + ';' : '') + '"><input type="color" id="acc-custom" value="' + esc(MAT.accent.custom()) + '" aria-label="' + esc(t('accent.custom')) + '">' + (cur === 'custom' ? '' : '') + '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></label>';
+        return;
+      }
+      var hx = OLDACC.indexOf(a) < 0 ? MAT.accent.hex(a) : '';
+      h += '<button type="button" class="sw-' + a + '"' + (hx ? ' style="background:linear-gradient(135deg,color-mix(in srgb,' + hx + ' 55%,#fff),' + hx + ')"' : '') + ' data-act="accent.set" data-v="' + a + '" aria-label="' + esc(t('accent.' + a)) + '" aria-pressed="' + (cur === a) + '"></button>';
+    });
+    return h + '</div>';
+  }
+  function bgRow(tg) {
+    var nm = MAT.look ? MAT.look.name(tg) : '';
+    return '<button type="button" class="row row-btn" data-act="look.bg" data-t="' + tg + '" data-bgrow="' + tg + '"><span class="bg-row-ic">' + '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10.5" r="1.7"/><path d="M21 16l-5-5-8 8"/></svg>' + '</span><span class="row-main"><span class="row-title">' + esc(t('bg.row.' + tg)) + '</span><span class="row-sub">' + esc(nm) + '</span></span>' + I('chevron', 'gc-chev') + '</button>';
+  }
   var CAM_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>';
   function seg2(act, opts, cur) {
     return '<div class="segment" role="radiogroup">' + opts.map(function (o) { var on = o[0] === cur; return '<button type="button" role="radio" aria-checked="' + on + '" class="seg' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
@@ -746,11 +765,14 @@
       /* uiterlijk */
       h += '<h2 class="h-section">' + t('profile.sec.look') + '</h2><div class="group pf-card">' +
         setRow(t('profile.theme'), seg2('theme.set', [['auto', t('theme.auto')], ['day', t('theme.day')], ['night', t('theme.night')]], MAT.theme ? MAT.theme.get() : 'auto')) +
-        setRow(t('accent.title'), '<div class="swatches" role="group" aria-label="' + esc(t('accent.title')) + '">' + (MAT.accent ? MAT.accent.list.map(function (a) { return '<button type="button" class="sw-' + a + '" data-act="accent.set" data-v="' + a + '" aria-label="' + esc(t('accent.' + a)) + '" aria-pressed="' + (MAT.accent.get() === a) + '"></button>'; }).join('') : '') + '</div>') +
+        setRow(t('accent.title'), swatchesHtml()) +
         setRow(t('profile.lang'), seg2('prof.lang', [['nl', 'Nederlands'], ['en', 'English']], L)) + '</div>';
+      /* achtergronden */
+      if (MAT.look) h += '<h2 class="h-section">' + t('profile.sec.bg') + '</h2><div class="group">' + bgRow('app') + bgRow('chat') + '</div>';
       /* schaken en spellen */
       h += '<h2 class="h-section">' + t('profile.sec.games') + '</h2><div class="group">' +
-        navRow('prof.design', I('crown'), t('profile.design'), t('profile.designSub')) + navRow('cinematic.settings', I('swords'), t('profile.fights'), t('profile.fightsSub')) + '</div>';
+        navRow('prof.design', I('crown'), t('profile.design'), t('profile.designSub')) + navRow('cinematic.settings', I('swords'), t('profile.fights'), t('profile.fightsSub')) +
+        (MAT.look ? '<label class="row look-sw"><span class="row-ic">' + I('chip') + '</span><span class="row-main"><span class="row-title">' + esc(t('focus.title')) + '</span><span class="row-sub">' + esc(t('focus.sub')) + '</span></span><input type="checkbox" class="tog" role="switch" data-look="focus"' + (MAT.look.focusOn() ? ' checked' : '') + '></label>' : '') + '</div>';
       /* meldingen */
       if (MAT.push && server) h += '<h2 class="h-section">' + t('push.title') + '</h2><div class="group">' + navRow('push.open', MAT.push.icon, t('push.title'), t('push.rowSub')) + '</div>';
       /* account: je eigen code en uitloggen bij elkaar */

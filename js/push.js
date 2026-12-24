@@ -104,18 +104,20 @@
   }
 
   /* ---------- het scherm ---------- */
-  function msg(k) { return '<p class="sheet-text">' + esc(t(k)) + '</p>'; }
-  function sw(id, label, sub, on, extra) { return '<label class="adm-switch group"><span>' + esc(label) + (sub ? '<small class="sw-sub">' + esc(sub) + '</small>' : '') + '</span><input type="checkbox" id="' + id + '"' + (extra || '') + (on ? ' checked' : '') + '></label>'; }
+  function msg(k) { return '<p class="sheet-text center push-note">' + esc(t(k)) + '</p>'; }
+  /* 0.9.11: een rij met een echte schakelaar (look.css); de rijen staan samen in een groep met streepjes ertussen */
+  function sw(id, label, sub, on, extra) { return '<label class="push-row"><span class="push-lab"><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><input type="checkbox" class="tog" role="switch" id="' + id + '"' + (extra || '') + (on ? ' checked' : '') + '></label>'; }
+  var BELL_BIG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>';
   function hours(sel) { var h = '', i; for (i = 0; i < 24; i++) h += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + (i < 10 ? '0' : '') + i + ':00</option>'; return h; }
   function open() {
-    var sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(t('push.title')) + '</h2><div id="push-body">' + msg('push.working') + '</div><button type="button" class="btn btn-ghost btn-block mt" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button>');
+    var sh = MAT.ui.sheet('<div class="push-sheet"><h2 class="sheet-title center">' + esc(t('push.title')) + '</h2><div id="push-body">' + msg('push.working') + '</div><button type="button" class="btn btn-ghost btn-block push-close" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div>');
     render(sh);
   }
   function render(sh) {
     var box = sh.querySelector('#push-body'), c = caps(), k = kindOf(c);
     function say(h) { if (box.isConnected !== false) box.innerHTML = h; }
     if (k === 'nosrv' || k === 'install' || k === 'unsupported' || k === 'denied') { say(msg('push.' + k)); return; }
-    function off() { say((k === 'default' ? msg('push.askAgain') : '') + '<button type="button" class="btn btn-primary btn-block" id="push-enable">' + esc(t('push.enable')) + '</button><p class="sheet-text center" id="push-err" role="status" aria-live="polite"></p>');
+    function off() { say('<div class="push-hero"><span class="push-bell">' + BELL_BIG + '</span><p class="push-hero-t">' + esc(t('push.tipText')) + '</p>' + (k === 'default' ? '<p class="push-hero-s">' + esc(t('push.askAgain')) + '</p>' : '') + '</div><button type="button" class="btn btn-primary btn-block" id="push-enable">' + esc(t('push.enable')) + '</button><p class="sheet-text center push-err" id="push-err" role="status" aria-live="polite"></p>');
       var b = box.querySelector('#push-enable'); if (!b) return;
       b.addEventListener('click', function () {
         var err = box.querySelector('#push-err'); b.disabled = true; err.textContent = t('push.working');
@@ -128,14 +130,14 @@
       return S().push.status(sub.endpoint).then(function (st) { if (!st || !st.has) off(); else on(st); });
     }).catch(function () { off(); });
     function on(st) {
-      var p = st.prefs || {}, cats = p.cats || {}, q = p.quiet || {}, m = me(), html = '<p class="sheet-text">' + esc(t('push.onText')) + '</p>';
+      var p = st.prefs || {}, cats = p.cats || {}, q = p.quiet || {}, m = me(), html = '<p class="push-ok"><i></i>' + esc(t('push.onText')) + '</p>';
+      html += '<div class="push-group">';
       CATS.forEach(function (c2) { html += sw('pc-' + c2, t('push.cat.' + c2), '', cats[c2] !== 0, ' data-c="' + c2 + '"'); });
-      html += sw('pp-prev', t('push.preview'), t('push.previewSub'), p.preview !== false);
-      html += sw('pq-on', t('push.quiet'), t('push.quietSub'), !!q.on);
-      html += '<div class="quiet-row"><label>' + esc(t('push.from')) + '<select class="cin-select" id="pq-from">' + hours(q.from == null ? 22 : q.from) + '</select></label><label>' + esc(t('push.to')) + '<select class="cin-select" id="pq-to">' + hours(q.to == null ? 7 : q.to) + '</select></label></div>';
-      html += '<h3 class="rank-mode">' + esc(t('push.devices')) + '</h3><ul class="push-dev">' + (st.devices || []).map(function (d) { return '<li><b>' + esc(d.dev || '?') + '</b>' + (d.mine ? ' <span class="chip">' + esc(t('push.thisDevice')) + '</span>' : '') + '<small>' + esc(d.ok ? t('push.lastOk', { t: ago(d.ok) }) : t('push.never')) + '</small></li>'; }).join('') + '</ul>';
+      html += '</div><div class="push-group">' + sw('pp-prev', t('push.preview'), t('push.previewSub'), p.preview !== false) + '</div>';
+      html += '<div class="push-group">' + sw('pq-on', t('push.quiet'), t('push.quietSub'), !!q.on) + '<div class="quiet-row"><label>' + esc(t('push.from')) + '<select class="cin-select" id="pq-from">' + hours(q.from == null ? 22 : q.from) + '</select></label><label>' + esc(t('push.to')) + '<select class="cin-select" id="pq-to">' + hours(q.to == null ? 7 : q.to) + '</select></label></div></div>';
+      html += '<h3 class="push-h">' + esc(t('push.devices')) + '</h3><ul class="push-dev">' + (st.devices || []).map(function (d) { return '<li><span class="push-dev-n"><b>' + esc(d.dev || '?') + '</b>' + (d.mine ? '<span class="chip">' + esc(t('push.thisDevice')) + '</span>' : '') + '</span><small>' + esc(d.ok ? t('push.lastOk', { t: ago(d.ok) }) : t('push.never')) + '</small></li>'; }).join('') + '</ul>';
       if (st.err && st.err.ts) html += '<p class="sheet-text push-lasterr">' + esc(t('push.lastErr', { e: (st.err.code || '') + ' ' + (st.err.body || '') })) + '</p>';
-      html += '<div class="btn-stack"><button type="button" class="btn btn-primary" id="push-test">' + esc(t('push.test')) + '</button><button type="button" class="btn btn-ghost" id="push-off">' + esc(t('push.disable')) + '</button>' + (m && m.role === 'admin' ? '<button type="button" class="btn btn-ghost" id="push-admin">' + esc(t('push.admin')) + '</button>' : '') + '</div><p class="sheet-text center" id="push-msg" role="status" aria-live="polite"></p>';
+      html += '<div class="btn-stack push-btns"><button type="button" class="btn btn-primary" id="push-test">' + esc(t('push.test')) + '</button><button type="button" class="btn btn-ghost" id="push-off">' + esc(t('push.disable')) + '</button>' + (m && m.role === 'admin' ? '<button type="button" class="btn btn-ghost" id="push-admin">' + esc(t('push.admin')) + '</button>' : '') + '</div><p class="sheet-text center" id="push-msg" role="status" aria-live="polite"></p>';
       say(html);
       var timer = 0;
       function collect() { var cs = {}; box.querySelectorAll('input[data-c]').forEach(function (i) { cs[i.getAttribute('data-c')] = i.checked ? 1 : 0; }); return { cats: cs, preview: box.querySelector('#pp-prev').checked, quiet: { on: box.querySelector('#pq-on').checked, from: +box.querySelector('#pq-from').value, to: +box.querySelector('#pq-to').value } }; }
@@ -164,7 +166,7 @@
     try { dismissed = localStorage.getItem(TIPK) === '1'; } catch (e) {}
     if (dismissed || !c.server || !c.api || (c.ios && !c.standalone) || Notification.permission !== 'default') return '';
     return '<div class="tip-card" id="tip-push" role="note">' + BELL + '<div><b>' + esc(t('push.tipTitle')) + '</b>' + esc(t('push.tipText')) +
-      '<div class="tip-actions"><button type="button" class="btn btn-primary btn-sm" data-act="push.open">' + esc(t('push.enable')) + '</button> <button type="button" class="btn btn-ghost btn-sm" data-act="push.later">' + esc(t('push.later')) + '</button></div></div></div>';
+      '<div class="tip-actions"><button type="button" class="btn btn-primary btn-sm" data-act="push.open">' + esc(t('push.enable')) + '</button><button type="button" class="btn btn-ghost btn-sm" data-act="push.later">' + esc(t('push.later')) + '</button></div></div></div>';
   }
   MAT.act = MAT.act || {};
   MAT.act['push.open'] = function () { open(); };

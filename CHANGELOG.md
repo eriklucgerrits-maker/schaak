@@ -1,13 +1,14 @@
-# HEEO_v0.9.10 - changelog (24 december 2026)
+# HEEO_v0.9.11 - changelog (24 december 2026)
 
 ## Nieuw
-- Eigen code kiezen: na het eerste inloggen met een code van de beheerder, en via Profiel > Account > Code wijzigen.
-- Beheerder: "Nieuwe code maken" met Delen en Kopieer.
-- Veeg een spelkaart op Home naar links voor Remise, Opgeven of Beeindigen. Helemaal doorvegen beeindigt het spel, met 5 seconden om het ongedaan te maken.
+- Meer accentkleuren: acht nieuwe (blauw, indigo, turkoois, mint, limoen, oranje, koraal, magenta) en een eigen kleur uit de kleurkiezer. Elke kleur wordt automatisch bijgesteld zodat tekst leesbaar blijft, in Dag en Nacht.
+- Achtergronden voor de app en apart voor de chat: maan, zon, groene weide, winter, zon en strand, woestijn, stad bij nacht, jungle, of een eigen foto. Een schaduwlaag houdt de tekst leesbaar; met een schuifje stel je die bij.
+- Spelmodus: bij een spel alleen het spel tonen (zonder menu, kopbalk, zettenlijst en chat). Knop op het spelscherm en een schakelaar in het profiel; de keuze wordt onthouden.
 
-## Veranderd
-- Het gezin is van Home gehaald.
-- Profiel: Code wijzigen en Uitloggen staan samen in een blok "Account".
+## Verbeterd
+- Meldingenblad opnieuw opgebouwd: de eerste keer met een belletje en een grote knop, daarna een nette lijst met echte schakelaars, de stille uren naast elkaar en de toestellen als kaart.
+- Het kaartje "Zet meldingen aan" op Home heeft knoppen die netjes naast elkaar staan.
+- Profiel: nieuw blok Achtergronden.
 
 ## Niet in deze versie
-- Accentkleuren, achtergronden, spelmodus, uitlijning van het meldingenblad (volgen na de stijlbladen), agenda, bellen.
+- Agenda, bellen en videobellen.
