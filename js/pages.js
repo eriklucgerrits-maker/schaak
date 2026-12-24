@@ -41,7 +41,7 @@
     html: function () {
       var us = S().users();
       return '<div class="login">' +
-        '<div class="brand"><div class="wordmark">MAT</div><div class="brand-line"></div><p class="tagline">' + t('app.tagline') + '</p></div>' +
+        '<div class="brand"><div class="wordmark">HEEO</div><div class="brand-line"></div><p class="tagline">' + t('app.tagline') + '</p></div>' +
         '<h1 class="h-section center">' + t('login.title') + '</h1>' +
         '<div class="player-grid">' + us.map(function (u) {
           return '<button type="button" class="player-tile" data-act="login.pick" data-id="' + esc(u.id) + '">' + avatar(u, 'av-lg') + '<span class="pt-name">' + esc(u.name) + '</span><span class="pt-sub">' + u.rating + '</span></button>';
@@ -589,7 +589,7 @@
         '<button type="button" class="row row-btn" data-act="prof.logout"><span class="row-ic">' + I('logout') + '</span><span class="row-main"><span class="row-title">' + t('profile.logout') + '</span></span></button></div>';
       if (me.role === 'admin' && S().mode === 'server') h += '<h2 class="h-section">' + t('admin.title') + '</h2><div class="group"><a class="row row-btn" href="#/admin"><span class="row-ic">' + I('shield') + '</span><span class="row-main"><span class="row-title">' + t('admin.open') + '</span><span class="row-sub">' + t('admin.openSub') + '</span></span>' + I('chevron', 'gc-chev') + '</a></div>';
       if (me.role === 'admin' && S().mode === 'demo') h += '<h2 class="h-section">' + t('profile.admin') + '</h2><div class="group"><button type="button" class="row row-btn danger" data-act="prof.reset"><span class="row-ic">' + I('trash') + '</span><span class="row-main"><span class="row-title">' + t('profile.reset') + '</span></span></button></div>';
-      h += '<p class="version-line">MAT ' + esc(V.version) + ' · ' + esc(V.date) + ' · ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
+      h += '<p class="version-line">HEEO ' + esc(V.version) + ' · ' + esc(V.date) + ' · ' + (S().mode === 'demo' ? 'demo' : 'server') + '</p>';
       return h;
     }
   };
