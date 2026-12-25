@@ -165,17 +165,31 @@ html[lang="en"] #rotate-note [lang="en"]{display:block}
 html.standalone, html.standalone body { height: 100vh; }
 
 /* =====================================================================================================
-   0.9.15 - Home: lopende partijen netjes onder elkaar, even hoog en uitgelijnd
+   0.9.17 - Home: alle partij-blokken precies even groot
+   Het blok "Verder waar je was" (hero-card, ongeveer 86 pt hoog) is de maat. Alle gewone partij-blokken (Voor jou en Lopende partijen, van elk spel) krijgen dezelfde hoogte
+   en dezelfde indeling: icoon van 44 px, 16 px ruimte links en rechts, 14 px tussen icoon en tekst, pijltje rechts. De regels staan met !important omdat family.css de blokken
+   op Home ook opmaakt; zo winnen ze altijd, wat daar ook staat.
    ===================================================================================================== */
-/* altijd onder elkaar in een kolom, ook op een iPad (games.css maakt er vanaf 700 px een raster van 2 en 3 kolommen van, waardoor ze naast elkaar komen te staan) */
+/* altijd onder elkaar in een kolom, ook op een iPad (games.css maakt er vanaf 700 px een raster van 2 en 3 kolommen van) */
 .cards{display:flex!important;flex-direction:column;gap:10px;grid-template-columns:none!important}
 .cards>*{width:100%}
-/* elke kaart precies even hoog: naam en status staan op een regel, de regel met het spel en de zetten krijgt altijd ruimte voor twee regels (korte teksten laten gewoon wat lucht), niets wordt afgekapt */
-.gcard{align-items:center;min-height:114px}
-.gc-main{justify-content:center}
-.gc-name{line-height:1.25}
-.gc-sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;line-height:1.3}
-.gc-sub .dot-amber{display:inline-block;vertical-align:middle;margin-right:6px}
-.gc-meta{line-height:1.3;min-height:calc(2 * 1.3em);display:flex;align-items:flex-start}
-.gc-chev{flex:none;margin-left:2px}
-@media (max-width:360px){.gcard{gap:11px;padding:12px 10px}.gthumb{width:50px;height:50px}.gthumb .ic{width:26px;height:26px}}
+:root{--run-h:86px}
+.page-home .hero-card,.page-home .gcard{box-sizing:border-box;height:var(--run-h)!important;min-height:0!important;padding:0 16px!important;gap:14px!important;align-items:center!important;width:100%;border-width:1px!important;border-style:solid}
+/* dezelfde afstand tussen alle blokken (10 px), ook tussen het hero-blok en de blokken eronder */
+.page-home .hero-card{margin:0 0 10px!important}
+.page-home .hero-card:last-child{margin-bottom:0!important}
+/* de inhoud staat verticaal in het midden en wordt netjes afgekapt (...) in plaats van op een tweede regel te breken, zodat een blok nooit hoger wordt */
+.page-home .gc-main,.page-home .hero-t{justify-content:center;min-width:0;gap:1px!important}
+.page-home .gc-name,.page-home .hero-t b{line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page-home .gc-sub{display:block;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.page-home .gc-sub .dot-amber{display:inline-block;vertical-align:middle;margin-right:6px}
+.page-home .gc-meta{font-size:12.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.page-home .hero-t small,.page-home .hero-t span{line-height:1.25}
+/* het icoon: bij elk spel 44 x 44 (het schaakbordje net zo groot als het icoon van de andere spellen) */
+.page-home .gcard .mini,.page-home .gcard .gthumb{width:44px!important;height:44px!important;border-radius:14px;flex:none}
+.page-home .gcard .gthumb .ic{width:24px;height:24px}
+.page-home .hero-ic{width:44px!important;height:44px!important;border-radius:14px!important;flex:none}
+.page-home .hero-ic .ic{width:24px!important;height:24px!important}
+.page-home .gc-chev,.page-home .hero-go{flex:none;margin:0}
+/* op een heel smal scherm (320 pt) wat minder ruimte, zodat er meer tekst past */
+@media (max-width:360px){.page-home .hero-card,.page-home .gcard{padding:0 12px!important;gap:11px!important}}
