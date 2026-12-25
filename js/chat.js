@@ -415,8 +415,8 @@
         else if (l && l.reply && l.reply.sys) prev = esc(sysText(l));
         else if (l) { if (it.group && l.from !== me.id) who = esc(userName(l.from)) + ': '; prev = (l.from === me.id && !l.del ? tick(l) : '') + who + esc(previewText(l)); }
         else prev = esc(it.group ? t('chat.g.empty') : (u.about || t('chat.none')));
-        return '<a class="inbox-row' + (n ? ' unread' : '') + (it.group ? ' is-group' : '') + '" href="#/chat/' + esc(u.id) + '">' + av(u, 'av-lg') + '<span class="ib-main"><span class="ib-top"><b>' + esc(u.name) + '</b><time>' + (l ? esc(hhmm(l.ts)) : '') + '</time></span><span class="ib-prev' + (n ? ' strong' : '') + '">' + prev + '</span></span>' +
-          '<span class="ib-meta">' + (muted ? '<span class="ib-mute">' + ic('mute') + '</span>' : '') + (n ? '<span class="chat-count" aria-label="' + n + '">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</span></a>'; }).join('') + '</div>';
+        return '<a class="inbox-row' + (n ? ' unread' : '') + (it.group ? ' is-group' : '') + '" href="#/chat/' + esc(u.id) + '">' + av(u, 'av-lg') + '<span class="ib-main"><span class="ib-top"><b>' + esc(u.name) + '</b></span><span class="ib-prev' + (n ? ' strong' : '') + '">' + prev + '</span></span>' +
+          '<span class="ib-meta"><time>' + (l ? esc(hhmm(l.ts)) : '') + '</time><span class="ib-bot">' + (muted ? '<span class="ib-mute">' + ic('mute') + '</span>' : '') + (n ? '<span class="chat-count" aria-label="' + n + '">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</span></span></a>'; }).join('') + '</div>';   /* 0.9.18: tijd rechtsboven, teller en dempen-teken rechtsonder (zoals in WhatsApp) */
     }
     function convShell(oid) {
       var u = S().user(oid), grp = !!(u && u.group), g;
