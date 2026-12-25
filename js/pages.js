@@ -19,7 +19,7 @@
   function turnOf(g) { return (g.pos && g.pos.t) || (g.ply % 2 === 0 ? 'w' : 'b'); }
   function gtype(g) { return (g && g.type) || 'chess'; }
   function thumb(g, mc) { return gtype(g) === 'chess' ? miniBoard(g.fen, mc === 'b') : '<span class="gthumb gthumb-' + gtype(g) + '">' + (MAT.boardGames ? MAT.boardGames.icon(gtype(g)) : '') + '</span>'; }
-  function lvlName(l) { return t('lvl.' + (l || 1)); }
+  function lvlName(l, g) { return g === 'beverbende' ? t('bev.lvl.' + (l || 1)) : t('lvl.' + (l || 1)); }   /* 0.9.15: Beverbende heeft eigen niveaunamen */
   function userName(id) { var u = S().user(id); return u ? u.name : '?'; }
   function errMsg(e, p) { var k = 'err.' + (e && e.code); var m = t(k, p); return m === k ? t('err.generic') : m; }
 
@@ -123,8 +123,8 @@
     var line = mine ? '<span class="dot-amber"></span>' + t('home.yourTurn') : t('home.waitFor', { name: esc(opp.name) });
     if (g.draw && g.draw.by !== me) line = '<span class="dot-amber"></span>' + t('home.drawOffered');
     return '<a class="gcard' + (mine ? ' is-turn' : '') + '" href="#/game/' + esc(g.id) + '">' + thumb(g, mc) +
-      '<span class="gc-main"><span class="gc-name">' + esc(opp.id === 'cpu' ? t('common.computer') + ' · ' + lvlName(g.level) : opp.name) + '</span>' +
-      '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + t('home.youPlay', { color: t('color.' + mc) }) + ' · ' + t('home.moves', { n: gtype(g) === 'chess' ? Math.ceil(g.ply / 2) : g.ply }) + '</span></span>' +
+      '<span class="gc-main"><span class="gc-name">' + esc(opp.id === 'cpu' ? t('common.computer') + ' · ' + lvlName(g.level, gtype(g)) : opp.name) + '</span>' +
+      '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + (gtype(g) === 'beverbende' ? '' : t('home.youPlay', { color: t('color.' + mc) }) + ' · ') + t('home.moves', { n: gtype(g) === 'chess' ? Math.ceil(g.ply / 2) : g.ply }) + '</span></span>' +
       I('chevron', 'gc-chev') + '</a>';
   }
   /* ================= HOME (0.9.9): overzicht van het gezin =================
@@ -258,10 +258,10 @@
     } else if (!mine.length && !inc.length) h = '<h2 class="h-section">' + esc(t('home.games')) + '</h2><div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
     sec('running', h);
     /* speel iets */
-    var gm = ['chess', 'checkers', 'backgammon'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
+    var gm = ['chess', 'checkers', 'backgammon', 'beverbende'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
     var ic = function (x) { return MAT.boardGames ? MAT.boardGames.icon(x) : ''; };
     sec('play', (gm.length || so.length) ? '<h2 class="h-section">' + esc(t('home.play')) + '<a class="h-link" href="#/play">' + esc(t('home.allGames')) + '</a></h2><div class="fh-tiles">' +
-      gm.map(function (x) { return '<a class="fh-tile" href="#/new/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; }).concat(so.map(function (x) { return '<a class="fh-tile" href="#/play/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; })).join('') + '</div>' : '');
+      gm.map(function (x) { return '<a class="fh-tile" href="' + (x === 'beverbende' ? '#/bevnew' : '#/new/' + x) + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; }).concat(so.map(function (x) { return '<a class="fh-tile" href="#/play/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; })).join('') + '</div>' : '');
     /* net gespeeld (zonder uitslag of punten) */
     sec('recent', done.length ? '<h2 class="h-section">' + esc(t('home.recent')) + '</h2><div class="group">' + done.map(function (g) {
       var opp = S().user(oppOf(g, me.id)); if (!opp) return '';
