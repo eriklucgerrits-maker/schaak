@@ -291,7 +291,8 @@
   }
   function bvFinish(g, why, now) { var p = g.pos, res = p.tt.w < p.tt.b ? '1-0' : p.tt.b < p.tt.w ? '0-1' : '1/2-1/2'; p.ph = 'over'; finish(g, res, why, now); }
 
-  function bvNote(p, c, e) { if (!p.lt || p.lt.c !== c || p.lt.done) p.lt = { c: c, e: [] }; p.lt.e.push(e); }
+  /* lt = de laatste beurt in gebeurtenissen (alleen openbare dingen). n = volgnummer van de beurt: de telefoon speelt elke beurt maar een keer af (0.9.16). */
+  function bvNote(p, c, e) { if (!p.lt || p.lt.c !== c || p.lt.done) { p.seq = (p.seq || 0) + 1; p.lt = { c: c, e: [], n: p.seq }; } p.lt.e.push(e); }
   /* voert een zet uit. Geeft { str, h } terug: h = true als de beurt is doorgegeven of het spel veranderde van fase (dan melden we de ander) */
   function bvAct(g, actor, mv, now, rnd) {
     if (!g || g.status !== 'active') throw err('not_active');
@@ -366,7 +367,7 @@
     if (fin && !p.fin) { mine = p[me]; theirs = p[o]; }
     var vt = p.t; if (p.ph === 'init' || p.ph === 'between') vt = p.rdy[me] ? o : me;   /* nog niet bevestigd = jij bent aan zet */
     v = { v: p.v, t: vt, ph: p.ph, sub: p.sub, me: me, rd: p.rd, rounds: p.rounds, st: p.st, dkn: p.dk.length, dc: p.dc.slice(-1), dcn: p.dc.length, mc: mine, mk: p.k[me], oc: theirs,
-      hd: p.t === me ? p.hd : (p.hd ? '?' : ''), two: p.two ? 1 : 0, kn: p.kn, rdy: { w: p.rdy.w ? 1 : 0, b: p.rdy.b ? 1 : 0 }, n: { w: p.n.w, b: p.n.b }, rs: p.rs.slice(), tt: { w: p.tt.w, b: p.tt.b }, lt: p.lt ? { c: p.lt.c, e: p.lt.e.slice() } : null,
+      hd: p.t === me ? p.hd : (p.hd ? '?' : ''), two: p.two ? 1 : 0, kn: p.kn, rdy: { w: p.rdy.w ? 1 : 0, b: p.rdy.b ? 1 : 0 }, n: { w: p.n.w, b: p.n.b }, rs: p.rs.slice(), tt: { w: p.tt.w, b: p.tt.b }, lt: p.lt ? { c: p.lt.c, e: p.lt.e.slice(), n: p.lt.n || 0, done: p.lt.done ? 1 : 0 } : null, seq: p.seq || 0,
       can: { knock: p.ph === 'play' && p.t === me && p.sub === 'end' && !p.kn && p.n[o] >= 1 }, cpu: { w: !!p.cpu.w, b: !!p.cpu.b } };
     if (p.ph === 'play' && p.t === me && p.pk) v.pk = { i: p.pk.i, c: p.pk.c };
     if (p.fin) v.fin = { w: p.fin.w, b: p.fin.b, sw: p.fin.sw, sb: p.fin.sb };

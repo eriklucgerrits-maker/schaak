@@ -133,3 +133,41 @@ html.focus .page-game .game-beverbende .bv-who{min-height:26px}
   .bv-status{min-height:34px;font-size:14px}.bv-status .st-sub{font-size:11.5px}
   .bv-actions .btn{min-height:44px}
 }
+
+/* =====================================================================================================
+   0.9.16 - echte kaarten en animaties
+   De plaatjes staan in img/cards/ (0-9, R, S, T als webp; back.svg). Zodra back.svg geladen is krijgt <html> de klasse "bv-art" en worden ze getoond;
+   anders blijven de getekende kaarten van 0.9.14 zichtbaar.
+   ===================================================================================================== */
+.bv-img{position:absolute;inset:0;display:none;background:center/cover no-repeat;border-radius:inherit;pointer-events:none}
+/* het plaatje van de achterkant wordt vanuit bev-ui.js ingesteld (een adres in een stijlblad is relatief aan css/, de plaatjes staan in img/ in de hoofdmap) */
+.bv-img-back{background-image:var(--bv-back-url,none)}
+html.bv-art .bv-card .bv-img{display:block}
+html.bv-art .bv-card{background:none;border:0;box-shadow:0 5px 14px rgba(0,0,0,.4),0 1px 2px rgba(0,0,0,.25);border-radius:calc(var(--bvw) * .082)}
+html.bv-art .bv-card.bv-back .bv-pat{display:none}
+html.bv-art .bv-card.bv-face b,html.bv-art .bv-card.bv-face .bv-ct,html.bv-art .bv-card.bv-face .bv-cb,html.bv-art .bv-card.bv-face em,html.bv-art .bv-card.bv-face .bv-ic{display:none}
+html.bv-art .bv-slot,html.bv-art .bv-pile{border-radius:calc(var(--bvw) * .1)}
+html.bv-art .bv-card .bv-k{left:calc(var(--bvw) * .06);top:calc(var(--bvw) * .06)}
+/* een duidelijk cijfer erbij, zodat je een kaart ook op een klein scherm in een oogopslag leest (uit te zetten in het menu) */
+.bv-badge{position:absolute;right:calc(var(--bvw) * .06);bottom:calc(var(--bvw) * .06);min-width:calc(var(--bvw) * .4);height:calc(var(--bvw) * .4);padding:0 calc(var(--bvw) * .05);border-radius:999px;display:none;place-items:center;font:900 calc(var(--bvw) * .3)/1 ui-rounded,-apple-system,system-ui,sans-serif;font-style:normal;color:#fff;background:rgba(15,12,8,.72);box-shadow:0 0 0 1.5px rgba(255,255,255,.7);z-index:2}
+html.bv-art:not(.bv-nobadge) .bv-card.bv-face .bv-badge{display:grid}
+html.bv-art .bv-card.bv-face.bv-v0 .bv-badge{background:rgba(24,140,84,.92)}html.bv-art .bv-card.bv-face.bv-v1 .bv-badge{background:rgba(52,150,70,.92)}html.bv-art .bv-card.bv-face.bv-v2 .bv-badge{background:rgba(88,156,52,.92)}
+html.bv-art .bv-card.bv-face.bv-v3 .bv-badge{background:rgba(120,156,44,.92)}html.bv-art .bv-card.bv-face.bv-v4 .bv-badge{background:rgba(150,150,36,.92)}html.bv-art .bv-card.bv-face.bv-v5 .bv-badge{background:rgba(184,132,34,.92)}
+html.bv-art .bv-card.bv-face.bv-v6 .bv-badge{background:rgba(206,110,34,.92)}html.bv-art .bv-card.bv-face.bv-v7 .bv-badge{background:rgba(210,86,36,.92)}html.bv-art .bv-card.bv-face.bv-v8 .bv-badge{background:rgba(200,62,44,.92)}
+html.bv-art .bv-card.bv-face.bv-v9 .bv-badge{background:rgba(176,40,60,.92)}html.bv-art .bv-card.bv-sp .bv-badge{background:rgba(190,60,40,.92)}
+
+/* ---------- vliegende kaarten ---------- */
+#bv-fly{position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden;perspective:900px}
+.bv-flycard{position:fixed;will-change:transform;transform-origin:50% 50%;filter:drop-shadow(0 12px 14px rgba(0,0,0,.42))}
+.bv-flip3d{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(0deg)}
+.bv-side-f,.bv-side-b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.bv-side-f{transform:rotateY(180deg)}
+.bv-flycard .bv-card{width:100%;height:100%;--bvw:var(--fw,72px);box-shadow:none}
+.bv-ring{position:fixed;border-radius:14px;box-shadow:0 0 0 3px var(--amber),0 0 26px var(--glow1);opacity:0}
+.bv-ring-eye{box-shadow:0 0 0 3px #6cc4ff,0 0 26px rgba(108,196,255,.5)}
+.bv-ring-knock{border-radius:20px;box-shadow:0 0 0 4px #ff9a4a,0 0 34px rgba(255,154,74,.55)}
+.bv-ring-b{box-shadow:0 0 0 3px #ff6b9a,0 0 26px rgba(255,107,154,.45)}
+.bv-says{position:fixed;padding:7px 13px;border-radius:999px;font-size:13px;font-weight:750;color:var(--amber-ink,#1a1208);background:var(--amber);box-shadow:0 8px 20px rgba(0,0,0,.35);white-space:nowrap;opacity:0}
+.bv-eye{position:fixed;width:32px;height:32px;color:#fff;background:rgba(20,110,190,.92);border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 2px #fff,0 6px 16px rgba(0,0,0,.4);opacity:0}
+.bv-eye svg{width:20px;height:20px}
+@media (prefers-reduced-motion:reduce){#bv-fly{display:none}}
