@@ -163,3 +163,19 @@ html[lang="en"] #rotate-note [lang="en"]{display:block}
   html, body { height: 100vh; }
 }
 html.standalone, html.standalone body { height: 100vh; }
+
+/* =====================================================================================================
+   0.9.15 - Home: lopende partijen netjes onder elkaar, even hoog en uitgelijnd
+   ===================================================================================================== */
+/* altijd onder elkaar in een kolom, ook op een iPad (games.css maakt er vanaf 700 px een raster van 2 en 3 kolommen van, waardoor ze naast elkaar komen te staan) */
+.cards{display:flex!important;flex-direction:column;gap:10px;grid-template-columns:none!important}
+.cards>*{width:100%}
+/* elke kaart precies even hoog: naam en status staan op een regel, de regel met het spel en de zetten krijgt altijd ruimte voor twee regels (korte teksten laten gewoon wat lucht), niets wordt afgekapt */
+.gcard{align-items:center;min-height:114px}
+.gc-main{justify-content:center}
+.gc-name{line-height:1.25}
+.gc-sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;line-height:1.3}
+.gc-sub .dot-amber{display:inline-block;vertical-align:middle;margin-right:6px}
+.gc-meta{line-height:1.3;min-height:calc(2 * 1.3em);display:flex;align-items:flex-start}
+.gc-chev{flex:none;margin-left:2px}
+@media (max-width:360px){.gcard{gap:11px;padding:12px 10px}.gthumb{width:50px;height:50px}.gthumb .ic{width:26px;height:26px}}
