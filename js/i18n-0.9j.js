@@ -175,6 +175,8 @@
     ["fam.tile.taskSub", "{n} voor jou", "{n} for you"],
     ["fam.tile.shopToday", "Vandaag is boodschappendag", "Today is grocery day"],
     ["fam.tile.shopTomorrow", "Morgen is boodschappendag", "Tomorrow is grocery day"],
-    ["fam.tile.shopIn", "Zondag \u00b7 over {n} dagen", "Sunday \u00b7 in {n} days"]
+    ["fam.tile.shopIn", "Zondag \u00b7 over {n} dagen", "Sunday \u00b7 in {n} days"],
+    ["push.cat.fam", "Gezin", "Family"],
+    ["push.cat.famSub", "Een taak gekregen en boodschappendag op zondag", "A task for you and grocery day on Sunday"]
   ]);
 })();

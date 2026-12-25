@@ -8,7 +8,7 @@
   function t(k, p) { return MAT.t(k, p); }
   function esc(s) { return MAT.util.esc(s); }
   function S() { return MAT.store; }
-  var TIPK = 'mat.tip.push', CHK = 'mat.push.chk', FLAG = 'mat.push.on.', CATS = ['chat', 'turn', 'invite', 'takeback', 'draw', 'over', 'time'];
+  var TIPK = 'mat.tip.push', CHK = 'mat.push.chk', FLAG = 'mat.push.on.', CATS = ['chat', 'turn', 'invite', 'takeback', 'draw', 'over', 'time', 'fam'];
   var BELL = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>';
 
   /* ---------- wat kan dit toestel? ---------- */
@@ -132,7 +132,7 @@
     function on(st) {
       var p = st.prefs || {}, cats = p.cats || {}, q = p.quiet || {}, m = me(), html = '<p class="push-ok"><i></i>' + esc(t('push.onText')) + '</p>';
       html += '<div class="push-group">';
-      CATS.forEach(function (c2) { html += sw('pc-' + c2, t('push.cat.' + c2), '', cats[c2] !== 0, ' data-c="' + c2 + '"'); });
+      CATS.forEach(function (c2) { if (c2 === 'fam' && !(S().fam && S().fam.member && S().fam.member())) return; /* 0.9.21: de schakelaar Gezin is er alleen voor gezinsleden */ html += sw('pc-' + c2, t('push.cat.' + c2), c2 === 'fam' ? t('push.cat.famSub') : '', cats[c2] !== 0, ' data-c="' + c2 + '"'); });
       html += '</div><div class="push-group">' + sw('pp-prev', t('push.preview'), t('push.previewSub'), p.preview !== false) + '</div>';
       html += '<div class="push-group">' + sw('pq-on', t('push.quiet'), t('push.quietSub'), !!q.on) + '<div class="quiet-row"><label>' + esc(t('push.from')) + '<select class="cin-select" id="pq-from">' + hours(q.from == null ? 22 : q.from) + '</select></label><label>' + esc(t('push.to')) + '<select class="cin-select" id="pq-to">' + hours(q.to == null ? 7 : q.to) + '</select></label></div></div>';
       html += '<h3 class="push-h">' + esc(t('push.devices')) + '</h3><ul class="push-dev">' + (st.devices || []).map(function (d) { return '<li><span class="push-dev-n"><b>' + esc(d.dev || '?') + '</b>' + (d.mine ? '<span class="chip">' + esc(t('push.thisDevice')) + '</span>' : '') + '</span><small>' + esc(d.ok ? t('push.lastOk', { t: ago(d.ok) }) : t('push.never')) + '</small></li>'; }).join('') + '</ul>';
