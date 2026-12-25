@@ -20,7 +20,7 @@
   var sess = /[?&]sep=1/.test(location.search) ? sessionStorage : localStorage;
   var TK = 'mat.pb.token', UK = 'mat.pb.uid';
   var chat = { msgs: [], byId: {}, cursor: 0, loaded: false, local: { hide: {}, clear: {}, mute: {} }, pending: [], media: {}, mediaP: {}, hist: {}, readT: {}, typingAt: {} }, tmpSeq = 0, netFails = 0;
-  var cache = { players: [], games: [], groups: [], avatars: readLoginAv(), settings: null }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
+  var cache = { players: [], games: [], groups: [], avatars: readLoginAv(), settings: null, fam: false }, avatarSeen = {}, avatarFetch = null, sig = '', listeners = [], timer = 0, syncing = null;
 
   function err(code, extra) { var e = new Error(code); e.code = code; if (extra) Object.assign(e, extra); return e; }
   async function discover() {
@@ -112,7 +112,8 @@
     if (data.games) cache.games = data.games;
     if (data.settings) cache.settings = data.settings;
     if (data.groups) cache.groups = data.groups;
-    var s = JSON.stringify([cache.players, cache.games, cache.settings, cache.groups]);
+    if (data.fam !== undefined) cache.fam = !!data.fam;   /* 0.9.19: hoor je bij het gezin (weekmenu, boodschappen, taken)? */
+    var s = JSON.stringify([cache.players, cache.games, cache.settings, cache.groups, cache.fam]);
     if (s !== sig) { sig = s; return true; }
     return false;
   }
@@ -175,7 +176,7 @@
       resetChat(); loadRead(); await sync(); emit({ type: 'auth' });
       return Object.assign({}, d.user, { mustChoose: !!d.choose });   /* 0.9.10: de beheerder heeft een tijdelijke code gemaakt */
     },
-    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.groups = []; cache.avatars = readLoginAv(); avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); loadLoginAvatars(); },
+    logout: function () { set(TK, null); set(UK, null); cache.games = []; cache.groups = []; cache.fam = false; cache.avatars = readLoginAv(); avatarSeen = {}; resetChat(); sig = ''; emit({ type: 'auth' }); loadLoginAvatars(); },
     games: {
       list: function () { var me = get(UK); return cache.games.filter(function (g) { return g.w === me || g.b === me; }).sort(function (a, b) { return b.updated - a.updated; }).map(clone); },
       get: function (id) { return clone(cache.games.find(function (g) { return g.id === id; })) || null; },
@@ -359,6 +360,11 @@
     add: async function (id, members) { var d = await call('group_add', { id: id, members: members }); putGroup(d.group); emit({ type: 'local' }); sync(); return clone(d.group); },
     remove: async function (id, user) { var d = await call('group_remove', { id: id, user: user }); putGroup(d.group); emit({ type: 'local' }); sync(); return clone(d.group); },
     leave: async function (id) { var d = await call('group_leave', { id: id }); cache.groups = cache.groups.filter(function (g) { return g.id !== id; }); sig = ''; emit({ type: 'local' }); sync(); return d; }
+  };
+  /* 0.9.19: gezin. Alleen een poort naar de server: de gegevens zelf (weekmenu, boodschappen, taken) bewaart fam.js, en de server laat ze alleen aan gezinsleden zien. */
+  store.fam = {
+    member: function () { return !!cache.fam; },
+    api: function (action, body) { return call('fam_' + action, body || {}); }
   };
   store.chat.typingNames = function (oid) { var me = get(UK); return cache.players.filter(function (p) { return p.tg === oid && p.id !== me; }).map(function (p) { return p.name; }); };
   MAT.store = store;

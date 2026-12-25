@@ -233,6 +233,9 @@
       if (mine.length) h += '<div class="cards">' + mine.map(function (g) { return swpCard(g, me.id); }).join('') + '</div>';
     }
     sec('todo', h);
+    /* gezin (0.9.19): weekmenu, boodschappen en taken; alleen voor gezinsleden (fam.js geeft anders niets terug) */
+    var famCard = MAT.fam ? MAT.fam.homeCard() : '';
+    sec('fam', famCard ? '<div class="cards">' + famCard + '</div>' : '');
     /* laatste chats */
     h = '';
     if (S().chat && S().chat.last) {
