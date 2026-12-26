@@ -101,6 +101,18 @@
     ["wd.row", "De gemarkeerde rij, van links naar rechts", "The highlighted row, from left to right"],
     ["wd.col", "De gemarkeerde kolom, van boven naar onder", "The highlighted column, from top to bottom"],
     ["wd.letter", "Letter {l}", "Letter {l}"],
-    ["wd.pad", "Letters", "Letters"]
+    ["wd.pad", "Letters", "Letters"],
+    ["wk.lastWeek", "Vorige week", "Last week"],
+    ["wk.weeksAgo", "{n} weken geleden", "{n} weeks ago"],
+    ["wk.streak", "Streak: weken achter elkaar alles gedaan", "Streak: weeks in a row with everything done"],
+    ["wk.chores", "Klusjes", "Chores"],
+    ["wk.chores.edit", "Klusjes aanpassen", "Edit chores"],
+    ["wk.chore.name", "Naam van de klus", "Name of the chore"],
+    ["wk.chore.add", "Klus toevoegen", "Add a chore"],
+    ["wk.chore.who", "Wie doet mee?", "Who takes part?"],
+    ["wk.chore.pts", "Punten per keer", "Points each time"],
+    ["wk.chore.bonus", "Bonus voor een hele week", "Bonus for a full week"],
+    ["wk.kid.full", "Top, {name}! Alle klusjes van deze week zijn klaar", "Great, {name}! All chores of this week are done"],
+    ["wk.ideas", "Idee\u00ebn", "Ideas"]
   ]);
 })();
