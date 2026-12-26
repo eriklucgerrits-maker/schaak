@@ -3,7 +3,7 @@
      - activiteiten van de week (iedereen kan er een maken): alleen de dagen met een activiteit staan erbij.
      - de klusjes van de kinderen met punten en streak (tik op een kind voor de weken waarin alles klaar was).
      - Boodschappen, Taken en Ideeen zijn een eenvoudige lijst in een popup (niet per week): afstrepen zet het in de geschiedenis.
-   Veeg naar links of rechts voor een andere week. De oude adressen (#/week/boodschappen, #/week/taken, #/week/menu en #/gezin/...) openen de juiste popup.
+   Veeg naar links of rechts (overal op de pagina) voor een andere week. Activiteiten hebben een tijd (of hele dag) en kunnen herhalen; tik op de kaart voor alle aankomende activiteiten. Gerechten kunnen worden doorgestreept. De oude adressen (#/week/boodschappen, #/week/taken, #/week/menu en #/gezin/...) openen de juiste popup.
    De tab "Week" in de onderste balk zet deze pagina er zelf bij, helemaal rechts (zie ensureNav), alleen voor gezinsleden.
    De server (mat_lib.js, acties fam_*) laat de gegevens aan niemand anders zien; hier verdwijnt ook alles voor wie er niet bij hoort.
    Alle onderdelen delen een geheugen (F.d). Elke 5 seconden wordt gekeken of er iets veranderd is. Afstrepen en toevoegen verschijnen meteen en worden daarna door de server
@@ -28,7 +28,10 @@
     cal: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14.5h2M14 14.5h2M8 17.5h2"/>'),
     more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6"/>'),
     flame: svg('<path d="M12 3c1 3.2 4.5 5 4.5 9.2a4.5 4.5 0 0 1-9 0c0-1.7.7-2.8 1.6-3.8.3 1.2 1 1.8 1.6 2C10.5 8 10.6 5.2 12 3z"/>'),
-    star: svg('<path d="M12 3.5l2.5 5.2 5.6.8-4.1 4 1 5.6-5-2.7-5 2.7 1-5.6-4.1-4 5.6-.8z"/>')
+    star: svg('<path d="M12 3.5l2.5 5.2 5.6.8-4.1 4 1 5.6-5-2.7-5 2.7 1-5.6-4.1-4 5.6-.8z"/>'),
+    repeat: svg('<path d="M17 2.5l3 3-3 3"/><path d="M4 11V9.5A4 4 0 0 1 8 5.5h12"/><path d="M7 21.5l-3-3 3-3"/><path d="M20 13v1.5a4 4 0 0 1-4 4H4"/>'),
+    upload: svg('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),
+    edit: svg('<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/>')
   };
 
   /* ---------- adressen ---------- */
@@ -62,6 +65,9 @@
   }
   function dayName(key, long) { return cap(fmt(key, { weekday: long ? 'long' : 'short' }).replace('.', '')); }
   function range(wk) { var o = { day: 'numeric', month: 'short' }; return fmt(wk, o) + ' \u2013 ' + fmt(iso(dn(wk) + 6), o); }
+
+  /* een blad (popup) openen; zodra het sluit weet de pagina dat er niets meer open staat */
+  function fsheet(html, opt) { opt = opt || {}; opt.onClose = function () { if (F) F.pop = null; }; return MAT.ui.sheet(html, opt); }
 
   /* ---------- gegevens ---------- */
   var F = { d: null, loading: null, pending: 0, at: 0, off: 0, root: null, built: '', poll: 0, vis: null, uid: '', dropped: false, pop: null, who: '', taskTo: 'all', h: { shop: false, tasks: false, ideas: false }, openAfter: '' };
@@ -136,12 +142,53 @@
     if (w && Array.isArray(w.days)) for (i = 0; i < w.days.length; i++) { d = w.days[i]; if (d && d.dish) { k = lc(d.dish); if (!seen[k]) { seen[k] = 1; out.push(d.dish); } } }
     return out;
   }
-  function weekActs(wk) {
-    var a = acts().items, out = [], i, lo = dn(wk), x;
-    for (i = 0; i < a.length; i++) { x = dn(a[i].day); if (x >= lo && x <= lo + 6) out.push(a[i]); }
-    out.sort(function (p, q) { return (p.day < q.day ? -1 : p.day > q.day ? 1 : 0) || ((p.ts || 0) - (q.ts || 0)); });
+  /* ---------- activiteiten: dagen, tijden en herhaling ---------- */
+  function wdOf(n) { return ((n + 4) % 7 + 7) % 7; }   /* 0 = zondag */
+  function daysIn(y, m) { return new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); }
+  var DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  /* de dagen (als nummers) waarop een activiteit valt tussen lo en hi (inclusief); overgeslagen dagen (ex) tellen niet mee */
+  function actDays(it, lo, hi) {
+    var out = [], s = dn(it.day), r = it.rep, ex = it.ex || [], u, d, x, n, first, wd, wk0, wi, st, y0, m0, dom, k, y, m, dd;
+    if (isNaN(s)) return out;
+    if (!r || !r.k) { if (s >= lo && s <= hi && ex.indexOf(it.day) < 0) out.push(s); return out; }
+    u = r.until ? dn(r.until) : 1e12; if (hi > u) hi = u;
+    d = Math.max(lo, s); if (hi < d) return out;
+    n = Math.max(1, r.n || 1);
+    if (r.k === 'd') { first = s + Math.ceil((d - s) / n) * n; for (x = first; x <= hi; x += n) out.push(x); }
+    else if (r.k === 'w') {
+      wd = (r.dw && r.dw.length) ? r.dw : [wdOf(s)]; wk0 = s - wdOf(s);
+      for (x = d; x <= hi; x++) { wi = Math.round((x - wdOf(x) - wk0) / 7); if (wi % n === 0 && wd.indexOf(wdOf(x)) >= 0) out.push(x); }
+    } else {
+      st = new Date(s * 86400000); y0 = st.getUTCFullYear(); m0 = st.getUTCMonth(); dom = st.getUTCDate();
+      for (k = 0; k < 600; k += n) { y = y0 + Math.floor((m0 + k) / 12); m = (m0 + k) % 12; dd = Math.min(dom, daysIn(y, m)); x = Math.round(Date.UTC(y, m, dd) / 86400000); if (x > hi) break; if (x >= d) out.push(x); }
+    }
+    return out.filter(function (q) { return ex.indexOf(iso(q)) < 0; });
+  }
+  function tKey(it) { return (it.all === false && it.tf) ? it.tf : ''; }
+  /* alle keren dat er iets is tussen twee dagen: { it, n: dagnummer, day: 'JJJJ-MM-DD' }, op volgorde van dag en tijd (hele dag eerst) */
+  function occurrences(lo, hi) {
+    var a = acts().items, out = [], i, j, ds;
+    for (i = 0; i < a.length; i++) { ds = actDays(a[i], lo, hi); for (j = 0; j < ds.length; j++) out.push({ it: a[i], n: ds[j], day: iso(ds[j]) }); }
+    out.sort(function (p, q) { var a1 = tKey(p.it), b1 = tKey(q.it); return (p.n - q.n) || (a1 < b1 ? -1 : a1 > b1 ? 1 : 0) || ((p.it.ts || 0) - (q.it.ts || 0)); });
     return out;
   }
+  function weekActs(wk) { var lo = dn(wk); return occurrences(lo, lo + 6); }
+  function actTime(it) { return (it.all === false && it.tf) ? it.tf + (it.tt ? ' \u2013 ' + it.tt : '') : t('wk3.allday'); }
+  function joinList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ' + t('wk3.and') + ' ' + a[a.length - 1]; }
+  function dowName(d) { return dayName(iso(3 + d), true).toLowerCase(); }   /* 1970-01-04 was een zondag */
+  /* "Elke dinsdag en donderdag tot 31 mrt 2027" */
+  function repText(it) {
+    var r = it.rep, s, days, dom;
+    if (!r || !r.k) return '';
+    if (r.k === 'd') s = r.n === 1 ? t('wk3.rep.d1') : t('wk3.rep.dn', { n: r.n });
+    else if (r.k === 'w') {
+      days = joinList(((r.dw && r.dw.length) ? r.dw : [wdOf(dn(it.day))]).slice().sort(function (p, q) { return DOW_ORDER.indexOf(p) - DOW_ORDER.indexOf(q); }).map(dowName));
+      s = r.n === 1 ? t('wk3.rep.w1', { days: days }) : (r.n === 2 ? t('wk3.rep.w2', { days: days }) : t('wk3.rep.wn', { n: r.n, days: days }));
+    } else { dom = parseInt(it.day.slice(8), 10); s = r.n === 1 ? t('wk3.rep.m1', { d: dom }) : t('wk3.rep.mn', { n: r.n, d: dom }); }
+    return s + (r.until ? ' ' + t('wk3.until', { date: fmt(r.until, { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') }) : '');
+  }
+  function canEditAct(it) { return !!it && (it.by === me() || isAdmin()); }
+  function weekGone(wk) { var w = menu().weeks[wk]; return (w && w.gone && typeof w.gone === 'object') ? w.gone : {}; }
   /* een lijst in open (nieuwste bovenaan) en klaar (laatst afgevinkt bovenaan) */
   function split(list) {
     var open = [], done = [], i;
@@ -219,21 +266,26 @@
   }
   /* het menu: alleen de gerechten van deze week, als balkje (geen dagen, geen datums) */
   function htmlMenu() {
-    var wk = weekKey(F.off), list = weekList(wk), plan = canPlan(), i, h = '<section class="wc wm"><div class="wc-h"><b>' + esc(t('wk2.menu')) + '</b>' + (plan ? '<button type="button" class="wc-plus" data-act="ws.menu" aria-label="' + esc(t('wk2.menu.edit')) + '">' + IC.plus + '</button>' : '') + '</div>';
+    var wk = weekKey(F.off), list = weekList(wk), plan = canPlan(), gone = weekGone(wk), i, g, h = '<section class="wc wm"><div class="wc-h"><b>' + esc(t('wk2.menu')) + '</b>' + (plan ? '<button type="button" class="wc-plus" data-act="ws.menu" aria-label="' + esc(t('wk2.menu.edit')) + '">' + IC.plus + '</button>' : '') + '</div>';
     if (!list.length) return h + '<p class="wc-none">' + esc(t(plan ? 'wk2.menu.empty.plan' : 'wk2.menu.empty')) + '</p></section>';
     h += '<div class="wm-c">';
-    for (i = 0; i < list.length; i++) h += '<span class="wm-i">' + esc(list[i]) + '</span>';
+    for (i = 0; i < list.length; i++) {
+      g = !!gone[lc(list[i])];
+      /* de invullers kunnen een gerecht doorstrepen als het geweest is; iedereen ziet het doorgestreept */
+      h += plan ? '<button type="button" class="wm-i wm-b' + (g ? ' is-gone' : '') + '" data-act="ws.gone" data-d="' + esc(list[i]) + '" aria-pressed="' + (g ? 'true' : 'false') + '" aria-label="' + esc(list[i] + (g ? ' (' + t('wk3.gone') + ')' : '')) + '">' + esc(list[i]) + '</button>'
+        : '<span class="wm-i' + (g ? ' is-gone' : '') + '"' + (g ? ' aria-label="' + esc(list[i] + ' (' + t('wk3.gone') + ')') + '"' : '') + '>' + esc(list[i]) + '</span>';
+    }
     return h + '</div></section>';
   }
-  /* activiteiten: alleen de dagen waarop iets is; iedereen kan er een maken */
+  /* activiteiten van deze week (alleen de dagen waarop iets is); tik op de kaart voor alle aankomende activiteiten */
   function htmlActs() {
-    var wk = weekKey(F.off), list = weekActs(wk), i, a, can, h = '<section class="wc wa"><div class="wc-h"><b>' + esc(t('wk2.acts')) + '</b><button type="button" class="wc-plus" data-act="ws.act.new" aria-label="' + esc(t('wk2.act.new')) + '">' + IC.plus + '</button></div>';
+    var wk = weekKey(F.off), list = weekActs(wk), i, o, it, sub, h = '<section class="wc wa" data-act="ws.acts"><div class="wc-h"><button type="button" class="wc-title" data-act="ws.acts" aria-label="' + esc(t('wk3.acts.open')) + '"><b>' + esc(t('wk2.acts')) + '</b>' + IC.next + '</button><button type="button" class="wc-plus" data-act="ws.act.new" aria-label="' + esc(t('wk2.act.new')) + '">' + IC.plus + '</button></div>';
     if (!list.length) return h + '<p class="wc-none">' + esc(t('wk2.act.none')) + '</p></section>';
     h += '<div class="wa-l">';
     for (i = 0; i < list.length; i++) {
-      a = list[i]; can = a.by === me() || canPlan() || isAdmin();
-      h += '<div class="wa-r' + (a.day === today() ? ' is-today' : '') + '"><span class="wa-d"><small>' + esc(dayName(a.day, false)) + '</small><b>' + parseInt(a.day.slice(8), 10) + '</b></span><span class="wa-t">' + esc(a.text) + '</span>' +
-        (can ? '<button type="button" class="wa-x" data-act="ws.act.del" data-id="' + esc(a.id) + '" aria-label="' + esc(t('wk2.act.del')) + '">' + IC.x + '</button>' : '') + '</div>';
+      o = list[i]; it = o.it;
+      sub = (it.all === false && it.tf ? esc(actTime(it)) : '') + (it.rep ? '<i class="wa-rp" title="' + esc(repText(it)) + '">' + IC.repeat + '</i>' : '');
+      h += '<div class="wa-r' + (o.day === today() ? ' is-today' : '') + '"><span class="wa-d"><small>' + esc(dayName(o.day, false)) + '</small><b>' + parseInt(o.day.slice(8), 10) + '</b></span><span class="wa-t"><b>' + esc(it.text) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>';
     }
     return h + '</div></section>';
   }
@@ -276,12 +328,52 @@
   }
 
   /* ---------- vegen en weken ---------- */
-  var SW = { x: 0, y: 0, t: 0, on: false };
-  function swStart(e) { var p = e.touches ? e.touches[0] : e; if (!e.target.closest || !e.target.closest('#ws-view')) { SW.on = false; return; } SW.x = p.clientX; SW.y = p.clientY; SW.t = Date.now(); SW.on = true; }
-  function swEnd(e) {
-    var p, dx, dy; if (!SW.on) return; SW.on = false; p = e.changedTouches ? e.changedTouches[0] : e; if (!p) return;
+  /* Een veeg naar links of rechts werkt overal op de pagina (niet alleen op het menu): de inhoud schuift met je vinger mee en wisselt van week zodra je ver genoeg veegt of snel veegt.
+     Verticaal scrollen blijft gewoon werken. Niet bij een open popup, de onderste balk of een invoerveld. */
+  var SW = { x: 0, y: 0, t: 0, on: false, h: false, el: null };
+  function swOk(e) {
+    var tg = e.target;
+    if (!F.root || !F.d || !tg || !tg.closest) return false;
+    if (MAT.ui.isSheetOpen && MAT.ui.isSheetOpen()) return false;
+    if (tg.closest('#sheet-host,#mat-bottom-nav,input,select,textarea')) return false;
+    return true;
+  }
+  function swStart(e) {
+    var p = e.touches ? e.touches[0] : e;
+    if (!p || (e.touches && e.touches.length > 1) || !swOk(e)) { SW.on = false; return; }
+    SW.x = p.clientX; SW.y = p.clientY; SW.t = Date.now(); SW.on = true; SW.h = false; SW.el = byId('ws-view');
+  }
+  function swMove(e) {
+    var p, dx, dy;
+    if (!SW.on) return; p = e.touches ? e.touches[0] : e; if (!p) return;
     dx = p.clientX - SW.x; dy = p.clientY - SW.y;
-    if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - SW.t < 900) { if (dx < 0) MAT.act['ws.next'](); else MAT.act['ws.prev'](); }
+    if (!SW.h) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { SW.on = false; return; }   /* omhoog of omlaag scrollen: laten gaan */
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) SW.h = true; else return;
+    }
+    if (SW.el) { SW.el.style.transition = 'none'; SW.el.style.transform = 'translateX(' + Math.round(dx * 0.55) + 'px)'; SW.el.style.opacity = String(1 - Math.min(0.45, Math.abs(dx) / 520)); }
+  }
+  function swReset(el, anim) {
+    if (!el) return;
+    el.style.transition = anim ? 'transform .18s ease, opacity .18s ease' : 'none'; el.style.transform = ''; el.style.opacity = '';
+    setTimeout(function () { el.style.transition = ''; }, 230);
+  }
+  function swEnd(e) {
+    var p, dx, dy, el = SW.el, go = false;
+    if (!SW.on) return; SW.on = false;
+    p = e.changedTouches ? e.changedTouches[0] : e;
+    if (!p) { swReset(el, true); return; }
+    dx = p.clientX - SW.x; dy = p.clientY - SW.y;
+    go = SW.h && Math.abs(dx) > Math.abs(dy) * 1.4 && (Math.abs(dx) >= 60 || (Math.abs(dx) >= 48 && Date.now() - SW.t < 260));
+    swReset(el, !go);
+    if (go) { if (dx < 0) MAT.act['ws.next'](); else MAT.act['ws.prev'](); }
+  }
+  function swCancel() { if (SW.on) { SW.on = false; swReset(SW.el, true); } }
+  function swBind(on) {
+    var m = on ? 'addEventListener' : 'removeEventListener';
+    document[m]('touchstart', swStart, { passive: true }); document[m]('touchmove', swMove, { passive: true });
+    document[m]('touchend', swEnd, { passive: true }); document[m]('touchcancel', swCancel, { passive: true });
+    if (document.body) document.body.classList.toggle('wk-swipe', !!on);
   }
   MAT.act['ws.next'] = function () { if (F.off < 8) { F.off++; slide(1); } };
   MAT.act['ws.prev'] = function () { if (F.off > -4) { F.off--; slide(-1); } };
@@ -302,7 +394,7 @@
     if (k === 'tasks') h += '<div class="wp-for" id="wp-for"></div><div class="wp-who" id="wp-who"></div>';
     h += '<div id="wp-list"></div><div id="wp-hist" class="wp-hist"></div><button type="button" class="fm-btn ghost wp-close" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div>';
     F.h[k] = false; if (k === 'tasks') F.taskTo = 'all';
-    var sh = MAT.ui.sheet(h, { noFocus: true });
+    var sh = fsheet(h, { noFocus: true });
     F.pop = { kind: k, el: sh };
     sh.addEventListener('submit', onPopSubmit);
     paintPop();
@@ -350,6 +442,7 @@
   function paintPop() {
     var l = byId('wp-list'), k = F.pop && F.pop.kind;
     if (!l || !k) return;
+    if (k === 'acts') { var st0 = l.scrollTop; if (setHtml(l, actsListHtml())) l.scrollTop = st0; return; }
     if (k === 'tasks') { setHtml(byId('wp-for'), '<p class="wp-lab">' + esc(t('wk2.task.for')) + '</p><div class="wp-chips">' + chipRow(F.taskTo, 'wp.to', false, t('wk2.task.all')) + '</div>'); setHtml(byId('wp-who'), '<p class="wp-lab">' + esc(t('wk2.task.filter')) + '</p><div class="wp-chips">' + chipRow(F.who, 'wp.who', true, t('wk2.task.filter.all')) + '</div>'); }
     var parts = listHtml(k); setHtml(l, parts.open); setHtml(byId('wp-hist'), parts.hist);
   }
@@ -400,7 +493,7 @@
       }
       return h;
     }
-    sh = MAT.ui.sheet('<div class="fm-sh wp" id="wp"><h2 class="sheet-title">' + esc(t('wk2.menu.title', { range: range(wk) })) + '</h2><p class="wp-hint">' + esc(t('wk2.menu.hint')) + '</p>' +
+    sh = fsheet('<div class="fm-sh wp" id="wp"><h2 class="sheet-title">' + esc(t('wk2.menu.title', { range: range(wk) })) + '</h2><p class="wp-hint">' + esc(t('wk2.menu.hint')) + ' ' + esc(t('wk3.menu.tip')) + '</p>' +
       '<form class="fm-add wp-add" autocomplete="off"><input class="fm-input" name="t" maxlength="60" enterkeyhint="send" placeholder="' + esc(t('wk2.menu.ph')) + '" aria-label="' + esc(t('wk2.menu.ph')) + '"><button type="submit" class="fm-addbtn" aria-label="' + esc(t('wk2.add')) + '">' + IC.plus + '</button></form>' +
       '<div id="wp-mlist" class="wp-ml">' + list() + '</div><div class="fm-btns"><button type="button" class="fm-btn primary" data-me="save">' + esc(t('wk2.menu.done')) + '</button><button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.cancel')) + '</button></div></div>', { noFocus: true });
     F.pop = { kind: 'menu', el: sh };
@@ -423,35 +516,300 @@
         for (j = 0; j < order.length; j++) if (chosen[lc(order[j])]) dishes.push(order[j]);
         MAT.ui.closeSheet(true);
         act('menu_week', { week: wk, dishes: dishes }, function () {
-          var m = menu(), L = m.lib, z, y, found; w = m.weeks[wk]; if (!w) w = m.weeks[wk] = { days: [] }; w.list = dishes.slice(0, 14);
+          var m = menu(), L = m.lib, z, y, found; w = m.weeks[wk]; if (!w) w = m.weeks[wk] = { days: [] }; w.list = dishes.slice(0, 14); (function () { var g2 = {}, q2; for (q2 = 0; q2 < w.list.length; q2++) if (w.gone && w.gone[lc(w.list[q2])]) g2[lc(w.list[q2])] = 1; w.gone = g2; })();
           for (z = 0; z < dishes.length; z++) { found = false; for (y = 0; y < L.length; y++) if (lc(L[y].t) === lc(dishes[z])) found = true; if (!found) L.push({ t: dishes[z], n: 1, ts: Date.now() }); }
         });
       }
     });
   }
 
-  /* ---------- een activiteit maken ---------- */
-  MAT.act['ws.act.new'] = function () { if (F.d) actSheet(); };
-  function actSheet() {
-    var wk = weekKey(F.off), sel = (dn(today()) >= dn(wk) && dn(today()) <= dn(wk) + 6) ? today() : wk, sh, h = '', i, key;
-    for (i = 0; i < 7; i++) { key = iso(dn(wk) + i); h += '<button type="button" class="fm-chip wp-day' + (key === sel ? ' on' : '') + '" data-ad="' + key + '" aria-pressed="' + (key === sel ? 'true' : 'false') + '"><small>' + esc(dayName(key, false)) + '</small> <b>' + parseInt(key.slice(8), 10) + '</b></button>'; }
-    sh = MAT.ui.sheet('<div class="fm-sh wp" id="wp"><h2 class="sheet-title">' + esc(t('wk2.act.new')) + '</h2><p class="wp-lab">' + esc(t('wk2.act.day')) + '</p><div class="wp-chips wp-days">' + h + '</div>' +
-      '<form class="fm-add wp-add" autocomplete="off"><input class="fm-input" name="t" maxlength="60" enterkeyhint="send" placeholder="' + esc(t('wk2.act.ph')) + '" aria-label="' + esc(t('wk2.act.ph')) + '"><button type="submit" class="fm-addbtn" aria-label="' + esc(t('wk2.act.save')) + '">' + IC.check + '</button></form>' +
-      '<button type="button" class="fm-btn ghost wp-close" data-act="ui.closeSheet">' + esc(t('common.cancel')) + '</button></div>', { noFocus: true });
-    F.pop = { kind: 'act', el: sh };
-    sh.addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('[data-ad]') : null, all, j; if (!b) return; sel = b.getAttribute('data-ad');
-      all = sh.querySelectorAll('[data-ad]'); for (j = 0; j < all.length; j++) { all[j].classList.toggle('on', all[j] === b); all[j].setAttribute('aria-pressed', all[j] === b ? 'true' : 'false'); }
-    });
-    sh.addEventListener('submit', function (e) {
-      var inp = sh.querySelector('input[name="t"]'), v, day = sel; e.preventDefault(); v = inp.value.replace(/\s+/g, ' ').trim(); if (!v) { MAT.ui.toast(t('fam.err.empty')); return; }
-      MAT.ui.closeSheet(true);
-      act('act_add', { day: day, text: v }, function () { acts().items.push({ id: 'a_tmp' + Date.now(), day: day, text: cap(v), by: me(), ts: Date.now() }); });
+  /* ---------- alle aankomende activiteiten (popup) ---------- */
+  MAT.act['ws.acts'] = function () { if (F.d) actsPop(); };
+  function actsPop() {
+    var sh;
+    if (!F.d) return;
+    F.actN = 60; F.delAsk = '';
+    sh = fsheet('<div class="fm-sh wp wp-acts" id="wp"><h2 class="sheet-title">' + esc(t('wk3.up.title')) + '</h2><button type="button" class="fm-btn primary wp-new" data-act="ws.act.new">' + IC.plus + '<span>' + esc(t('wk2.act.new')) + '</span></button><div id="wp-list" class="wp-al"></div><button type="button" class="fm-btn ghost wp-close" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div>', { noFocus: true });
+    F.pop = { kind: 'acts', el: sh };
+    paintPop();
+  }
+  function dayHead(key) {
+    var d = dn(key), td = dn(today()), s = dayName(key, true) + ' ' + parseInt(key.slice(8), 10) + ' ' + fmt(key, { month: 'short' }).replace('.', '');
+    if (key.slice(0, 4) !== today().slice(0, 4)) s += ' ' + key.slice(0, 4);
+    if (d === td) return t('wk3.today') + ' \u00b7 ' + s;
+    if (d === td + 1) return t('wk3.tomorrow') + ' \u00b7 ' + s;
+    return s;
+  }
+  function actsListHtml() {
+    var lo = dn(today()), all = occurrences(lo, lo + 400), shown = all.slice(0, F.actN || 60), h = '', last = '', i, o, it, can, ask, meta;
+    if (!all.length) return '<p class="wp-none">' + esc(t('wk3.up.empty')) + '</p>';
+    for (i = 0; i < shown.length; i++) {
+      o = shown[i]; it = o.it; can = canEditAct(it); ask = F.delAsk === it.id + '|' + o.day;
+      if (o.day !== last) { last = o.day; h += '<h3 class="wa-dh' + (o.day === today() ? ' is-today' : '') + '">' + esc(dayHead(o.day)) + '</h3>'; }
+      meta = []; if (it.rep) meta.push(repText(it)); if (it.by) meta.push(userName(it.by));
+      h += '<div class="wa-pr' + (ask ? ' is-ask' : '') + '"><span class="wa-pm"><small class="wa-pt' + (it.all === false && it.tf ? '' : ' is-all') + '">' + esc(actTime(it)) + '</small><b>' + esc(it.text) + '</b>' + (meta.length ? '<small>' + esc(meta.join(' \u00b7 ')) + '</small>' : '') + '</span>' +
+        (can ? '<button type="button" class="wa-pb" data-act="wa.edit" data-id="' + esc(it.id) + '" data-date="' + o.day + '" aria-label="' + esc(t('wk3.edit')) + '">' + IC.edit + '</button><button type="button" class="wa-pb" data-act="wa.del" data-id="' + esc(it.id) + '" data-date="' + o.day + '" aria-label="' + esc(t('common.delete')) + '">' + IC.trash + '</button>' : '') + '</div>';
+      if (ask) h += '<div class="wa-ask" role="group" aria-label="' + esc(t('wk3.del.q')) + '"><span>' + esc(t('wk3.del.q')) + '</span><button type="button" class="fm-chip" data-act="wa.delc" data-s="one">' + esc(t('wk3.del.one')) + '</button><button type="button" class="fm-chip is-danger" data-act="wa.delc" data-s="all">' + esc(t('wk3.del.all')) + '</button><button type="button" class="fm-chip" data-act="wa.delc" data-s="no">' + esc(t('wk3.del.no')) + '</button></div>';
+    }
+    if (all.length > shown.length) h += '<button type="button" class="fm-btn ghost wa-more" data-act="wa.more">' + esc(t('wk3.up.more', { n: all.length - shown.length })) + '</button>';
+    return h;
+  }
+  MAT.act['wa.more'] = function () { F.actN = (F.actN || 60) + 60; paintPop(); };
+  function actById(id) { return findIn(acts().items, id); }
+  function actDelete(id, scope, date) {
+    act('act_del', { id: id, scope: scope, date: date }, function () {
+      var L = acts().items, i, it;
+      for (i = 0; i < L.length; i++) if (L[i].id === id) { it = L[i]; if (it.rep && scope === 'one') it.ex = (it.ex || []).concat([date]); else L.splice(i, 1); break; }
     });
   }
-  MAT.act['ws.act.del'] = function (el) {
-    var id = el.getAttribute('data-id'); if (!F.d) return;
-    act('act_del', { id: id }, function () { var L = acts().items, i; for (i = 0; i < L.length; i++) if (L[i].id === id) { L.splice(i, 1); break; } });
+  MAT.act['wa.del'] = function (el) {
+    var id = el.getAttribute('data-id'), date = el.getAttribute('data-date'), it = actById(id);
+    if (!it || !canEditAct(it)) return;
+    if (it.rep) { F.delAsk = id + '|' + date; paintPop(); return; }   /* een reeks: eerst vragen of het alleen deze keer is */
+    actDelete(id, 'all', date);
+  };
+  MAT.act['wa.delc'] = function (el) {
+    var s = el.getAttribute('data-s'), p = (F.delAsk || '').split('|');
+    F.delAsk = '';
+    if (s === 'no' || p.length < 2) { paintPop(); return; }
+    actDelete(p[0], s, p[1]);
+  };
+  MAT.act['wa.edit'] = function (el) { var it = actById(el.getAttribute('data-id')); if (it && canEditAct(it)) actForm({ it: it, date: el.getAttribute('data-date'), back: true }); };
+  MAT.act['ws.act.new'] = function () { if (F.d) actForm({ back: !!(F.pop && F.pop.kind === 'acts') }); };
+
+  /* ---------- een activiteit maken of wijzigen ---------- */
+  function repCode(r) { return (r && r.k) ? r.k + (r.n || 1) : ''; }
+  function repOpt(code) {
+    var k = code.charAt(0), n = parseInt(code.slice(1), 10) || 1;
+    if (!code) return t('wk3.f.r.none');
+    if (code === 'd1' || code === 'w1' || code === 'w2' || code === 'm1') return t('wk3.f.r.' + code);
+    return t(k === 'd' ? 'wk3.lab.dn' : (k === 'w' ? 'wk3.lab.wn' : 'wk3.lab.mn'), { n: n });
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function plusHour(tm) { var h = parseInt(tm.slice(0, 2), 10) + 1; return h > 23 ? '23:59' : pad2(h) + tm.slice(2); }
+  function actForm(o) {
+    var it = o.it || null, rec = !!(it && it.rep), wkv = weekKey(F.off), tdn = dn(today()), def = (tdn >= dn(wkv) && tdn <= dn(wkv) + 6) ? today() : wkv, back = !!o.back, sh, st;
+    st = { scope: 'all', text: it ? it.text : '', day: it ? it.day : def, all: it ? it.all !== false : true, tf: (it && it.tf) || '18:00', tt: it ? (it.tt || '') : '19:00',
+      rk: (it && it.rep) ? repCode(it.rep) : '', dw: (it && it.rep && it.rep.dw && it.rep.dw.length) ? it.rep.dw.slice() : [wdOf(dn(it ? it.day : def))], dwAuto: !(it && it.rep && it.rep.dw && it.rep.dw.length),
+      untilOn: !!(it && it.rep && it.rep.until), until: (it && it.rep && it.rep.until) || '' };
+    function field(name) { return sh.querySelector('[name="' + name + '"]'); }
+    function sync() {
+      var f;
+      if ((f = field('t'))) st.text = f.value; if ((f = field('d'))) st.day = f.value; if ((f = field('all'))) st.all = f.checked;
+      if ((f = field('tf'))) st.tf = f.value; if ((f = field('tt'))) st.tt = f.value; if ((f = field('rk'))) st.rk = f.value;
+      if ((f = field('un'))) st.untilOn = f.value === 'd'; if ((f = field('ud'))) st.until = f.value;
+    }
+    function seg(v) { return '<button type="button" class="fm-chip af-sg' + (st.scope === v ? ' on' : '') + '" data-af="scope" data-v="' + v + '" aria-pressed="' + (st.scope === v ? 'true' : 'false') + '">' + esc(t('wk3.f.sc.' + v)) + '</button>'; }
+    function draw() {
+      var one = rec && st.scope === 'one', h, codes = ['', 'd1', 'w1', 'w2', 'm1'], i, d, weekly;
+      if (st.rk && codes.indexOf(st.rk) < 0) codes.push(st.rk);
+      weekly = st.rk.charAt(0) === 'w';
+      h = '<div class="fm-sh wp af" id="wp"><h2 class="sheet-title">' + esc(t(it ? 'wk3.f.edit' : 'wk3.f.new')) + '</h2><form class="af-form" autocomplete="off" novalidate>';
+      if (rec) h += '<p class="wp-lab">' + esc(t('wk3.f.scope')) + '</p><div class="af-seg" role="group">' + seg('all') + seg('one') + '</div>';
+      h += '<p class="wp-lab">' + esc(t('wk3.f.what')) + '</p><input class="fm-input" name="t" maxlength="80" enterkeyhint="done" value="' + esc(st.text) + '" placeholder="' + esc(t('wk3.f.ph')) + '" aria-label="' + esc(t('wk3.f.what')) + '">';
+      h += '<p class="wp-lab">' + esc(t(rec && !one ? 'wk3.f.starts' : 'wk3.f.date')) + '</p><input class="fm-input af-in" type="date" name="d" value="' + esc(st.day) + '" aria-label="' + esc(t('wk3.f.date')) + '">';
+      h += '<label class="fm-sw af-all"><input type="checkbox" name="all"' + (st.all ? ' checked' : '') + '><span>' + esc(t('wk3.f.allday')) + '</span></label>';
+      if (!st.all) h += '<div class="af-times"><label><span class="wp-lab">' + esc(t('wk3.f.from')) + '</span><input class="fm-input af-in" type="time" name="tf" value="' + esc(st.tf) + '"></label><label><span class="wp-lab">' + esc(t('wk3.f.to')) + '</span><input class="fm-input af-in" type="time" name="tt" value="' + esc(st.tt) + '"></label></div>';
+      if (!one) {
+        h += '<p class="wp-lab">' + esc(t('wk3.f.repeat')) + '</p><select class="fm-input af-sel" name="rk" aria-label="' + esc(t('wk3.f.repeat')) + '">';
+        for (i = 0; i < codes.length; i++) h += '<option value="' + codes[i] + '"' + (codes[i] === st.rk ? ' selected' : '') + '>' + esc(repOpt(codes[i])) + '</option>';
+        h += '</select>';
+        if (weekly) {
+          h += '<p class="wp-lab">' + esc(t('wk3.f.days')) + '</p><div class="af-dw" role="group">';
+          for (i = 0; i < DOW_ORDER.length; i++) { d = DOW_ORDER[i]; h += '<button type="button" class="fm-chip af-d' + (st.dw.indexOf(d) >= 0 ? ' on' : '') + '" data-af="dw" data-v="' + d + '" aria-pressed="' + (st.dw.indexOf(d) >= 0 ? 'true' : 'false') + '" aria-label="' + esc(dowName(d)) + '">' + esc(dayName(iso(3 + d), false)) + '</button>'; }
+          h += '</div>';
+        }
+        if (st.rk) {
+          h += '<p class="wp-lab">' + esc(t('wk3.f.stop')) + '</p><select class="fm-input af-sel" name="un" aria-label="' + esc(t('wk3.f.stop')) + '"><option value=""' + (st.untilOn ? '' : ' selected') + '>' + esc(t('wk3.f.s.never')) + '</option><option value="d"' + (st.untilOn ? ' selected' : '') + '>' + esc(t('wk3.f.s.date')) + '</option></select>';
+          if (st.untilOn) h += '<input class="fm-input af-in af-until" type="date" name="ud" value="' + esc(st.until) + '" aria-label="' + esc(t('wk3.f.until')) + '">';
+        }
+      }
+      return h + '<div class="fm-btns"><button type="submit" class="fm-btn primary">' + esc(t('wk3.f.save')) + '</button><button type="button" class="fm-btn ghost" data-af="cancel">' + esc(t('common.cancel')) + '</button></div></form></div>';
+    }
+    function redraw(skip) { var w = sh.querySelector('#wp'), keep = sh.scrollTop; if (!skip) sync(); w.outerHTML = draw(); sh.scrollTop = keep; }
+    function leave() { MAT.ui.closeSheet(true); F.pop = null; if (back) setTimeout(actsPop, 260); }
+    function save() {
+      var text, day, rep = null, k, n, err = '', one = rec && st.scope === 'one', body, p, tmp;
+      sync(); text = st.text.replace(/\s+/g, ' ').trim(); day = st.day;
+      if (!text) err = 'empty';
+      else if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(dn(day)) || iso(dn(day)) !== day) err = 'bad_day';
+      else if (!st.all && !/^\d\d:\d\d$/.test(st.tf)) err = 'bad_time';
+      else if (!st.all && st.tt && !(/^\d\d:\d\d$/.test(st.tt) && st.tt > st.tf)) err = 'bad_time';
+      if (!err && !one && st.rk) {
+        k = st.rk.charAt(0); n = parseInt(st.rk.slice(1), 10) || 1;
+        rep = { k: k, n: n, dw: k === 'w' ? st.dw.slice() : [], until: st.untilOn ? st.until : '' };
+        if (st.untilOn && (!/^\d{4}-\d{2}-\d{2}$/.test(st.until) || isNaN(dn(st.until)) || dn(st.until) < dn(day))) err = 'bad_until';
+      }
+      if (err) { MAT.ui.toast(errText({ code: err })); return; }
+      body = { text: text, day: day, all: st.all ? 1 : 0, tf: st.all ? '' : st.tf, tt: st.all ? '' : st.tt, rep: rep };
+      if (it) { body.id = it.id; body.scope = one ? 'one' : 'all'; body.date = o.date || it.day; }
+      MAT.ui.closeSheet(true); F.pop = null;
+      if (it) p = act('act_edit', body, null);
+      else { tmp = { id: 'a_tmp' + Date.now(), day: day, text: cap(text), by: me(), ts: Date.now(), all: !!st.all, tf: body.tf, tt: body.tt, rep: rep, ex: [] }; p = act('act_add', body, function () { acts().items.push(tmp); }); }
+      if (back) setTimeout(actsPop, 260);
+      return p;
+    }
+    sh = fsheet(draw(), { noFocus: true });
+    F.pop = { kind: 'af', el: sh };
+    if (it && rec) { st.scope = 'all'; }
+    sh.addEventListener('submit', function (e) { e.preventDefault(); save(); });
+    sh.addEventListener('input', function (e) { var n = e.target && e.target.name; if (n === 't') st.text = e.target.value; });
+    sh.addEventListener('change', function (e) {
+      var nm = e.target && e.target.name;
+      if (nm === 'all' || nm === 'un') { redraw(); return; }
+      if (nm === 'rk') { sync(); if (st.rk.charAt(0) === 'w' && st.dwAuto) st.dw = [wdOf(dn(st.day))]; redraw(); return; }
+      if (nm === 'tf') { sync(); if (st.tt && st.tt <= st.tf) { st.tt = plusHour(st.tf); if (field('tt')) field('tt').value = st.tt; } return; }
+      if (nm === 'd') { sync(); if (st.dwAuto && /^\d{4}-\d{2}-\d{2}$/.test(st.day) && !isNaN(dn(st.day))) { st.dw = [wdOf(dn(st.day))]; if (st.rk.charAt(0) === 'w') redraw(); } return; }
+      sync();
+    });
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-af]') : null, a, v, ix;
+      if (!b) return; a = b.getAttribute('data-af'); v = b.getAttribute('data-v');
+      if (a === 'cancel') { leave(); return; }
+      sync();
+      if (a === 'scope') { st.scope = v; st.day = v === 'one' ? (o.date || it.day) : it.day; redraw(true); }
+      else if (a === 'dw') { v = parseInt(v, 10); ix = st.dw.indexOf(v); if (ix >= 0) { if (st.dw.length > 1) st.dw.splice(ix, 1); } else st.dw.push(v); st.dwAuto = false; redraw(true); }
+    });
+  }
+
+  /* ---------- activiteiten importeren (CSV, alleen de beheerder) ---------- */
+  /* Kolommen (in elke volgorde, met een kopregel): datum, titel, van, tot, hele dag, herhaling, dagen, einddatum. Scheidingsteken ; of , of tab. Zonder kopregel is de volgorde datum, titel, van, tot, herhaling, dagen, einddatum. */
+  var CSV_AL = { day: 'datum date dag begindatum startdatum startdate', text: 'titel title activiteit activity omschrijving naam name tekst summary onderwerp subject', tf: 'van start starttijd begintijd from starttime begin tijdvan', tt: 'tot einde eind eindtijd end endtime to tijdtot',
+    all: 'heledag alldag allday', rep: 'herhaling herhalen repeat frequentie recurrence', dw: 'dagen weekdagen days weekdays', until: 'einddatum totdatum until enddate herhaaltot herhalingtot stopt laatstedag' };
+  var CSV_MAP = (function () { var m = {}, k, a, i; for (k in CSV_AL) if (CSV_AL.hasOwnProperty(k)) { a = CSV_AL[k].split(' '); for (i = 0; i < a.length; i++) m[a[i]] = k; } return m; })();
+  var CSV_DAYS = { ma: 1, di: 2, wo: 3, do: 4, vr: 5, za: 6, zo: 0, mo: 1, tu: 2, we: 3, th: 4, fr: 5, sa: 6, su: 0 };
+  function csvTable(text) {
+    var rows = [], row = [], cell = '', q = false, i, ch, first, c1, c2, c3, d, nl;
+    text = String(text || '').replace(/^\uFEFF/, '');
+    first = text.split(/\r?\n/)[0] || ''; c1 = first.split(';').length; c2 = first.split('\t').length; c3 = first.split(',').length;
+    d = (c1 >= c2 && c1 >= c3 && c1 > 1) ? ';' : ((c2 >= c3 && c2 > 1) ? '\t' : ',');
+    function endRow() { row.push(cell); cell = ''; var any = false, k; for (k = 0; k < row.length; k++) if (row[k].replace(/\s+/g, '') !== '') any = true; if (any) rows.push(row); row = []; }
+    for (i = 0; i < text.length; i++) {
+      ch = text.charAt(i);
+      if (q) { if (ch === '"') { if (text.charAt(i + 1) === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"' && cell === '') q = true;
+      else if (ch === d) { row.push(cell); cell = ''; }
+      else if (ch === '\n') endRow();
+      else if (ch !== '\r') cell += ch;
+    }
+    if (cell !== '' || row.length) endRow();
+    return rows;
+  }
+  function norm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z]/g, ''); }
+  function trimS(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
+  function parseDate(s) {   /* '' = leeg, null = niet te lezen */
+    var m, y, mo, d, key;
+    s = trimS(s); if (!s) return '';
+    m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s);
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else { m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/.exec(s); if (!m) return null; d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+    key = y + '-' + pad2(mo) + '-' + pad2(d);
+    return (isNaN(dn(key)) || iso(dn(key)) !== key) ? null : key;
+  }
+  function parseTime(s) {
+    var m, h, mi;
+    s = trimS(s).toLowerCase(); if (!s) return '';
+    m = /^(\d{1,2})[:.hu](\d{2})(?::\d{2})?$/.exec(s) || /^(\d{1,2})\s*(?:u|h|uur)$/.exec(s) || /^(\d{2})(\d{2})$/.exec(s) || /^(\d{1,2})$/.exec(s);
+    if (!m) return null; h = +m[1]; mi = m[2] ? +m[2] : 0;
+    return (h > 23 || mi > 59) ? null : pad2(h) + ':' + pad2(mi);
+  }
+  function parseRep(s) {   /* { k: '' } = niet herhalen, null = niet te lezen */
+    var m, n = 1;
+    s = trimS(s).toLowerCase(); if (!s || /^(nooit|geen|niet|none|no|nee|never|eenmalig|once|-)$/.test(s)) return { k: '' };
+    m = /(\d+)/.exec(s); if (m) n = Math.max(1, +m[1]);
+    if (/tweewekelijks|twee wekelijks|om de week|om de andere week|biweekly|every other week|fortnight/.test(s)) return { k: 'w', n: 2 };
+    if (/week|weken|wekelijks|weekly/.test(s)) return { k: 'w', n: n };
+    if (/maand|month/.test(s)) return { k: 'm', n: n };
+    if (/dag|daily|day/.test(s)) return { k: 'd', n: n };
+    return null;
+  }
+  function parseDays(s) {
+    var tk = trimS(s).toLowerCase().split(/[^a-z]+/), out = [], i, v;
+    for (i = 0; i < tk.length; i++) { if (tk[i].length < 2 || tk[i] === 'en' || tk[i] === 'and' || tk[i] === 'of') continue; v = CSV_DAYS[tk[i].slice(0, 2)]; if (v === undefined) return null; if (out.indexOf(v) < 0) out.push(v); }
+    return out;
+  }
+  /* de tabel omzetten naar activiteiten: { rows, errs: [{ l, k }], total, trunc } */
+  function csvRows(text) {
+    var tb = csvTable(text), res = { rows: [], errs: [], total: 0, trunc: false, nocols: false }, idx = {}, hdr = false, c, key, first, start = 0, i, r, cell, line, day, txt, tf, tt, all, rp, dw, un, bad, row, cap = 300;
+    if (!tb.length) return res;
+    first = tb[0];
+    for (c = 0; c < first.length; c++) { key = CSV_MAP[norm(first[c])]; if (key && idx[key] === undefined) { idx[key] = c; hdr = true; } }
+    if (hdr) { if (idx.day === undefined || idx.text === undefined) { res.nocols = true; return res; } start = 1; }
+    else idx = { day: 0, text: 1, tf: 2, tt: 3, rep: 4, dw: 5, until: 6 };
+    function g(name) { return idx[name] === undefined ? '' : trimS(r[idx[name]]); }
+    res.total = tb.length - start;
+    for (i = start; i < tb.length; i++) {
+      if (res.rows.length >= cap) { res.trunc = true; break; }
+      r = tb[i]; line = i + 1; bad = '';
+      day = parseDate(g('day')); txt = g('text').replace(/\s+/g, ' '); tf = parseTime(g('tf')); tt = parseTime(g('tt')); un = parseDate(g('until')); rp = parseRep(g('rep'));
+      all = norm(g('all')); all = (all === 'ja' || all === 'yes' || all === 'true' || all === 'x' || all === 'waar' || all === 'j' || all === 'y');
+      dw = g('dw') ? parseDays(g('dw')) : [];
+      if (day === '') bad = 'nodate'; else if (day === null) bad = 'date';
+      else if (!txt) bad = 'title';
+      else if (tf === null || tt === null || (tt && !tf) || (tf && tt && tt <= tf)) bad = 'time';
+      else if (rp === null) bad = 'rep';
+      else if (dw === null) bad = 'days';
+      else if (un === null || (un && un < day)) bad = 'until';
+      if (bad) { res.errs.push({ l: line, k: bad }); continue; }
+      row = { day: day, text: txt, all: (all || !tf) ? 1 : 0, tf: (all || !tf) ? '' : tf, tt: (all || !tf) ? '' : tt, rep: rp.k ? { k: rp.k, n: rp.n, dw: rp.k === 'w' ? dw : [], until: un || '' } : null };
+      res.rows.push(row);
+    }
+    return res;
+  }
+  function decodeBytes(buf) {
+    var u8 = new Uint8Array(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch (e) {}
+    try { return new TextDecoder('windows-1252').decode(u8); } catch (e2) {}
+    var s = '', i; for (i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return s;
+  }
+  MAT.act['fam.import'] = function () { if (F.d && isAdmin()) importSheet(); };
+  function importSheet() {
+    var sh, res = null, ex = 'datum;titel;van;tot;herhaling;dagen;einddatum\n2027-01-05;Hockey training;18:30;19:45;wekelijks;di,do;2027-03-31\n2027-01-08;Kerstdiner met familie Gerrits;;;;;\n2027-01-12;Zwemles;17:00;18:00;om de week;di;';
+    sh = fsheet('<div class="fm-sh wp im"><h2 class="sheet-title">' + esc(t('wk3.im.title')) + '</h2><p class="sheet-text">' + esc(t('wk3.im.text')) + '</p><pre class="im-ex" aria-label="' + esc(t('wk3.im.example')) + '">' + esc(ex) + '</pre>' +
+      '<label class="fm-btn primary im-pick"><span>' + esc(t('wk3.im.pick')) + '</span><input type="file" id="im-file" accept=".csv,.txt,text/csv,text/plain,application/vnd.ms-excel"></label><div id="im-prev" class="im-prev" aria-live="polite"></div>' +
+      '<div class="fm-btns"><button type="button" class="fm-btn primary" id="im-go" disabled>' + esc(t('wk3.im.go', { n: 0 })) + '</button><button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.cancel')) + '</button></div></div>', { noFocus: true });
+    F.pop = { kind: 'im', el: sh };
+    function show(r) {
+      var h = '', i, o, e;
+      res = r;
+      if (r.nocols) h = '<p class="im-bad">' + esc(t('wk3.im.nocols')) + '</p>';
+      else if (!r.rows.length && !r.errs.length) h = '<p class="im-bad">' + esc(t('wk3.im.none')) + '</p>';
+      else {
+        h = '<p class="im-sum"><b>' + esc(t('wk3.im.found', { n: r.rows.length })) + '</b>' + (r.errs.length ? ' \u00b7 ' + esc(t('wk3.im.skipped', { n: r.errs.length })) : '') + '</p>';
+        if (r.trunc) h += '<p class="im-bad">' + esc(t('wk3.im.big', { n: 300 })) + '</p>';
+        h += '<div class="im-list">';
+        for (i = 0; i < Math.min(5, r.rows.length); i++) { o = r.rows[i]; h += '<div class="im-r"><span>' + esc(fmt(o.day, { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '')) + '</span><b>' + esc(o.text) + '</b><small>' + esc((o.all ? t('wk3.allday') : o.tf + (o.tt ? ' \u2013 ' + o.tt : '')) + (o.rep ? ' \u00b7 ' + repText({ rep: o.rep, day: o.day }) : '')) + '</small></div>'; }
+        if (r.rows.length > 5) h += '<p class="im-more">' + esc(t('wk3.im.more', { n: r.rows.length - 5 })) + '</p>';
+        h += '</div>';
+        for (i = 0; i < Math.min(5, r.errs.length); i++) { e = r.errs[i]; h += '<p class="im-err">' + esc(t('wk3.im.err.' + e.k, { l: e.l })) + '</p>'; }
+        if (r.errs.length > 5) h += '<p class="im-more">' + esc(t('wk3.im.more', { n: r.errs.length - 5 })) + '</p>';
+      }
+      sh.querySelector('#im-prev').innerHTML = h;
+      var go = sh.querySelector('#im-go'); go.disabled = !r.rows.length; go.textContent = t('wk3.im.go', { n: r.rows.length });
+    }
+    sh.querySelector('#im-file').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0], fr;
+      if (!f) return;
+      fr = new FileReader();
+      fr.onload = function () { try { show(csvRows(decodeBytes(fr.result))); } catch (er) { sh.querySelector('#im-prev').innerHTML = '<p class="im-bad">' + esc(t('wk3.im.none')) + '</p>'; } };
+      fr.onerror = function () { sh.querySelector('#im-prev').innerHTML = '<p class="im-bad">' + esc(t('wk3.im.none')) + '</p>'; };
+      fr.readAsArrayBuffer(f);
+    });
+    sh.querySelector('#im-go').addEventListener('click', function () {
+      if (!res || !res.rows.length) return;
+      var rows = res.rows; MAT.ui.closeSheet(true); F.pop = null;
+      act('act_import', { rows: rows }, null).then(function (r) { if (r) MAT.ui.toast(t('wk3.im.done', { a: r.added || 0, d: r.dup || 0, b: (r.bad || 0) + (r.full || 0) })); });
+    });
+  }
+  MAT.csv = { rows: csvRows, table: csvTable };
+
+  /* ---------- een gerecht doorstrepen: het is geweest (alleen de invullers) ---------- */
+  MAT.act['ws.gone'] = function (el) {
+    var d = el.getAttribute('data-d'), wk, key, w, on;
+    if (!F.d || !canPlan()) return;
+    wk = weekKey(F.off); key = lc(d); w = menu().weeks[wk]; if (!w) return;
+    on = !(w.gone && w.gone[key]);
+    act('menu_gone', { week: wk, dish: d, gone: on ? 1 : 0 }, function () { if (!w.gone) w.gone = {}; if (on) w.gone[key] = 1; else delete w.gone[key]; });
   };
 
   /* ---------- een kind: de weken waarin alles klaar was ---------- */
@@ -465,7 +823,7 @@
       '<p class="wp-lab">' + esc(t('wk2.kid.cur')) + '</p><div class="kw-r' + (tot && cur >= tot ? ' is-full' : '') + '"><span class="kw-d">' + esc(range(c.week)) + '</span>' + (tot && cur >= tot ? '<span class="kw-b">' + IC.check + '<b>100%</b></span>' : '<span class="kw-n">' + esc(t('wk2.kid.of', { a: cur, b: tot })) + '</span>') + '</div>' +
       '<p class="wp-lab">' + esc(t('wk2.kid.weeks')) + '</p>' + (rows ? '<div class="kw-l">' + rows + '</div>' : '<p class="wp-none">' + esc(t('wk2.kid.none')) + '</p>') +
       '<button type="button" class="fm-btn ghost wp-close" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div>';
-    MAT.ui.sheet(h, { noFocus: true }); F.pop = null;
+    fsheet(h, { noFocus: true }); F.pop = null;
   }
 
   /* ---------- de klusjes aanpassen en afvinken ---------- */
@@ -490,7 +848,7 @@
         '<div class="fm-btns"><button type="button" class="fm-btn primary" data-ce="save">' + esc(t('adm.save')) + '</button><button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.cancel')) + '</button></div>';
       return s;
     }
-    sh = MAT.ui.sheet('<div class="fm-sh" id="ce">' + draw() + '</div>');
+    sh = fsheet('<div class="fm-sh" id="ce">' + draw() + '</div>');
     function keep() { var ns = sh.querySelectorAll('.ce-n'), k; for (k = 0; k < ns.length; k++) rows[+ns[k].getAttribute('data-i')].text = ns[k].value; }
     sh.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-ce]') : null, a, i2, root;
@@ -515,8 +873,8 @@
     mem = F.d.members || []; pl = F.d.planners || [];
     h = '<div class="fm-sh"><h2 class="sheet-title">' + esc(t('wk.title')) + '</h2><p class="sheet-text">' + esc(t('fam.aboutText')) + '</p><div class="fm-list in">';
     for (i = 0; i < mem.length; i++) h += '<div class="fm-row fm-hrow">' + av(mem[i], 'fm-av-s') + '<span class="fm-txt3">' + esc(userName(mem[i])) + (pl.indexOf(mem[i]) >= 0 ? '<small>' + esc(t('fam.planner')) + '</small>' : '') + '</span></div>';
-    h += '</div><div class="fm-btns">' + (isAdmin() ? '<button type="button" class="fm-btn primary" data-act="fam.members">' + esc(t('fam.members')) + '</button>' : '') + '<button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div></div>';
-    sh = MAT.ui.sheet(h);
+    h += '</div><div class="fm-btns">' + (isAdmin() ? '<button type="button" class="fm-btn primary" data-act="fam.members">' + esc(t('fam.members')) + '</button><button type="button" class="fm-btn" data-act="fam.import">' + IC.upload + '<span>' + esc(t('wk3.im.btn')) + '</span></button>' : '') + '<button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div></div>';
+    sh = fsheet(h);
   };
   MAT.act['fam.members'] = function () {
     var all, h, sh, mem, pl, i, p;
@@ -531,7 +889,7 @@
         '<label class="fm-sw"><input type="checkbox" data-k="p" ' + (pl[p.id] ? 'checked ' : '') + 'aria-label="' + esc(t('fam.isPlanner', { name: p.name })) + '"><span>' + esc(t('fam.plans')) + '</span></label></div>';
     }
     h += '</div><div class="fm-btns"><button type="button" class="fm-btn primary" id="fm-msave">' + esc(t('adm.save')) + '</button><button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.cancel')) + '</button></div></div>';
-    sh = MAT.ui.sheet(h);
+    sh = fsheet(h);
     sh.querySelector('#fm-msave').addEventListener('click', function () {
       var ms = [], ps = [], rows = sh.querySelectorAll('.fm-mrow'), r, id, m, pp;
       for (r = 0; r < rows.length; r++) { id = rows[r].getAttribute('data-u'); m = rows[r].querySelector('[data-k="m"]').checked; pp = rows[r].querySelector('[data-k="p"]').checked; if (m) { ms.push(id); if (pp) ps.push(id); } }
@@ -553,7 +911,7 @@
       startNav();
       if (!member()) { setTimeout(function () { MAT.go('home'); }, 0); return; }
       stopPolling();   /* een nieuwe opbouw ruimt eerst op wat er nog liep, zodat er nooit twee timers of luisteraars zijn */
-      root.addEventListener('touchstart', swStart, { passive: true }); root.addEventListener('touchend', swEnd, { passive: true });
+      swBind(true);   /* vegen werkt overal op de pagina */
       F.vis = function () { if (document.visibilityState === 'visible') load(); };
       document.addEventListener('visibilitychange', F.vis);
       F.poll = setInterval(function () { if (document.visibilityState === 'visible') load(); }, 5000);
@@ -571,7 +929,7 @@
   function stopPolling() {
     clearInterval(F.poll); F.poll = 0;
     if (F.vis) { document.removeEventListener('visibilitychange', F.vis); F.vis = null; }
-    if (F.root) { F.root.removeEventListener('touchstart', swStart); F.root.removeEventListener('touchend', swEnd); }
+    swBind(false);
   }
   /* de oude adressen (#/gezin, #/gezin/menu ...) sturen door; meldingen op toestellen die nog niet bijgewerkt zijn blijven zo werken */
   MAT.routes.gezin = {
@@ -589,11 +947,11 @@
     if (!member()) return '';
     ensureFresh(); schedNav();
     d = F.d;
-    if (d && d.menu) { list = weekList(d.week); open = split(shop().items).open.length; tk = split(tasks().items).open; for (i = 0; i < tk.length; i++) if (mineTask(tk[i])) mine++; }
+    if (d && d.menu) { list = weekList(d.week); var gn = weekGone(d.week), rest = list.filter(function (x) { return !gn[lc(x)]; }); if (rest.length) list = rest; open = split(shop().items).open.length; tk = split(tasks().items).open; for (i = 0; i < tk.length; i++) if (mineTask(tk[i])) mine++; }
     sub = !d ? t('fam.cardSub') : (list.length ? list.slice(0, 3).join(' \u00b7 ') + (list.length > 3 ? ' +' + (list.length - 3) : '') : t('wk2.card.none'));
     meta = !d ? t('fam.cardMeta') : t('fam.cardCounts', { a: open, b: mine });
     return '<a class="gcard fam-home' + (mine && d ? ' is-turn' : '') + '" href="#/week"><span class="gthumb fam-thumb">' + IC.cal + '</span><span class="gc-main"><span class="gc-name">' + esc(t('wk.title')) + '</span><span class="gc-sub">' + esc(sub) + '</span><span class="gc-meta">' + esc(meta) + '</span></span>' + (MAT.icon ? MAT.icon('chevron', 'gc-chev') : '') + '</a>';
   }
-  MAT.fam = { homeCard: homeCard, icon: IC.cal, state: function () { return F; }, ensureNav: ensureNav };
+  MAT.fam = { homeCard: homeCard, icon: IC.cal, state: function () { return F; }, ensureNav: ensureNav, days: actDays, repText: repText };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startNav); else startNav();
 })();

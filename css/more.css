@@ -150,3 +150,9 @@
 
 @media (min-width:860px){.c4,.ttt{max-width:min(100%,420px)}.bs-wrap-o{max-width:min(100%,360px)}}
 @media (prefers-reduced-motion:reduce){.c4-d.new,.c4-d.win circle:first-child,.c4-line,.ttt-x.new path,.ttt-o.new circle,.ttt-line,.bs-c.new .mk,.mk.aimr,.wd-word.done .wd-l{animation:none!important}.c4-line,.ttt-line{stroke-dashoffset:0}}
+/* 0.9.28: het twaalfde vakje "Meer" op Home en de popup met alle spellen */
+button.fh-tile{font:inherit;font-size:12px;font-weight:650;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+.gm-h{margin:14px 2px 8px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted,#8a867c)}
+.gm-h:first-of-type{margin-top:6px}
+.gm-all{margin-bottom:2px}
+.sheet .fh-tiles .fh-tile{min-height:92px}

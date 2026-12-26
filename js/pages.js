@@ -262,10 +262,10 @@ function lvlName(l, g) { return g === 'beverbende' ? t('bev.lvl.' + (l || 1)) : 
     } else if (!mine.length && !inc.length) h = '<h2 class="h-section">' + esc(t('home.games')) + '</h2><div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
     sec('running', h);
     /* speel iets */
-    var gm = ['chess', 'checkers', 'backgammon', 'beverbende', 'connect4', 'tictactoe', 'battleship'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'wordoku', 'murdoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
-    var ic = function (x) { return MAT.boardGames ? MAT.boardGames.icon(x) : ''; };
-    sec('play', (gm.length || so.length) ? '<h2 class="h-section">' + esc(t('home.play')) + '<a class="h-link" href="#/play">' + esc(t('home.allGames')) + '</a></h2><div class="fh-tiles">' +
-      gm.map(function (x) { return '<a class="fh-tile" href="' + (x === 'beverbende' ? '#/bevnew' : '#/new/' + x) + '">' + ic(x) + '<span>' + esc(tileName(x)) + '</span></a>'; }).concat(so.map(function (x) { return '<a class="fh-tile" href="#/play/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; })).join('') + '</div>' : '');
+    var gl = gameLists(), gm = gl.gm, so = gl.so, tiles = gm.map(function (x) { return gameTile(x, false); }).concat(so.map(function (x) { return gameTile(x, true); }));
+    /* hooguit 12 vakjes: bij meer dan 12 spellen staan er 11 en is het twaalfde vakje "Meer" (drie puntjes) met een popup met alle spellen (0.9.28) */
+    if (tiles.length > 12) tiles = tiles.slice(0, 11).concat(['<button type="button" class="fh-tile fh-more" data-act="home.games" aria-label="' + esc(t('home.moreTitle')) + '">' + I('more') + '<span>' + esc(t('home.more')) + '</span></button>']);
+    sec('play', (gm.length || so.length) ? '<h2 class="h-section">' + esc(t('home.play')) + '<a class="h-link" href="#/play">' + esc(t('home.allGames')) + '</a></h2><div class="fh-tiles">' + tiles.join('') + '</div>' : '');
     /* net gespeeld (zonder uitslag of punten) */
     sec('recent', done.length ? '<h2 class="h-section">' + esc(t('home.recent')) + '</h2><div class="group">' + done.map(function (g) {
       var opp = S().user(oppOf(g, me.id)); if (!opp) return '';
@@ -273,6 +273,22 @@ function lvlName(l, g) { return g === 'beverbende' ? t('bev.lvl.' + (l || 1)) : 
     }).join('') + '</div>' : '');
     return out;
   }
+  /* de spellen op Home: eerst de bordspellen (samen of tegen de computer), dan de spellen voor een speler alleen; uitgezet door de beheerder = weg */
+  function gameLists() {
+    var on = function (x) { return !S().gameOn || S().gameOn(x); };
+    return { gm: ['chess', 'checkers', 'backgammon', 'beverbende', 'connect4', 'tictactoe', 'battleship'].filter(on), so: ['sudoku', 'wordoku', 'murdoku', 'tetris', 'snake', 'solitaire'].filter(on) };
+  }
+  function gameTile(x, solo) {
+    var ic = MAT.boardGames ? MAT.boardGames.icon(x) : '';
+    return '<a class="fh-tile" href="' + (solo ? '#/play/' + x : (x === 'beverbende' ? '#/bevnew' : '#/new/' + x)) + '">' + ic + '<span>' + esc(tileName(x)) + '</span></a>';
+  }
+  MAT.act['home.games'] = function () {
+    var gl = gameLists(), sh = MAT.ui.sheet('<h2 class="sheet-title">' + esc(t('home.moreTitle')) + '</h2>' +
+      (gl.gm.length ? '<h3 class="gm-h">' + esc(t('home.moreTogether')) + '</h3><div class="fh-tiles gm-all">' + gl.gm.map(function (x) { return gameTile(x, false); }).join('') + '</div>' : '') +
+      (gl.so.length ? '<h3 class="gm-h">' + esc(t('home.moreSolo')) + '</h3><div class="fh-tiles gm-all">' + gl.so.map(function (x) { return gameTile(x, true); }).join('') + '</div>' : '') +
+      '<button type="button" class="btn btn-ghost btn-block mt" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button>');
+    sh.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href]')) MAT.ui.closeSheet(true); });   /* een spel kiezen sluit de popup */
+  };
   function inviteRow(g, me, incoming) {
     var opp = S().user(oppOf(g, me.id));
     return '<div class="row invite">' + avatar(opp) + '<div class="row-main"><div class="row-title">' + esc(opp.name) + '</div><div class="row-sub">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' \u00b7 ' : '') + t(incoming ? 'home.gotSub' : 'home.sentSub', { color: t('color.' + myColor(g, me.id)) }) + '</div></div></div>' +
