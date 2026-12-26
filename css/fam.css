@@ -375,3 +375,108 @@ button.wk-mt .wk-dish.is-empty{color:var(--amber2,#e8b56a)}
 @media (prefers-reduced-motion:reduce){.wk-bar i,.ws-ck i{transition:none}}
 /* de pagina Week gebruikt de volle breedte (de oude regel .fm{max-width:720px} geldt alleen voor de losse subpagina's van 0.9.20) */
 .fm.wk-body{max-width:none;margin:0}
+
+/* =====================================================================================================
+   0.9.25 - Week: een rustige startpagina (de week in zeven rijen, veegbaar, met klusjes voor de kinderen)
+   ===================================================================================================== */
+.ws{display:flex;flex-direction:column;gap:8px}
+/* op de startpagina geen tabbalk en een compacte kop; op de subpagina's (boodschappen, taken, ideeen) wel een terugknop */
+.wk-is-home .wk-tabs{display:none}
+.wk-is-home .wk-head{margin:0 0 6px;padding-top:2px;align-items:center}
+.wk-is-home .wk-head .h-title{font-size:30px;line-height:1.1}
+.wk-is-home .wk-head .eyebrow{display:none}
+.wk-is-home .wk-head .wk-more{margin-left:auto;margin-right:8px}
+.wk-is-home .wk-back{display:none}
+.wk-back{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 12px 0 6px;margin:0 0 4px -6px;border:0;background:none;color:var(--amber2,#e8b56a);font:inherit;font-size:15px;font-weight:700;text-decoration:none}
+.wk-back .ic{width:20px;height:20px}
+.ws-bar{display:flex;align-items:center;gap:8px;margin:0}
+.ws-nav{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--line2,rgba(255,255,255,.2));background:var(--card,rgba(255,255,255,.06));color:inherit;display:grid;place-items:center;padding:0;-webkit-tap-highlight-color:transparent}
+.ws-nav:disabled{opacity:.35}
+.ws-nav .ic{width:20px;height:20px}
+.ws-t{flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;gap:1px}
+.ws-t b{font-size:18px;font-weight:800;letter-spacing:-.01em}
+.ws-t small{font-size:12.5px;color:var(--muted,#8a867c)}
+.ws-dots{display:none}
+.ws-dots i{width:6px;height:6px;border-radius:50%;background:rgba(127,127,127,.35)}
+.ws-dots i.on{background:var(--amber,#e0a14c);width:16px;border-radius:3px}
+.ws-view{touch-action:pan-y}
+.ws-rows{display:flex;flex-direction:column;border-radius:22px;border:1px solid var(--line,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.06));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--glass-hi,rgba(255,255,255,.1));padding:0 10px}
+.wr{display:grid;grid-template-columns:38px minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:46px;border-top:1px solid var(--line,rgba(255,255,255,.12))}
+.wr:first-child{border-top:0}
+.wr.is-past{opacity:.5}
+.wr-d{width:38px;height:36px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--amber-soft,rgba(224,161,76,.16));color:var(--amber2,#e8b56a)}
+.wr-d small{font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1}
+.wr-d b{font-size:15px;font-weight:800;line-height:1.05}
+.wr.is-today .wr-d{background:var(--amber,#e0a14c);color:var(--amber-ink,#1a1208)}
+.wr-t{min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:left;background:none;border:0;padding:4px 0;margin:0;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
+button.wr-t:active{opacity:.7}
+.wr-dish{font-size:15.5px;font-weight:700;letter-spacing:-.01em;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-dish.is-empty{font-size:14px;font-weight:600;letter-spacing:0;color:var(--muted,#8a867c)}
+button.wr-t .wr-dish.is-empty{color:var(--amber2,#e8b56a)}
+.wr.is-today .wr-dish{color:var(--amber2,#e8b56a)}
+.wr-eat{display:none}
+.wr-sp{width:44px}
+.wr .wk-dot{width:44px;height:44px}
+/* de klusjes */
+.ks{display:flex;flex-direction:column;gap:4px}
+.ks-h{display:flex;align-items:center;justify-content:space-between;margin:0 4px;min-height:20px}
+.ks-h b{font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted,#8a867c)}
+.ks-e{width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--muted,#8a867c);display:grid;place-items:center;margin:-12px -8px -12px 0}
+.ks-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kc{border-radius:20px;border:1px solid var(--line,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.06));padding:8px 4px 2px 10px;display:flex;flex-direction:column;gap:0;min-width:0}
+.kc.is-full{border-color:color-mix(in srgb,var(--amber,#e0a14c) 60%,transparent);background:linear-gradient(150deg,var(--amber-soft,rgba(224,161,76,.16)),var(--card,rgba(255,255,255,.06)) 70%)}
+.kc-h{display:flex;align-items:center;gap:7px;min-width:0}
+.kc-h b{flex:1;min-width:0;font-size:14.5px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kc-h .fm-av{display:none}
+.kc-h .fm-av{width:22px;height:22px;font-size:9.5px;flex:none}
+.kc-s,.kc-p{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:800;color:var(--muted,#8a867c)}
+.kc-s .ic,.kc-p .ic{width:15px;height:15px}
+.kc-s em,.kc-p em{font-style:normal}
+.kc-s.on{color:#ff9b4a}.kc-p{color:var(--amber2,#e8b56a)}
+.kc-l{display:flex;flex-direction:column}
+.kc-r{display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:44px}
+.kc-n{font-size:12.5px;font-weight:600;line-height:1.12;min-width:0;overflow-wrap:anywhere;hyphens:auto;letter-spacing:-.01em}
+.kc-r.ok .kc-n{color:var(--muted,#8a867c);text-decoration:line-through}
+.kc-b{display:flex;gap:0;flex:none}
+.kc-c{width:32px;height:44px;border-radius:50%;border:0;background:none;padding:0;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;position:relative}
+.kc-c::before{content:"";position:absolute;width:24px;height:24px;border-radius:50%;border:2px solid var(--line2,rgba(255,255,255,.3));transition:background .15s,border-color .15s}
+.kc-c.on::before{background:var(--amber,#e0a14c);border-color:var(--amber,#e0a14c)}
+.kc-c .ic{width:16px;height:16px;color:var(--amber-ink,#1a1208);position:relative;stroke-width:2.8}
+.kc-c:disabled{opacity:.4}.kc-c:active:not(:disabled)::before{transform:scale(.88)}
+/* de drie knoppen onderaan */
+.wls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wl{min-height:56px;border-radius:18px;border:1px solid var(--line,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.06));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:inherit;text-decoration:none;position:relative;padding:6px 4px;-webkit-tap-highlight-color:transparent}
+.wl-i{color:var(--amber2,#e8b56a);display:grid}.wl-i .ic{width:20px;height:20px}
+.wl b{font-size:12.5px;font-weight:700}
+.wl em{position:absolute;top:6px;right:8px;font-style:normal;font-size:11px;font-weight:800;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;background:var(--amber-soft,rgba(224,161,76,.16));color:var(--amber2,#e8b56a)}
+.wl em.is-warn{background:rgba(255,92,92,.2);color:#ff8f8f}
+.wl:active{transform:scale(.97)}
+/* klusjes aanpassen */
+.ce-l{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.ce-r{display:flex;align-items:center;gap:8px}
+.ce-n{flex:1;min-width:0}
+.ce-q{display:flex;align-items:center;gap:6px;flex:none}.ce-q b{min-width:26px;text-align:center}
+.ce-p{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ce-p{align-items:end}
+.ce-p label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:13px;color:var(--muted,#8a867c);line-height:1.2}
+
+/* lage schermen (iPhone SE en kleiner): alles wat krapper, zodat de week toch in een oogopslag past zonder te scrollen.
+   De knoppen blijven 44 pt aanraakbaar: ze steken boven en onder de rij uit (negatieve marge) zonder de rij hoger te maken. */
+@media (max-height:760px){
+  .wk-is-home .wk-head .h-title{font-size:24px}
+  .ws{gap:5px}
+  .ws-nav{height:44px;width:44px;margin:-5px 0}.ws-t b{font-size:16px}.ws-t small{font-size:11.5px}
+  .wr{min-height:34px;gap:8px;grid-template-columns:32px minmax(0,1fr) 40px}.wr-d{width:30px;height:28px;border-radius:9px}.wr-d small{display:none}.wr-d b{font-size:13.5px}
+  .wr-t{min-height:34px;padding:0}.wr-dish{font-size:14px}
+  .wr .wk-dot{width:40px;height:44px;margin:-5px 0}.wr .wk-dot .ic{width:20px;height:20px}
+  .ks-h{display:none}
+  .kc{padding:4px 2px 0 8px}.kc-h{min-height:26px}
+  .kc-r{min-height:26px}.kc-c{height:44px;margin:-9px 0}
+  .wl{min-height:44px;flex-direction:row;gap:5px;padding:2px 4px;min-width:0;overflow:hidden}.wl-i{flex:none}.wl-i .ic{width:17px;height:17px}.wl b{font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wl em{position:static;flex:none;min-width:16px;height:16px;font-size:10px}
+}
+@media (max-height:640px){
+  .wr{min-height:31px}.wr-dish{font-size:13.5px}.wr-t{min-height:31px}.kc-r{min-height:24px}.kc-c{margin:-10px 0}
+}
+@media (min-width:860px){.ws{max-width:640px;margin:0 auto}}
+@media (max-width:360px){.kc{padding:8px 8px 6px}.kc-n{font-size:12.5px}.wr{gap:8px}}
+@media (prefers-reduced-motion:reduce){.kc-c::before{transition:none}}
