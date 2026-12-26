@@ -1,12 +1,14 @@
-# HEEO_v0.9.18 - changelog (25 december 2026)
+# HEEO_v0.9.23 - changelog (25 december 2026)
 
-## Verbeterd
-- **De chat in WhatsApp-stijl.** Alleen opmaak: er zijn geen functies bijgekomen en geen functies weggehaald.
-  - **Overzicht:** grote kop "Chat", vlakke rijen met een dun streepje ertussen (geen kaarten meer), foto van 64 px, de tijd rechtsboven en de teller rechtsonder, een lange laatste regel eindigt met "...". "Nieuwe groep" is nu een rij bovenaan (zoals "Gearchiveerd" in WhatsApp).
-  - **Gesprek:** eigen bubbels in een donkere tint van je accent (bij limoen donkergroen), andermans bubbels donkergrijs; de tijd en de vinkjes staan in de bubbel; een staart op het laatste bericht van een reeks; datum en gebeurtenissen als klein pilletje; reacties hangen half onder de bubbel; een geciteerd bericht met een gekleurde balk.
-  - **Kop en schrijfbalk:** een ronde terugknop, een pil met foto en naam, een ronde zoekknop; onderin een ronde plusknop, een lange pil en een ronde verstuurknop in je accentkleur (zonder omhullend kader).
-  - Werkt in Dag en Nacht, met je accentkleur en je gekozen achtergrond.
-- `chat.js`: in het overzicht staat de tijd nu in de rechterkolom (alleen de plek van de markup).
+## Opgelost
+- **Speel iets op Home** stond onder elkaar in een kolom in plaats van 4 naast elkaar. Oorzaak: mijn `css/fam.css` (uit 0.9.20) gebruikte dezelfde klassenamen (`.fh-tile`, `.fh-tiles`) als de tegels in `css/family.css` en overschreef die. De oude, niet meer gebruikte regels zijn uit `fam.css` gehaald; Home heeft weer twee rijen van vier (en drie kolommen op een heel smal scherm).
+- **Boodschappen:** "Winkelmodus" en "Bewerken" waren maar 22 pt hoog; nu 44 pt (goed aan te tikken).
 
-## Niet veranderd
-- Geen camera, spraakbericht, bellen, filters, gearchiveerd of zoekveld in het overzicht: die bestaan in de app niet.
+## Veranderd
+- **Chat:** de ovaal met foto en naam staat nu precies in het midden van de kop (terugknop links). Staat er rechts "Naar partij", dan staat de ovaal in het midden van wat er tussen de knoppen overblijft. Een lange naam wordt afgekapt met "...".
+- **Chat:** de zoekfunctie is er voorlopig uit (de knop rechtsboven en het item in het infoblad van een persoon of groep). Terugzetten: in `js/chat.js` bovenaan `var SEARCH_ON = false;` op `true` zetten.
+- **Menu:** de tab Week staat helemaal rechts (Home, Spellen, Chat, Week). De andere tabs houden hun plek.
+
+## Technisch
+- Getest met de echte app uit je snapshot (index.html, core.js, menu.js, pages.js, chat.js en alle stijlbladen) tegen de echte `mat_lib.js`; mat_db.js is nagebootst. Geen wijzigingen aan de server.
+- Er is een script dat botsende klassenamen tussen `fam.css`/`chatwa.css` en de andere stijlbladen opspoort (`tools/css_clash.py` in mijn werkmap; niet meegeleverd).

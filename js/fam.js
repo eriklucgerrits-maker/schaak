@@ -5,7 +5,7 @@
      #/week/taken        Taken: per persoon, gegroepeerd op wanneer
      #/week/terug        Terugblik: eerdere weken (menu, boodschappen, taken) en favorieten
    De oude adressen #/gezin/... sturen door naar #/week/... (meldingen op telefoons die er nog naar verwijzen blijven werken).
-   De tab "Week" in de onderste balk zet deze pagina er zelf bij (zie ensureNav), alleen voor gezinsleden.
+   De tab "Week" in de onderste balk zet deze pagina er zelf bij, helemaal rechts (zie ensureNav), alleen voor gezinsleden.
    De server (mat_lib.js, acties fam_*) laat de gegevens aan niemand anders zien; hier verdwijnt ook alles voor wie er niet bij hoort.
    Alle onderdelen delen een geheugen (F.d): wissel je van tab, dan staat alles er meteen. Elke tab bouwt zijn onderdelen een keer op en ververst daarna alleen de lijsten
    (zodat wat je typt blijft staan). Elke 5 seconden wordt gekeken of er iets veranderd is. Afstrepen, stemmen en "eet mee" verschijnen meteen en worden daarna door de server
@@ -714,12 +714,12 @@
   }
 
   /* ---------- de tab "Week" in de onderste balk ---------- */
-  /* menu.js bouwt de balk (Home, Spellen, Chat). Wij zetten er voor gezinsleden een tab Week bij, direct na Home, en houden de lamp (--i) en de breedte (--n) kloppend,
+  /* menu.js bouwt de balk (Home, Spellen, Chat). Wij zetten er voor gezinsleden een tab Week bij, helemaal rechts, en houden de lamp (--i) en de breedte (--n) kloppend,
      ook als menu.js de balk opnieuw tekent. Niet-gezinsleden krijgen niets: de tab wordt weggehaald. */
   var NAVQ = 0, NAVOBS = null, NAVEL = null;
   function setVar(el, k, v) { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); }
   function ensureNav() {
-    var nav = document.getElementById('mat-bottom-nav'), a, first, links, i, n, act, isWeek, r;
+    var nav = document.getElementById('mat-bottom-nav'), a, last, links, i, n, act, isWeek, r;
     NAVQ = 0;
     if (!nav) return;
     if (nav !== NAVEL) {
@@ -729,10 +729,15 @@
     }
     a = nav.querySelector('a[data-r="week"]');
     if (member() && !a) {
-      first = nav.querySelector('a'); a = document.createElement('a'); a.setAttribute('href', '#/week'); a.setAttribute('data-r', 'week');
+      a = document.createElement('a'); a.setAttribute('href', '#/week'); a.setAttribute('data-r', 'week');
       a.innerHTML = IC.cal + '<span>' + esc(t('nav.week')) + '</span>';
-      nav.insertBefore(a, first ? first.nextElementSibling : null);
     } else if (!member() && a) { a.parentNode.removeChild(a); a = null; }
+    /* de tab Week staat helemaal rechts, na de laatste tab (de lamp .nav-ind blijft het laatste element); de andere tabs houden zo hun plek en hun nummer */
+    if (a) {
+      links = nav.querySelectorAll('a'); last = links[links.length - 1];
+      if (!a.parentNode) nav.insertBefore(a, last ? last.nextElementSibling : null);   /* nieuw: na de laatste tab, voor de lamp */
+      else if (last !== a) nav.insertBefore(a, last.nextElementSibling);               /* stond ergens anders: naar rechts */
+    }
     if (a) { var lab = a.querySelector('span'); if (lab && lab.textContent !== t('nav.week')) lab.textContent = t('nav.week'); }
     if (nav.classList.contains('has-week') !== !!a) nav.classList.toggle('has-week', !!a);
     r = MAT.route ? MAT.route() : { name: '' }; isWeek = r.name === 'week';

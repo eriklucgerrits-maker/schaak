@@ -1,24 +1,41 @@
-# HEEO - PROJECT.md (aanvulling 0.9.16)
+# HEEO - PROJECT.md (versie 0.9.23, 25 december 2026)
 
-**Versie:** HEEO_v0.9.16 (25 december 2026). Dit bestand vult de vorige PROJECT.md aan; de basis (opzet, release-stappen, afspraken) staat daar.
+## Wat is HEEO
+Een familie-app: spellen (schaken, dammen, backgammon, Beverbende, Sudoku, Tetris, Snake, Patience), chat en de pagina Week (weekmenu, boodschappen, taken) voor Erik, Eva, Oscar en Hanna. App op GitHub Pages, server op een PocketBase op de iMac (map `pb_hooks`).
 
-## 0.9.16 - kaarten en animaties
-**Download voor de iMac** (`pb_hooks`): `games.js`. `mat_lib.js` en `mat_push.js` zijn niet gewijzigd sinds 0.9.14.
-**Download voor GitHub:** hoofdmap `index.html`, `sw.js`; `css/bev.css`; `js/games.js` (dezelfde als op de iMac), `js/bev-ui.js`, `js/bev-anim.js` (nieuw), `js/i18n-0.9i.js`, `js/version.js`, `js/history-0.9j.js` (nieuw); en een nieuwe map `img/cards/` met 13 kaarten (`0.webp` t/m `9.webp`, `R.webp`, `S.webp`, `T.webp`) en `back.svg`.
+## Werkwijze met Copilot
+1. **Inpakken:** open `HEEO_bundel.html` in Edge, onderdeel 1, kies de hoofdmap van de app. Upload de 2 tot 5 `HEEO_snapshot_*.txt` in Copilot (nooit meer 20 losse bestanden).
+2. **Copilot bouwt en test** en geeft een `HEEO_update_<versie>.txt` terug met alleen wat veranderd is.
+3. **Update toepassen:** onderdeel 2 van `HEEO_bundel.html`, kies dezelfde map als bij het inpakken. Van elk vervangen bestand wordt een kopie bewaard in `_heeo_backup`.
+4. **Versienummer ophogen:** onderdeel 3 (index.html, sw.js en js/version.js in een keer). Zonder nieuw versienummer blijft de app de oude bestanden tonen.
+5. Sluit HEEO twee keer; onder het menu staat de nieuwe versie.
+- Copilot kan geen mappen op OneDrive lezen of schrijven; alleen losse bestanden in het gesprek. Daarom de snapshots.
+- Bij elke oplevering: versienaam (HEEO_vX.Y.Z), korte changelog, bijgewerkte PROJECT.md, en vermelden welke bestanden echt als download beschikbaar zijn. Er wordt verder gebouwd op de laatst geuploade versie.
 
-### De kaartplaatjes
-- Gemaakt van de foto van de losse kaarten: elke kaart uitgesneden, rechtgetrokken, licht bijgewerkt en met een gelijkmatige witte rand en afgeronde hoeken. 320 x 448 px per kaart, samen ongeveer 220 KB. De kwaliteit blijft beperkt door de foto.
-- `back.svg` is een eigen tekening in dezelfde stijl, niet de originele achterkant. Een betere achterkant: vervang `img/cards/back.svg` door een eigen afbeelding in de verhouding 5:7; de naam mag `back.svg` blijven.
-- Het plaatje van de achterkant staat bewust niet in het stijlblad (een adres in een stijlblad is relatief aan `css/`, de plaatjes staan in `img/` in de hoofdmap). `bev-ui.js` zet het via `--bv-back-url`.
-- Laden de plaatjes niet, dan blijft `html.bv-art` uit en zie je de getekende kaarten van 0.9.14. De service worker bewaart de plaatjes zodra ze een keer zijn geladen (ze hebben `?v=` achter de naam); ze staan bewust niet in de vaste voorraadlijst `CORE`, want als een bestand daarin ontbreekt wordt niets bewaard.
+## Waar staat wat (gezien in de snapshot van 25 december 21:11)
+- **Hoofdmap:** `index.html`, `sw.js`, `config.js`, `server.json` (adres van de tunnel naar de iMac), `manifest.webmanifest`, `js/` (64 bestanden), `css/` (14), `img/` (achtergronden, kaarten), `icons/`.
+- **`Mat_bestanden/`:** de serverbestanden voor de iMac (`pb_hooks`): `mat_lib.js`, `mat_db.js`, `mat_push.js`, `mat_push.pb.js`, `mat.pb.js`, `webpush.js`, `games.js`, `referee.js`, `rules.js`. Deze horen bij de iMac, niet bij de app zelf. Na een wijziging PocketBase herstarten.
+- **Let op, twee kopieen van de app:** in de hoofdmap staat nog een map `schaak-main/` met een tweede kopie van de app. Die was in de snapshot identiek aan de hoofdmap, behalve de bestanden van 0.9.22 (`fam.js`, `fam.css`, `i18n-0.9j.js`, `history-0.9m.js`), die alleen daar stonden. Updates van Copilot worden daarom voor beide kopieen gemaakt. Zodra je weet welke kopie de echte is (die naar GitHub gaat), kun je de andere weghalen.
+- Verder in de hoofdmap: `ccs/neo.css` (een verkeerd gespelde map, niet gebruikt door index.html en afwijkend van `css/neo.css`), `docs/`, `tools/` (oude testscripts) en `diagnose*.html`. Oude kopieen met een nummer in de naam (zoals `pages 22.js`) zijn OneDrive-duplicaten en worden bij het inpakken overgeslagen.
 
-### Hoe de animaties werken
-- `bev-anim.js` zet een "vliegende kaart" (een kopie) op een laag boven het spel en laat die met de Web Animations API bewegen. De echte kaarten blijven staan; het bord toont de stand van voor de beurt tot de laatste beweging klaar is (`B.hold` in `bev-ui.js`).
-- Server: `p.lt = { c, e, n, done }` is de laatste beurt in openbare gebeurtenissen (`dr`, `d:5`, `b:i:oud`, `sw:i:oud`, `R:i:j`, `S:i`, `T`, `k`). `n` is het volgnummer van de beurt. Een beurt groeit tijdens het spelen (eerst `dr`, later `d:5`), dus de telefoon onthoudt ook hoeveel gebeurtenissen hij al heeft getoond (`seenE`) en zet nieuwe stukken in een wachtrij (`B.queue`).
-- Je eigen zet speel je meteen af (de app weet wat je deed); welke kaart je trok of welke oude kaart open ging weet hij pas na het antwoord van de server (`ctx.after$`): de kaart begint al te vliegen en draait open zodra het antwoord er is. Alleen de beurt van de ander komt uit `lt`.
-- Een fout in een stap legt de beurt niet stil: `play()` vangt hem af en gaat door. Een ontbrekende plek (het scherm is opnieuw getekend) slaat die ene beweging over.
-- Uit: `prefers-reduced-motion`, of Animaties uit in het menu (`mat.bev.noanim`). Het cijfer op de kaarten staat in `mat.bev.nobadge`.
+## Week (sinds 0.9.19, pagina sinds 0.9.22)
+- Routes `#/week`, `#/week/menu`, `#/week/boodschappen`, `#/week/taken`, `#/week/terug`. De oude adressen `#/gezin/...` sturen door.
+- Alleen voor gezinsleden: de server (acties `fam_*`) weigert alles voor anderen; de app verbergt de tab (helemaal rechts in het menu) en de pagina.
+- Wie het menu invult en wie erbij hoort stel je in via de drie puntjes op de pagina Week (alleen beheerders): Gezinsleden.
+- De week loopt van zondag tot en met zaterdag (Nederlandse tijd). Afgestreepte boodschappen en afgeronde taken gaan na de week vanzelf naar Terugblik.
+- Meldingen (0.9.21): een taak gekregen, en zondag 08:00 de boodschappen; schakelaar "Gezin" bij de meldingen.
+- De tab Week wordt door `js/fam.js` in de bestaande onderste balk gezet (`menu.js` kent hem niet). Voorstel: dit later in `menu.js` zelf doen.
+
+## Chat (0.9.23)
+- De zoekfunctie in een gesprek staat uit: `var SEARCH_ON = false;` bovenaan `js/chat.js`. Op `true` zetten brengt de knop en het menu-item terug.
+- De kop van een gesprek is een raster: terugknop links, ovaal in het midden, rechts een vlak van dezelfde breedte (of "Naar partij").
+
+## Stijlregels om botsingen te voorkomen
+- `css/fam.css` mag geen klassenamen gebruiken die ook in `css/family.css` of andere stijlbladen als losstaande regel staan (zo ging het mis met `.fh-tile` in 0.9.20 tot 0.9.22). Nieuwe klassen krijgen het voorvoegsel `wk-` (Week) of `fm-` (gezinslijsten).
 
 ## Openstaande punten
-1. **Agenda** (de drie `.ics`-bestanden nodig), **bellen en videobellen** (Cloudflare TURN-sleutel nodig), **JavaScript bundelen** (aan het eind).
-2. **Niet getest of gezien:** `swipe.js` en meldingen in deze ronde; `look.js`, `menu.js`, `neo.js`, `ui27.js`, `chatfix.js`, `push.js`, `mat_db.js`, `mat.pb.js`; een echte iPhone en je echte PocketBase.
+1. Echte iPhone-test van Week, de nieuwe chatkop en het menu met vier tabs; een week echt gebruik.
+2. Welke van de twee app-kopieen is de echte, en opruimen van de andere en van `ccs/`.
+3. Agenda (de drie `.ics`-bestanden nodig), bellen en videobellen (Cloudflare TURN-sleutel nodig), JavaScript bundelen (aan het eind).
+4. Avatars in Dag-modus: het icoontje van Toon (donkere cirkel, donkere letter) is slecht leesbaar (stond er al).
+5. Niet getest: een echte iPhone en je echte PocketBase (mat_db.js is nagebootst).

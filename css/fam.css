@@ -212,53 +212,25 @@ button.fm-main .fm-dish.is-empty{color:var(--amber2,#e8b56a)}
 .fm-pht{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fm-pht b{font-size:20px;font-weight:800;letter-spacing:-.015em}
 .fm-pht small{font-size:13px;color:var(--muted,#8a867c)}
-.fm-ph .h-link{flex:none}
+.fm-ph .h-link,.fm-pha .h-link{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 4px;margin:0;font-size:14px;font-weight:700}   /* in je eigen stijlbladen heeft .h-link geen hoogte: zo wordt het een echt aanraakdoel */
 .fm-newtask{width:100%;margin:0 0 12px}
 #fm-pw>.fm-more,#fm-pi{margin-top:12px}
 #fm-pw>.fm-more{margin-top:14px}
 
-/* ---------- overzicht: vanavond en de week op een rij ---------- */
-.fh-hero{display:flex;flex-direction:column;gap:12px;padding:16px 16px 14px;border-radius:28px;border:1px solid var(--line,rgba(255,255,255,.12));background:linear-gradient(150deg,var(--amber-soft,rgba(224,161,76,.16)),var(--card,rgba(255,255,255,.06)) 64%);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--glass-hi,rgba(255,255,255,.1)),0 12px 34px var(--glow1,transparent)}
-.fh-hero-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.fh-hero-top small{font-size:11.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--amber2,#e8b56a)}
-.fh-hero-top span{font-size:13px;color:var(--muted,#8a867c);text-align:right}
+/* ---------- de hero (vanavond): tekstregels die de pagina Week nog gebruikt ---------- */
 .fh-dish{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.14;overflow-wrap:anywhere}
 .fh-dish.is-empty{font-size:19px;font-weight:700;letter-spacing:-.01em;color:var(--muted,#8a867c)}
 .fh-sub{margin:-6px 0 0;font-size:13px;color:var(--muted,#8a867c)}
 .fh-foot{margin-top:2px}
 .fh-cta{min-height:48px;padding:0 20px;font-size:15.5px}
-.fh-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:2px}
-.fh-pill{min-height:58px;padding:5px 0;border-radius:16px;border:1px solid var(--line,rgba(255,255,255,.12));background:rgba(127,127,127,.07);color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;-webkit-tap-highlight-color:transparent}
-.fh-pill small{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted,#8a867c);line-height:1}
-.fh-pill b{font-size:16px;font-weight:800;line-height:1.1}
-.fh-pill i{width:6px;height:6px;border-radius:50%;background:transparent}
-.fh-pill.has i{background:var(--amber,#e0a14c)}
-.fh-pill.is-past{opacity:.55}
-.fh-pill.is-today{background:var(--amber,#e0a14c);border-color:transparent;color:var(--amber-ink,#1a1208)}
-.fh-pill.is-today small{color:inherit}
-.fh-pill.is-today.has i{background:var(--amber-ink,#1a1208)}
-.fh-pill:active{transform:scale(.95)}
 
-/* ---------- overzicht: de vier onderdelen ---------- */
-.fh-tiles{display:flex;flex-direction:column;gap:10px}
-.fh-tile{display:flex;align-items:center;gap:14px;min-height:88px;padding:14px 16px;border-radius:26px;border:1px solid var(--line,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.06));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--glass-hi,rgba(255,255,255,.1));color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
-.fh-tile:active{transform:scale(.985)}
-.fh-ic{width:48px;height:48px;border-radius:16px;flex:none;display:grid;place-items:center;background:var(--amber-soft,rgba(224,161,76,.16));color:var(--amber2,#e8b56a)}
-.fh-ic .ic{width:26px;height:26px}
-.fh-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.fh-t b{font-size:18px;font-weight:750;letter-spacing:-.01em}
-.fh-t span{font-size:14.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fh-t small{font-size:12.5px;color:var(--muted,#8a867c);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fh-t small.is-warn{color:#ff8f8f;font-weight:650}
-:root[data-theme="light"] .fh-t small.is-warn{color:#c0262b}
-.fh-badge{flex:none;min-width:28px;height:28px;padding:0 9px;border-radius:14px;display:inline-grid;place-items:center;font-size:14px;font-weight:800;background:var(--amber,#e0a14c);color:var(--amber-ink,#1a1208)}
-.fh-tile>.ic{width:20px;height:20px;color:var(--faint,#77736b);flex:none}
+/* ---------- links in lijsten ---------- */
 .fm-link{text-decoration:none;color:inherit;gap:12px;padding-left:14px}
 .fm-link>.ic{width:20px;height:20px;color:var(--faint,#77736b);flex:none}
 .fm-lic{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:var(--amber-soft,rgba(224,161,76,.16));color:var(--amber2,#e8b56a);flex:none}
 .fm-lic .ic{width:20px;height:20px}
 .fm-pg-hub .h-section{margin-top:8px}
-@media (max-width:360px){.fh-dish{font-size:23px}.fh-hero{padding:14px 12px 12px}.fh-tile{padding:12px;gap:12px}.fh-ic{width:44px;height:44px}.fm-snl{padding:0 13px;font-size:14px}}
+@media (max-width:360px){.fh-dish{font-size:23px}.fm-snl{padding:0 13px;font-size:14px}}
 @media (max-width:360px){#fh-quick .fm-chip{padding:0 11px;font-size:14px;gap:5px}#fh-quick .fm-chips{gap:6px}}
 
 /* =====================================================================================================
