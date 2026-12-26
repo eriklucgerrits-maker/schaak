@@ -143,7 +143,9 @@
 @media (max-width:360px){.wd-pad{gap:3px}.wd-pad button{font-size:17px;min-height:48px;border-radius:11px}}   /* op een heel smal scherm minder tussenruimte, zodat negen letters naast elkaar iets breder worden (320 pt: 29 pt in plaats van 26) */
 
 /* ---------- Home: alle tegels even hoog, ook als een naam op twee of drie regels staat ---------- */
-.fh-tiles .fh-tile{min-height:100px}
+.fh-tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}   /* 13 tegels: de laatste rij staat netjes in het midden */
+.fh-tiles .fh-tile{flex:0 0 calc((100% - 24px) / 4);min-width:0;min-height:100px}
+@media (max-width:340px){.fh-tiles .fh-tile{flex-basis:calc((100% - 16px) / 3)}}
 .fh-tile[href$="/tictactoe"] span{font-size:10.5px;letter-spacing:-.01em}
 
 @media (min-width:860px){.c4,.ttt{max-width:min(100%,420px)}.bs-wrap-o{max-width:min(100%,360px)}}

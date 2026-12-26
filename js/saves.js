@@ -31,7 +31,7 @@
   /* overzicht van alle bewaarde spellen (lokaal + server) */
   /* 0.9.12: de lokale lijst is meteen beschikbaar (geen wachttijd op de server), zodat het spellenscherm in een keer goed wordt getekend */
   function listLocal() {
-    var out = {}; ['sudoku', 'wordoku', 'solitaire', 'tetris', 'snake'].forEach(function (g) { var l = rd(g); if (l) out[g] = { game: g, mode: l.mode, sum: l.sum, ts: l.ts }; });
+    var out = {}; ['sudoku', 'wordoku', 'murdoku', 'solitaire', 'tetris', 'snake'].forEach(function (g) { var l = rd(g); if (l) out[g] = { game: g, mode: l.mode, sum: l.sum, ts: l.ts }; });
     return out;
   }
   function list() {

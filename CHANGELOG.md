@@ -1,48 +1,29 @@
-# \# HEEO\_v0.9.25 - changelog (26 december 2026)
+# HEEO_v0.9.26 - changelog (26 december 2026)
 
-# 
+## Nieuw spel: Murdoku
+- **Het spel.** Er is iemand vermoord en jij zet alle verdachten op de plattegrond. In elke rij en kolom van het hele raster staat precies een persoon (de verdachten en het slachtoffer samen). Alle aanwijzingen zijn waar. Zodra alle verdachten staan blijft er precies een vakje over: daar ligt het slachtoffer. De dader is de enige verdachte in dezelfde kamer.
+- **Zeven plattegronden met eigen kamers en meubels**, in de stijl van je voorbeeld: het appartement en het chalet (6 x 6), het kantoor, het restaurant en de boerderij (7 x 7), het landhuis (met tuin, woonkamer, keuken, garage, lounge, hal en eetkamer) en het museum (8 x 8). Elke kamer heeft een eigen vloer (hout, tegels, gras, steen, tapijt, marmer, hooi, kasseien), meubels met details (planten, kasten, fornuis, bank, bed, kleden, vijver, auto, piano, standbeelden, vitrines), muren, deuren en een naamlabel.
+- **Vier niveaus:** Makkelijk (6 x 6, 5 verdachten), Gemiddeld (7 x 7), Moeilijk (8 x 8) en Expert (8 x 8, weinig aanwijzingen). 68 puzzels. Elke puzzel heeft **precies een oplossing** en is zonder gokken op te lossen. Bij Expert heb je soms een als-dan-redenering nodig (ook dat is logica).
+- **Negen soorten aanwijzingen:** in een kamer, niet in een kamer, op een meubel (stoel, bank, bed, kleed, bankje), naast een meubel, niet naast een meubel, zelfde kamer, niet dezelfde kamer, hoger op de plattegrond dan, verder naar links dan. Er is geen aanwijzing "naast een persoon": in elke rij en kolom staat een persoon, dus twee personen staan nooit naast elkaar.
+- **Alles is geanimeerd, zodat je ziet wat er gebeurt:**
+  - de plattegrond bouwt zich op (kamers verschijnen, muren worden getekend, meubels poppen op);
+  - een verdachte valt op zijn vakje met een lichtflits; zijn rij en kolom lichten op in zijn kleur en alle vakjes die daardoor vervallen krijgen een kruisje dat uitwaaiert vanaf zijn vakje;
+  - een aanwijzing wordt groen als hij klopt en rood als hij niet klopt; tik op een aanwijzing en de kamer of het meubel waar hij over gaat licht op en de verdachte springt op;
+  - zodra alle verdachten staan verschijnt er een vraagteken op het laatste vakje (waar het slachtoffer zou liggen);
+  - bij de oplossing valt het licht uit, het slachtoffer valt neer, de kamer kleurt rood, een rode lijn wijst de dader aan en er komt een stempel DADER.
+  - Dagelijks leven in huis: planten wiegen, de tv speelt muziek, het water in de vijver rimpelt, de vitrines glinsteren.
+- **Hulpmiddelen:** Kruisje (zet een kruisje voor de gekozen verdachte), Wis, Terug, Hint (30 seconden straf, zet de verdachte met de minste mogelijkheden goed) en Hulp (stippen laten zien waar de gekozen verdachte nog kan staan). Een knop Uitleg toont de regels.
+- Bewaren en hervatten, tijd en ranglijst (lager is beter), net als Sudoku en Wordoku. De beheerder kan Murdoku aan- en uitzetten.
+- **Home** heeft nu 13 tegels in vier rijen van vier, met de laatste in het midden.
 
-# \## Week is veel eenvoudiger
+## Opgelost (stond nog niet goed in je snapshot)
+- `js/solo-ui.js` en `js/admin.js` kenden Wordoku en de nieuwe spellen nog niet (tijdnotatie in de ranglijst, de schakelaars in het beheer). Dat staat nu in beide bestanden.
 
-# \- \*\*Een rustig scherm in een oogopslag, zonder scrollen.\*\* Bovenaan de week met pijltjes, daaronder zeven rijen (zondag t/m zaterdag) met alleen de dag en het gerecht, daaronder de klusjes van de kinderen en onderaan drie knoppen: Boodschappen, Taken en Ideeen. Het past op een iPhone van 393 pt en ook op een kleine iPhone SE (667 pt hoog).
+## Technisch
+- Nieuw: `js/murdoku-logic.js` (de regels, ook gebruikt door de puzzelmaker), `js/murdoku-data.js` (plattegronden en puzzels), `js/murdoku-art.js` (het tekenwerk) en `js/murdoku-ui.js` (het spel), `css/murdoku.css`.
+- Aangepast: `index.html`, `sw.js`, `pages.js`, `games-ui.js`, `solo-ui.js`, `saves.js`, `admin.js`, `i18n-0.9k.js`, `version.js`, `history-0.9m.js`, `css/more.css`. Server: `mat_lib.js` (Murdoku als alleen-spel met ranglijst en instelling). **PocketBase herstarten na het kopieren van `mat_lib.js`.**
+- De puzzels zijn gemaakt met een puzzelmaker en daarna onafhankelijk nagerekend in een andere taal (alle manieren om de personen te plaatsen worden doorlopen): elke puzzel heeft precies een oplossing, met de juiste dader.
 
-# \- \*\*Veeg naar links of rechts\*\* voor de volgende of de vorige week (tot 4 weken terug en 8 weken vooruit). Verticaal scrollen blijft werken; een korte veeg (onder 60 pt) doet niets. Deze week is altijd het beginpunt.
-
-# \- \*\*Gerechten zonder datum.\*\* Een rij is de dag en het gerecht. Wie het menu invult tikt op een dag. Een lege dag zegt "Tik om in te vullen" (Eva en anderen zien "Nog niet bepaald"). Het bolletje rechts is "eet je mee" (vandaag en de dagen erna).
-
-# \- \*\*Suggesties kunnen nog steeds\*\*: onder Ideeen (en in het invulblad van een dag staan de idee-n als keuze).
-
-# \- De vijf tabs en de uitgebreide kaarten zijn weg. Boodschappen, Taken en Ideeen zijn gewoon nog te openen en hebben nu een knop "Week" om terug te gaan. Het weekmenu, de boodschappen en de taken zelf zijn niet veranderd.
-
-# 
-
-# \## Nieuw: klusjes en punten voor de kinderen
-
-# \- \*\*Oscar en Hanna\*\* verdienen punten met klusjes: \*\*kattenbak 1x, afwasmachine 1x en tafeldekken 2x per week\*\*. Per klus staan er zoveel bolletjes als het aantal keren; tik een bolletje aan om het af te vinken (nog een keer tikken haalt het terug).
-
-# \- \*\*Punten:\*\* standaard 1 punt per keer. \*\*Streak:\*\* doet een kind in een week alles, dan krijgt het een streak-week (de vlam) en 5 bonuspunten. Mist het iets, dan begint de streak opnieuw. De beste streak blijft bewaard.
-
-# \- \*\*Iedereen ziet de score\*\* van de kinderen. Een kind kan alleen zijn eigen klusjes afvinken; de ouders (de invullers van het menu) mogen het voor een kind doen. De eigen kaart staat bovenaan.
-
-# \- \*\*Later aan te passen\*\* (ouders): het potlood-/puntjes-icoon naast "Klusjes": klussen toevoegen, hernoemen, verwijderen, hoe vaak per week, wie meedoet, punten per keer en de bonus.
-
-# 
-
-# \## Technisch
-
-# \- Server: `mat\_lib.js` heeft een nieuw document `chores` (punten, streak, afgevinkt per week) en de acties `fam\_chore` en `fam\_chores\_set`. De weken worden bij het ophalen afgerond. \*\*PocketBase herstarten na het kopieren.\*\*
-
-# \- App: `js/fam.js` (nieuwe startpagina; de rest van de pagina is ongewijzigd), `css/fam.css`, `js/i18n-0.9k.js`, en het versienummer.
-
-# \- Een kind dat nieuw is begint zonder streak; een week zonder iets doen telt niet als "gemist" voor een kind dat nog geen streak had.
-
-# 
-
-# \## Getest
-
-# \- Echte app uit je snapshot tegen de echte `mat\_lib.js` in een nagebootste iPhone: 36 servercontroles (klusjes, punten, meerdere weken, instellen), 32 controles op de week (vegen, grenzen, invullen, eet je mee), 32 op de klusjes (kind, ouder, aanpassen, streak), 12 op de subpagina's, en 14 regressiecontroles op 5 schermformaten.
-
-# \- \*\*Niet getest:\*\* een echte iPhone en je echte PocketBase (mat\_db.js is nagebootst).
-
-# 
-
+## Getest
+- Echte app uit je snapshot in een nagebootste iPhone tegen de echte `mat_lib.js`: 39 controles op het spel (plaatsen, blokkades, rij- en kolomlicht, kruisjes, aanwijzingen, hulp, hint, terug, de onthulling, bewaren en hervatten), 39 op niveaus, schermformaten, Engels, uitleg, Home en negen puzzels helemaal via het scherm opgelost, 15 regressiecontroles (Week, beheer, Wordoku, Sudoku, Vier op een rij, Zeeslag) en 9 op de server.
+- **Niet getest:** een echte iPhone, hoe vloeiend de animaties op jouw toestel lopen, en je echte PocketBase.

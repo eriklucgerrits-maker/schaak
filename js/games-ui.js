@@ -22,7 +22,7 @@
     return '<span class="av ' + on + (cls || '') + '" data-h="' + (MAT.util.hash(u ? u.id : '?') % 5) + '">' + esc(MAT.util.initials(u && u.name)) + '</span>';
   }
   function errMsg(e) { var k = 'err.' + (e && e.code), m = t(k); return m === k ? t('err.generic') : m; }
-  var MULTI = ['chess', 'checkers', 'backgammon', 'beverbende', 'connect4', 'tictactoe', 'battleship'], SOLO = ['snake', 'tetris', 'sudoku', 'wordoku', 'solitaire'];
+  var MULTI = ['chess', 'checkers', 'backgammon', 'beverbende', 'connect4', 'tictactoe', 'battleship'], SOLO = ['snake', 'tetris', 'sudoku', 'wordoku', 'murdoku', 'solitaire'];
   function on(id) { return !S().gameOn || S().gameOn(id); }
   function server() { return S().mode === 'server'; }
 
@@ -52,7 +52,7 @@
     },
     leave: function () { if (MAT.solo && MAT.solo.ui) MAT.solo.ui.leave(); }
   };
-  function fmtBest(g, mode, v) { if (v == null) return ''; return (g === 'sudoku' || g === 'wordoku' || g === 'solitaire') ? t('solo.bestTime', { v: fmtTime(v) }) : t('solo.bestScore', { v: v }); }
+  function fmtBest(g, mode, v) { if (v == null) return ''; return (g === 'sudoku' || g === 'wordoku' || g === 'murdoku' || g === 'solitaire') ? t('solo.bestTime', { v: fmtTime(v) }) : t('solo.bestScore', { v: v }); }
   function fmtTime(s) { s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), x = s % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
   /* 0.9.12: de kaarten "Verder waar je was" en de labels op de tegels worden meteen mee getekend (uit de bewaarde standen op dit toestel). De server mag ze daarna
      alleen nog bijwerken als er echt iets anders is; zo schuift de rest van het scherm niet meer naar beneden. */
@@ -74,7 +74,7 @@
     document.querySelectorAll('[data-best]').forEach(function (el) {
       var g = el.getAttribute('data-best'), b = localBest(g), vals = Object.keys(b).map(function (k) { return b[k]; });
       if (!vals.length) { el.textContent = ''; return; }
-      var hi = !(g === 'sudoku' || g === 'wordoku' || g === 'solitaire'); el.textContent = fmtBest(g, '', hi ? Math.max.apply(null, vals) : Math.min.apply(null, vals));
+      var hi = !(g === 'sudoku' || g === 'wordoku' || g === 'murdoku' || g === 'solitaire'); el.textContent = fmtBest(g, '', hi ? Math.max.apply(null, vals) : Math.min.apply(null, vals));
     });
   }
 

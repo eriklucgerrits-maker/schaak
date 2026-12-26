@@ -20,9 +20,9 @@
     ctx.font = '700 ' + fs + 'px -apple-system,system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var tw = ctx.measureText(label).width + fs * 1.6, ph = fs * 2.1;
     rr(ctx, w / 2 - tw / 2, h / 2 - ph / 2, tw, ph, ph / 2); ctx.fillStyle = P.amber; ctx.shadowColor = hexA(P.amber, .7); ctx.shadowBlur = fs; ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = P.ink; ctx.fillText(label, w / 2, h / 2 + 1); ctx.textBaseline = 'alphabetic';
   }
-  function cfg() { var s = S().settings ? S().settings() : null, d = { snake: { speed: 1 }, tetris: { startLevel: 1, maxLevel: 15, linesPerLevel: 10 }, sudoku: { easy: 40, medium: 32, hard: 26, expert: 22 }, solitaire: { draw: 1 } }; return (s && s.solo) ? Object.assign(d, s.solo) : d; }
-  function fmt(v, g) { return (g === 'sudoku' || g === 'solitaire') ? MAT.boardGames.fmtTime(v) : String(v); }
-  var HIGH = { snake: true, tetris: true, sudoku: false, solitaire: false };
+  function cfg() { var s = S().settings ? S().settings() : null, d = { snake: { speed: 1 }, tetris: { startLevel: 1, maxLevel: 15, linesPerLevel: 10 }, sudoku: { easy: 40, medium: 32, hard: 26, expert: 22 }, wordoku: { easy: 44, medium: 36, hard: 30, expert: 25 }, solitaire: { draw: 1 } }; return (s && s.solo) ? Object.assign(d, s.solo) : d; }
+  function fmt(v, g) { return (g === 'sudoku' || g === 'wordoku' || g === 'murdoku' || g === 'solitaire') ? MAT.boardGames.fmtTime(v) : String(v); }
+  var HIGH = { snake: true, tetris: true, sudoku: false, wordoku: false, murdoku: false, solitaire: false };
 
   /* ---------- score, ranglijst ---------- */
   function saveBest(g, mode, score) {

@@ -262,7 +262,7 @@ function lvlName(l, g) { return g === 'beverbende' ? t('bev.lvl.' + (l || 1)) : 
     } else if (!mine.length && !inc.length) h = '<h2 class="h-section">' + esc(t('home.games')) + '</h2><div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
     sec('running', h);
     /* speel iets */
-    var gm = ['chess', 'checkers', 'backgammon', 'beverbende', 'connect4', 'tictactoe', 'battleship'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'wordoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
+    var gm = ['chess', 'checkers', 'backgammon', 'beverbende', 'connect4', 'tictactoe', 'battleship'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'wordoku', 'murdoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
     var ic = function (x) { return MAT.boardGames ? MAT.boardGames.icon(x) : ''; };
     sec('play', (gm.length || so.length) ? '<h2 class="h-section">' + esc(t('home.play')) + '<a class="h-link" href="#/play">' + esc(t('home.allGames')) + '</a></h2><div class="fh-tiles">' +
       gm.map(function (x) { return '<a class="fh-tile" href="' + (x === 'beverbende' ? '#/bevnew' : '#/new/' + x) + '">' + ic(x) + '<span>' + esc(tileName(x)) + '</span></a>'; }).concat(so.map(function (x) { return '<a class="fh-tile" href="#/play/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; })).join('') + '</div>' : '');

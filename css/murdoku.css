@@ -1,0 +1,126 @@
+/* MAT murdoku.css (0.9.26) - Murdoku: de plattegrond, de verdachten, de aanwijzingen en alle animaties. Klassen beginnen met md- zodat ze niet botsen met andere stijlbladen. */
+.md-wrap{width:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.md-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px}
+.md-map{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.md-info{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line2,rgba(255,255,255,.2));background:var(--card,rgba(255,255,255,.06));color:inherit;font:inherit;font-size:14px;font-weight:700;-webkit-tap-highlight-color:transparent}
+.md-board{--frame:#5a3d8a;position:relative;border-radius:18px;padding:7px;background:var(--frame);box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 0 0 2px rgba(255,255,255,.18)}
+.md-svg{display:block;width:100%;height:auto;border-radius:11px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.md-making{margin:0;padding:60px 0;text-align:center;color:#fff;opacity:.8}
+.md-c{cursor:pointer}
+/* de spelers (een portret op de plattegrond) */
+.md-tok{transition:transform .42s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.md-tok.off,.md-vtok.off,.md-stamp.off{display:none}
+.md-tin{transform-box:fill-box;transform-origin:center}
+.md-ring{stroke:#1d1b24;stroke-width:2}
+.md-tok.sel .md-ring{stroke:#ffd54a;stroke-width:3.4}
+.md-tok.bad .md-ring{stroke:#e74c3c;stroke-width:3.4}
+.md-tok.sel .md-tin{animation:mdsel 1.5s ease-in-out infinite}
+.md-tok.guilty .md-ring{stroke:#ff3b30;stroke-width:4}
+.md-star{fill:#ffd54a;stroke:#9a6d00;stroke-width:.7;display:none}
+.md-tok.hint .md-star{display:block}
+.md-drop{animation:mddrop .75s cubic-bezier(.3,.9,.3,1) both}
+.md-hop{animation:mdhop .5s ease-out}
+.md-look{animation:mdlook .5s ease-in-out 3}
+.md-vdrop{animation:mdvdrop 1.1s cubic-bezier(.25,.9,.3,1) both}
+.md-stampin{transform-box:fill-box;transform-origin:center;animation:mdstamp .6s cubic-bezier(.3,1.5,.5,1) both}
+/* rijen en kolommen lichten op: de sudoku-regel */
+.md-band{fill:var(--bc,#888);opacity:0;pointer-events:none;transition:opacity .35s;transform-box:fill-box}
+.md-band.on{opacity:.17}
+.md-band[data-r].on{animation:mdsweepx .6s ease-out}
+.md-band[data-c].on{animation:mdsweepy .6s ease-out}
+.md-x{fill:none;stroke:#8e2a2a;stroke-width:2.3;stroke-linecap:round;opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.2);transition:opacity .15s,transform .15s;pointer-events:none}
+.md-x.on{opacity:.42;transform:scale(1);transition:opacity .25s var(--d,0ms),transform .4s cubic-bezier(.3,1.6,.5,1) var(--d,0ms)}
+.md-mxp{fill:none;stroke-width:3;stroke-linecap:round;opacity:.75;pointer-events:none;animation:mdfade .2s both}
+.md-dot{opacity:.85;pointer-events:none;transform-box:fill-box;transform-origin:center;animation:mdpop .35s both;animation-delay:var(--d,0ms)}
+.md-ghost{display:none;pointer-events:none}
+.md-ghost.on{display:block}
+.md-ghost circle{transform-box:fill-box;transform-origin:center;animation:mdpulse 1.3s ease-in-out infinite}
+.md-ghost.bad circle{stroke:#e74c3c}
+/* wat een aanwijzing aanwijst */
+.md-hlr{opacity:0;pointer-events:none;animation:mdhl 2s ease-in-out both}
+.md-hlr.room{fill:#ffd54a}.md-hlr.notroom{fill:#e74c3c}.md-hlr.obj{fill:#4da3ff}.md-hlr.near{fill:#46c878}
+.md-hlr.guilty{fill:#ff3b30;animation:mdguilty 1.4s ease-in-out infinite alternate;opacity:.3}
+.md-flash{fill:#ffd54a;opacity:0;pointer-events:none;transform-box:fill-box;transform-origin:center;animation:mdflash .8s ease-out}
+.md-flash.no{fill:#e74c3c}
+.md-ln{fill:none;stroke:#ff3b30;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:mddraw .9s ease-out forwards;pointer-events:none}
+.md-lnc{fill:none;stroke:#ff3b30;stroke-width:2.6;transform-box:fill-box;transform-origin:center;animation:mdpulse 1s ease-in-out infinite;pointer-events:none}
+.md-dark{fill:#05050c;opacity:0;pointer-events:none;transition:opacity .7s}
+.md-reveal .md-dark{opacity:.58}
+.md-shake{animation:mdshake .5s}
+/* de plattegrond bouwt zich op */
+.md-intro .md-room{animation:mdfade .5s both;animation-delay:calc(var(--i) * 90ms)}
+.md-intro .md-it{transform-box:fill-box;transform-origin:center;animation:mdpop .45s both;animation-delay:calc(500ms + var(--i) * 26ms)}
+.md-intro .md-walls path{stroke-dasharray:1;stroke-dashoffset:1;animation:mddraw 1.1s .2s ease-out forwards}
+.md-intro .md-doors,.md-intro .md-lab{animation:mdfade .5s 1.5s both}
+/* het leven in huis */
+.md-sway{transform-box:fill-box;transform-origin:50% 100%;animation:mdsway 3.4s ease-in-out infinite alternate}
+.md-bob{animation:mdbob 1.2s ease-in-out infinite alternate}
+.md-rip{transform-box:fill-box;transform-origin:center;animation:mdrip 2.6s ease-out infinite}
+.md-glint{transform-box:fill-box;transform-origin:center;animation:mdglint 2.2s ease-in-out infinite}
+.md-hot{animation:mdhot 1.6s ease-in-out infinite alternate}
+/* de verdachten onderaan */
+.md-msg{min-height:44px;margin:0;padding:0 6px;text-align:center;font-size:14.5px;line-height:1.35;display:flex;align-items:center;justify-content:center}
+.md-msg.bad{color:#ff8f8f}
+.md-msg.win{color:var(--amber2,#e8b56a);font-weight:800;font-size:17px;animation:mdpop .5s both}
+.md-tray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.md-p{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px;min-height:44px;padding:6px 6px 4px;border-radius:15px;border:2px solid transparent;background:var(--card,rgba(255,255,255,.06));color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
+.md-p b{font-size:12px;font-weight:700;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md-p.sel{border-color:var(--pc);box-shadow:0 0 0 3px color-mix(in srgb,var(--pc) 32%,transparent)}
+.md-p.bad{border-color:#e74c3c}
+.md-p.pl{opacity:.82}.md-p.pl.sel{opacity:1}
+.md-ok{position:absolute;top:2px;right:4px;font-style:normal;font-size:12px;font-weight:900;color:#46c878}
+.md-p.pl .md-ok::after{content:"\2713"}
+.md-p.bad .md-ok::after{content:"\2715";color:#ff6b5b}
+.md-pv b{max-width:none;font-size:11px}
+.md-pv{opacity:.65;border-style:dashed;border-color:var(--line2,rgba(255,255,255,.3))}
+.md-av{border-radius:9px;flex:none;display:block}
+.md-tools{grid-template-columns:repeat(5,minmax(0,1fr))!important;max-width:none!important;width:100%;margin:0}
+.md-tools button span{font-size:11.5px}
+.md-tools button.on{background:var(--amber,#e0a14c)!important;color:var(--amber-ink,#1a1208)!important}
+.md-h{margin:6px 4px 0;font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted,#8a867c)}
+.md-clues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.md-cl{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px 6px 8px;border-radius:15px;border:1.5px solid var(--line,rgba(255,255,255,.12));background:var(--card,rgba(255,255,255,.06));cursor:pointer;-webkit-tap-highlight-color:transparent}
+.md-cl:active{transform:scale(.99)}
+.md-cl:focus-visible{outline:2px solid var(--amber,#e0a14c);outline-offset:2px}
+.md-cav{display:flex;gap:3px;flex:none}
+.md-ct{flex:1;min-width:0;font-size:14.5px;line-height:1.3}
+.md-nm{font-weight:800;color:color-mix(in srgb,var(--pc) 72%,var(--text,#eee))}
+.md-st{flex:none;width:24px;text-align:center;font-size:17px;font-weight:900}
+.md-cl[data-s="ok"]{border-color:rgba(70,200,120,.65);background:rgba(70,200,120,.12)}
+.md-cl[data-s="ok"] .md-st::after{content:"\2713";color:#46c878}
+.md-cl[data-s="bad"]{border-color:rgba(255,92,92,.75);background:rgba(255,92,92,.12)}
+.md-cl[data-s="bad"] .md-st::after{content:"\2715";color:#ff6b5b}
+.md-okpop{animation:mdokpop .6s ease-out}
+.md-badshake{animation:mdshake .5s}
+.md-rules{margin:0 0 4px;padding-left:20px;display:flex;flex-direction:column;gap:9px;line-height:1.45;font-size:15px}
+.solo-murdoku .solo-controls{display:none}
+@media (min-width:1000px) and (orientation:landscape){.solo-murdoku .solo-wrap{flex-direction:column;align-items:center}.solo-murdoku .solo-area{width:100%}}
+:root[data-theme="light"] .md-msg.bad{color:#c0262b}
+:root[data-theme="light"] .md-msg.win{color:#9a5b00}
+:root[data-theme="light"] .md-making{color:#333}
+@media (min-width:700px){.md-wrap{max-width:620px}}
+@media (max-width:360px){.md-p{min-width:50px;padding:5px 3px 3px}.md-p b{font-size:11px;max-width:52px}.md-ct{font-size:13.5px}.md-tools button span{font-size:10.5px}}
+/* de animaties */
+@keyframes mdfade{from{opacity:0}to{opacity:1}}
+@keyframes mdpop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes mddraw{to{stroke-dashoffset:0}}
+@keyframes mddrop{0%{transform:translateY(-38px) scale(1.5);opacity:0}55%{transform:translateY(2px) scale(.9);opacity:1}75%{transform:translateY(-4px) scale(1.05)}100%{transform:none;opacity:1}}
+@keyframes mdhop{0%{transform:none}40%{transform:translateY(-11px) scale(1.14)}100%{transform:none}}
+@keyframes mdsel{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes mdlook{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+@keyframes mdsweepx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes mdsweepy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mdpulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.65}}
+@keyframes mdhl{0%,100%{opacity:0}15%,45%,75%{opacity:.5}30%,60%,90%{opacity:.18}}
+@keyframes mdguilty{from{opacity:.18}to{opacity:.42}}
+@keyframes mdflash{0%{opacity:.75;transform:scale(.6)}100%{opacity:0;transform:scale(1.7)}}
+@keyframes mdshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+@keyframes mdvdrop{0%{transform:translateY(-60px) rotate(-30deg) scale(1.6);opacity:0}60%{transform:translateY(3px) rotate(6deg) scale(.95);opacity:1}80%{transform:translateY(-5px) rotate(-3deg)}100%{transform:none;opacity:1}}
+@keyframes mdstamp{0%{transform:scale(3.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes mdokpop{0%{transform:scale(1)}40%{transform:scale(1.03);background:rgba(70,200,120,.3)}100%{transform:scale(1)}}
+@keyframes mdsway{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
+@keyframes mdbob{from{transform:translateY(0)}to{transform:translateY(-2px)}}
+@keyframes mdrip{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+@keyframes mdglint{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.7}}
+@keyframes mdhot{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.md-intro .md-room,.md-intro .md-it,.md-intro .md-walls path,.md-intro .md-doors,.md-intro .md-lab,.md-sway,.md-bob,.md-rip,.md-glint,.md-hot,.md-tok.sel .md-tin,.md-ghost circle,.md-lnc,.md-hlr.guilty,.md-band.on,.md-drop,.md-hop,.md-dot,.md-msg.win{animation:none!important}.md-intro .md-walls path,.md-ln{stroke-dashoffset:0}.md-tok{transition:none}.md-x.on{transition:none}}
