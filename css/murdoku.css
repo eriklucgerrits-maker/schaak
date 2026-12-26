@@ -2,6 +2,8 @@
 .md-wrap{width:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 .md-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px}
 .md-map{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.md-hb{display:flex;gap:8px}
+.md-stop{color:#ff8f8f;border-color:rgba(255,92,92,.45)}
 .md-info{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line2,rgba(255,255,255,.2));background:var(--card,rgba(255,255,255,.06));color:inherit;font:inherit;font-size:14px;font-weight:700;-webkit-tap-highlight-color:transparent}
 .md-board{--frame:#5a3d8a;position:relative;border-radius:18px;padding:7px;background:var(--frame);box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 0 0 2px rgba(255,255,255,.18)}
 .md-svg{display:block;width:100%;height:auto;border-radius:11px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -98,6 +100,7 @@
 :root[data-theme="light"] .md-msg.bad{color:#c0262b}
 :root[data-theme="light"] .md-msg.win{color:#9a5b00}
 :root[data-theme="light"] .md-making{color:#333}
+:root[data-theme="light"] .md-stop{color:#c0262b}
 @media (min-width:700px){.md-wrap{max-width:620px}}
 @media (max-width:360px){.md-p{min-width:50px;padding:5px 3px 3px}.md-p b{font-size:11px;max-width:52px}.md-ct{font-size:13.5px}.md-tools button span{font-size:10.5px}}
 /* de animaties */

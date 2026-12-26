@@ -71,7 +71,7 @@
     },
     create: function (o) {
       var S = null, rnd = Math.random, timer = 0, t0 = 0, elapsed = 0, dead = false, hints = 0, sel = -1, crossMode = false, aid = false, hist = [], last = -1, hlT = 0, busyT = [], root = o.area, el = {};
-      o.area.innerHTML = A().defs() + '<div class="md-wrap"><div class="md-head"><b class="md-map" id="md-map"></b><button type="button" class="md-info" data-md="rules">' + esc(t('md.rules.btn')) + '</button></div><div class="md-board" id="md-board"><p class="md-making">' + esc(t('solo.murdoku.making')) + '</p></div><p class="md-msg" id="md-msg" aria-live="polite"></p><div class="md-tray" id="md-tray" role="group" aria-label="' + esc(t('md.tray.aria')) + '"></div>' +
+      o.area.innerHTML = A().defs() + '<div class="md-wrap"><div class="md-head"><b class="md-map" id="md-map"></b><div class="md-hb"><button type="button" class="md-info md-stop" data-md="stop">' + esc(t('md.stop')) + '</button><button type="button" class="md-info" data-md="rules">' + esc(t('md.rules.btn')) + '</button></div></div><div class="md-board" id="md-board"><p class="md-making">' + esc(t('solo.murdoku.making')) + '</p></div><p class="md-msg" id="md-msg" aria-live="polite"></p><div class="md-tray" id="md-tray" role="group" aria-label="' + esc(t('md.tray.aria')) + '"></div>' +
         '<div class="sd-tools md-tools"><button type="button" data-md="cross" aria-pressed="false">' + MAT.icon('x') + '<span>' + esc(t('md.t.cross')) + '</span></button><button type="button" data-md="erase">' + MAT.icon('del') + '<span>' + esc(t('solo.erase')) + '</span></button><button type="button" data-md="undo">' + MAT.icon('refresh') + '<span>' + esc(t('solo.undo')) + '</span></button><button type="button" data-md="hint">' + MAT.icon('info') + '<span>' + esc(t('solo.hint')) + '</span></button><button type="button" data-md="aid" aria-pressed="false">' + MAT.icon('crown') + '<span>' + esc(t('md.t.help')) + '</span></button></div>' +
         '<h3 class="md-h">' + esc(t('md.clues.title')) + '</h3><ol class="md-clues" id="md-clues"></ol></div>';
       o.hud.innerHTML = H().hudHtml([[t('solo.time'), 'time', '0:00'], [t('solo.hintsUsed'), 'hints', '0'], [t('md.done'), 'done', '0']]);
@@ -233,6 +233,16 @@
         unlock(function () { o.over(elapsed + hints * 30, nm + ' \u00b7 ' + t('solo.murdoku.summary', { t: fmtT(elapsed), h: hints }), true, t('solo.murdoku.solved')); }, 4300);
       }
 
+      /* het spel stoppen (zoals "Spel beeindigen" bij schaken en de andere spellen): na een bevestiging wordt het bewaarde spel gewist en sta je weer op het startscherm van Murdoku */
+      async function stopGame() {
+        var yes;
+        if (dead || !S) return;
+        yes = await MAT.ui.confirmDlg({ title: t('bev.more.end'), text: t('md.stop.q'), ok: t('bev.more.end'), danger: true });
+        if (!yes || dead) return;
+        dead = true; clearInterval(timer); clearTimeout(hlT); busyT.forEach(clearTimeout);
+        try { if (MAT.saves && MAT.saves.del) await MAT.saves.del('murdoku'); } catch (e) {}
+        if (MAT.act['solo.menu']) MAT.act['solo.menu']();
+      }
       /* hint: zet de verdachte met de minste mogelijkheden op zijn goede plek */
       function doHint() {
         var best = -1, bn = 1e9, i, c, blocker;
@@ -279,6 +289,7 @@
           else if (i === 'aid') { aid = !aid; paint(); }
           else if (i === 'undo') undo();
           else if (i === 'hint') doHint();
+          else if (i === 'stop') stopGame();
           else if (i === 'erase') { if (sel >= 0 && S.pos[sel] >= 0) removeP(sel); else if (sel >= 0 && S.cross[sel]) { pushHist(); S.cross[sel] = {}; paint(); saveNow(); } }
           return;
         }
