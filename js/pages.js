@@ -19,7 +19,8 @@
   function turnOf(g) { return (g.pos && g.pos.t) || (g.ply % 2 === 0 ? 'w' : 'b'); }
   function gtype(g) { return (g && g.type) || 'chess'; }
   function thumb(g, mc) { return gtype(g) === 'chess' ? miniBoard(g.fen, mc === 'b') : '<span class="gthumb gthumb-' + gtype(g) + '">' + (MAT.boardGames ? MAT.boardGames.icon(gtype(g)) : '') + '</span>'; }
-  function lvlName(l, g) { return g === 'beverbende' ? t('bev.lvl.' + (l || 1)) : t('lvl.' + (l || 1)); }   /* 0.9.15: Beverbende heeft eigen niveaunamen */
+  function tileName(g) { var k = 'game.tile.' + g, v = t(k); return v === k ? t('game.name.' + g) : v; }  
+function lvlName(l, g) { return g === 'beverbende' ? t('bev.lvl.' + (l || 1)) : t('lvl.' + (l || 1)); }   /* 0.9.15: Beverbende heeft eigen niveaunamen */
   function userName(id) { var u = S().user(id); return u ? u.name : '?'; }
   function errMsg(e, p) { var k = 'err.' + (e && e.code); var m = t(k, p); return m === k ? t('err.generic') : m; }
 
@@ -124,7 +125,7 @@
     if (g.draw && g.draw.by !== me) line = '<span class="dot-amber"></span>' + t('home.drawOffered');
     return '<a class="gcard' + (mine ? ' is-turn' : '') + '" href="#/game/' + esc(g.id) + '">' + thumb(g, mc) +
       '<span class="gc-main"><span class="gc-name">' + esc(opp.id === 'cpu' ? t('common.computer') + ' · ' + lvlName(g.level, gtype(g)) : opp.name) + '</span>' +
-      '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + (gtype(g) === 'beverbende' ? '' : t('home.youPlay', { color: t('color.' + mc) }) + ' · ') + t('home.moves', { n: gtype(g) === 'chess' ? Math.ceil(g.ply / 2) : g.ply }) + '</span></span>' +
+      '<span class="gc-sub">' + line + '</span><span class="gc-meta">' + (gtype(g) !== 'chess' ? esc(t('game.name.' + gtype(g))) + ' · ' : '') + ((MAT.boardGames && MAT.boardGames.noColor && MAT.boardGames.noColor[gtype(g)]) ? '' : t('home.youPlay', { color: (MAT.boardGames && MAT.boardGames.colorName && MAT.boardGames.colorName(gtype(g), mc)) || t('color.' + mc) }) + ' · ') + t('home.moves', { n: gtype(g) === 'chess' ? Math.ceil(g.ply / 2) : g.ply }) + '</span></span>' +
       I('chevron', 'gc-chev') + '</a>';
   }
   /* ================= HOME (0.9.9): overzicht van het gezin =================
@@ -261,10 +262,10 @@
     } else if (!mine.length && !inc.length) h = '<h2 class="h-section">' + esc(t('home.games')) + '</h2><div class="empty">' + I('crown') + '<p>' + t('home.empty') + '</p></div>';
     sec('running', h);
     /* speel iets */
-    var gm = ['chess', 'checkers', 'backgammon', 'beverbende'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
+    var gm = ['chess', 'checkers', 'backgammon', 'beverbende', 'connect4', 'tictactoe', 'battleship'].filter(function (x) { return !S().gameOn || S().gameOn(x); }), so = ['sudoku', 'wordoku', 'tetris', 'snake', 'solitaire'].filter(function (x) { return !S().gameOn || S().gameOn(x); });
     var ic = function (x) { return MAT.boardGames ? MAT.boardGames.icon(x) : ''; };
     sec('play', (gm.length || so.length) ? '<h2 class="h-section">' + esc(t('home.play')) + '<a class="h-link" href="#/play">' + esc(t('home.allGames')) + '</a></h2><div class="fh-tiles">' +
-      gm.map(function (x) { return '<a class="fh-tile" href="' + (x === 'beverbende' ? '#/bevnew' : '#/new/' + x) + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; }).concat(so.map(function (x) { return '<a class="fh-tile" href="#/play/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; })).join('') + '</div>' : '');
+      gm.map(function (x) { return '<a class="fh-tile" href="' + (x === 'beverbende' ? '#/bevnew' : '#/new/' + x) + '">' + ic(x) + '<span>' + esc(tileName(x)) + '</span></a>'; }).concat(so.map(function (x) { return '<a class="fh-tile" href="#/play/' + x + '">' + ic(x) + '<span>' + esc(t('game.name.' + x)) + '</span></a>'; })).join('') + '</div>' : '');
     /* net gespeeld (zonder uitslag of punten) */
     sec('recent', done.length ? '<h2 class="h-section">' + esc(t('home.recent')) + '</h2><div class="group">' + done.map(function (g) {
       var opp = S().user(oppOf(g, me.id)); if (!opp) return '';
@@ -338,7 +339,8 @@
         else h += '<button type="button" role="radio" aria-checked="' + (NEW.opp === u.id) + '" class="row row-btn' + (NEW.opp === u.id ? ' on' : '') + '" data-act="new.set" data-k="opp" data-v="' + u.id + '">' + avatar(u) + '<span class="row-main"><span class="row-title">' + esc(u.name) + '</span><span class="row-sub">' + esc(String(sub || '')) + '</span></span><span class="radio" aria-hidden="true">' + I('check') + '</span></button>';
       });
       h += '</div>';
-      h += '<h2 class="h-section">' + t('new.color') + '</h2>' + seg('color', [['w', t('new.white')], ['r', t('new.random')], ['b', t('new.black')]], NEW.color);
+            var cLab = MAT.boardGames && MAT.boardGames.colorLabelsOf ? MAT.boardGames.colorLabelsOf(gm) : null;
+      h += '<h2 class="h-section">' + (cLab ? cLab.title : t('new.color')) + '</h2>' + seg('color', [['w', cLab ? cLab.w : t('new.white')], ['r', cLab ? cLab.r : t('new.random')], ['b', cLab ? cLab.b : t('new.black')]], NEW.color);
       if (NEW.opp === 'cpu') h += '<h2 class="h-section">' + t('new.level') + '</h2>' + seg('level', [[1, t('lvl.1')], [2, t('lvl.2')], [3, t('lvl.3')]], NEW.level);
       if (gm === 'chess' && NEW.opp && NEW.opp !== 'cpu') h += '<h2 class="h-section">' + t('clock.title') + '</h2>' + seg('tpm', [[0, t('clock.0')], [300000, t('clock.300000')], [3600000, t('clock.3600000')], [86400000, t('clock.86400000')], [259200000, t('clock.259200000')]], NEW.tpm) + '<p class="fine">' + t('new.clockHint') + '</p>';
         h += '<div class="sticky-cta"><button type="button" class="btn btn-primary btn-block" data-act="new.go"' + (NEW.opp ? '' : ' aria-disabled="true"') + '>' + (NEW.opp === 'cpu' ? t('new.start') : t('new.send')) + '</button></div>';

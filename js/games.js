@@ -454,13 +454,302 @@
     if (g.pos.cpu[colorOf(g, actor)]) throw err('forbidden');
     r = bvApply(g, colorOf(g, actor), mv, now, rnd); bvCpuRun(g, now, rnd); return r;
   }
+  /* =====================  VIER OP EEN RIJ  =====================
+     7 kolommen x 6 rijen. s = 42 tekens, rij voor rij van boven naar onder (index = rij * 7 + kolom): "." leeg, "w" rood (begint), "b" geel.
+     Een zet is het kolomnummer "0" tot en met "6": de schijf valt naar de laagste lege plek. Vier op een rij wint; een vol bord is remise. */
+  var C4W = 7, C4H = 6, C4N = 42, C4DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  function c4Init() { return { s: new Array(C4N + 1).join('.'), t: 'w', n: 0 }; }
+  function c4Row(s, c) { for (var r = C4H - 1; r >= 0; r--) if (s.charAt(r * C4W + c) === '.') return r; return -1; }
+  function c4Win(s, r, c, ch) {
+    var d, k, dr, dc, rr, cc, line;
+    for (d = 0; d < 4; d++) {
+      dr = C4DIRS[d][0]; dc = C4DIRS[d][1]; line = [r * C4W + c];
+      for (k = 1; k < 4; k++) { rr = r + dr * k; cc = c + dc * k; if (rr < 0 || rr >= C4H || cc < 0 || cc >= C4W || s.charAt(rr * C4W + cc) !== ch) break; line.push(rr * C4W + cc); }
+      for (k = 1; k < 4; k++) { rr = r - dr * k; cc = c - dc * k; if (rr < 0 || rr >= C4H || cc < 0 || cc >= C4W || s.charAt(rr * C4W + cc) !== ch) break; line.unshift(rr * C4W + cc); }
+      if (line.length >= 4) return line;
+    }
+    return null;
+  }
+  function c4Legal(pos) { var out = [], c; for (c = 0; c < C4W; c++) if (c4Row(pos.s, c) >= 0) out.push({ col: c, str: String(c) }); return out; }
+  function c4Play(pos, str) {
+    var q = String(str == null ? '' : str), c = /^[0-6]$/.test(q) ? parseInt(q, 10) : -1, r = c < 0 ? -1 : c4Row(pos.s, c), side, i, s, line, n, over = null;
+    if (r < 0) throw err('illegal');
+    side = pos.t; i = r * C4W + c; s = pos.s.slice(0, i) + side + pos.s.slice(i + 1); line = c4Win(s, r, c, side); n = pos.n + 1;
+    if (line) over = { result: side === 'w' ? '1-0' : '0-1', reason: 'four' };
+    else if (n >= C4N) over = { result: '1/2-1/2', reason: 'full' };
+    return { pos: { s: s, t: opp(side), n: n }, over: over, move: { str: String(c), col: c, row: r, cell: i, by: side, line: line } };
+  }
+  var C4WINS = (function () {
+    var w = [], r, c, d, k, rr, cc, cells;
+    for (r = 0; r < C4H; r++) for (c = 0; c < C4W; c++) for (d = 0; d < 4; d++) {
+      cells = [];
+      for (k = 0; k < 4; k++) { rr = r + C4DIRS[d][0] * k; cc = c + C4DIRS[d][1] * k; if (rr < 0 || rr >= C4H || cc < 0 || cc >= C4W) { cells = null; break; } cells.push(rr * C4W + cc); }
+      if (cells) w.push(cells);
+    }
+    return w;
+  })();
+  function c4Eval(a) {
+    var sc = 0, i, k, w, m, o, v, r;
+    for (i = 0; i < C4WINS.length; i++) {
+      w = C4WINS[i]; m = 0; o = 0;
+      for (k = 0; k < 4; k++) { v = a[w[k]]; if (v === 1) m++; else if (v === -1) o++; }
+      if (m && !o) sc += m === 3 ? 50 : (m === 2 ? 6 : 1);
+      else if (o && !m) sc -= o === 3 ? 52 : (o === 2 ? 6 : 1);
+    }
+    for (r = 0; r < C4H; r++) sc += a[r * C4W + 3] * 3;
+    return sc;
+  }
+  function c4Four(a, r, c, p) {
+    var d, k, dr, dc, n, rr, cc;
+    for (d = 0; d < 4; d++) {
+      dr = C4DIRS[d][0]; dc = C4DIRS[d][1]; n = 1;
+      for (k = 1; k < 4; k++) { rr = r + dr * k; cc = c + dc * k; if (rr < 0 || rr >= C4H || cc < 0 || cc >= C4W || a[rr * C4W + cc] !== p) break; n++; }
+      for (k = 1; k < 4; k++) { rr = r - dr * k; cc = c - dc * k; if (rr < 0 || rr >= C4H || cc < 0 || cc >= C4W || a[rr * C4W + cc] !== p) break; n++; }
+      if (n >= 4) return true;
+    }
+    return false;
+  }
+  var C4ORDER = [3, 2, 4, 1, 5, 0, 6];
+  function c4Nega(a, top, depth, alpha, beta, pl, ply) {
+    var best = -1000000, any = false, i, c, r, sc;
+    for (i = 0; i < 7; i++) {
+      c = C4ORDER[i]; r = top[c]; if (r < 0) continue; any = true; a[r * C4W + c] = pl;
+      if (c4Four(a, r, c, pl)) sc = 100000 - ply;
+      else if (depth <= 1) sc = pl * c4Eval(a);
+      else { top[c]--; sc = -c4Nega(a, top, depth - 1, -beta, -alpha, -pl, ply + 1); top[c]++; }
+      a[r * C4W + c] = 0;
+      if (sc > best) best = sc; if (best > alpha) alpha = best; if (alpha >= beta) break;
+    }
+    return any ? best : 0;
+  }
+  function c4Best(pos, level, rnd) {
+    rnd = rnd || Math.random; level = level === 2 || level === 3 ? level : 1;
+    var me = pos.t, a = new Array(C4N), top = [], moves = [], i, c, r, ch, win = -1, block = -1, sc, scores = [], best, depth, pool;
+    for (i = 0; i < C4N; i++) { ch = pos.s.charAt(i); a[i] = ch === '.' ? 0 : (ch === me ? 1 : -1); }
+    for (c = 0; c < C4W; c++) { top[c] = c4Row(pos.s, c); if (top[c] >= 0) moves.push(c); }
+    if (!moves.length) return null;
+    for (i = 0; i < moves.length; i++) {
+      c = moves[i]; r = top[c]; a[r * C4W + c] = 1; if (win < 0 && c4Four(a, r, c, 1)) win = c; a[r * C4W + c] = -1; if (block < 0 && c4Four(a, r, c, -1)) block = c; a[r * C4W + c] = 0;
+    }
+    if (level === 1) {
+      if (win >= 0 && rnd() < 0.55) return String(win);
+      return String(moves[Math.floor(rnd() * moves.length)]);
+    }
+    if (win >= 0) return String(win);
+    if (block >= 0) return String(block);
+    depth = level === 2 ? 3 : 7;
+    for (i = 0; i < moves.length; i++) {
+      c = moves[i]; r = top[c]; a[r * C4W + c] = 1; top[c]--;
+      sc = -c4Nega(a, top, depth - 1, -1000000, 1000000, -1, 1);
+      top[c]++; a[r * C4W + c] = 0; scores.push(sc);
+    }
+    best = -1000001; for (i = 0; i < scores.length; i++) if (scores[i] > best) best = scores[i];
+    pool = []; for (i = 0; i < moves.length; i++) if (level === 3 ? scores[i] === best : scores[i] >= best - 8) pool.push(moves[i]);
+    return String(pool[Math.floor(rnd() * pool.length)]);
+  }
 
+  /* =====================  BOTER-KAAS-EN-EIEREN  ===================== */
+  var TTL = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+  function ttInit() { return { s: '.........', t: 'w', n: 0 }; }
+  function ttLine(s, ch) { var i, l; for (i = 0; i < TTL.length; i++) { l = TTL[i]; if (s.charAt(l[0]) === ch && s.charAt(l[1]) === ch && s.charAt(l[2]) === ch) return l.slice(); } return null; }
+  function ttLegal(pos) { var out = [], i; for (i = 0; i < 9; i++) if (pos.s.charAt(i) === '.') out.push({ cell: i, str: String(i) }); return out; }
+  function ttPlay(pos, str) {
+    var q = String(str == null ? '' : str), i = /^[0-8]$/.test(q) ? parseInt(q, 10) : -1, side, s, line, n, over = null;
+    if (i < 0 || pos.s.charAt(i) !== '.') throw err('illegal');
+    side = pos.t; s = pos.s.slice(0, i) + side + pos.s.slice(i + 1); line = ttLine(s, side); n = pos.n + 1;
+    if (line) over = { result: side === 'w' ? '1-0' : '0-1', reason: 'line' };
+    else if (n >= 9) over = { result: '1/2-1/2', reason: 'full' };
+    return { pos: { s: s, t: opp(side), n: n }, over: over, move: { str: String(i), cell: i, by: side, line: line } };
+  }
+  var TTMEMO = {};
+  function ttMini(s, me, you, turnMe) {
+    var key = me + s + (turnMe ? 1 : 0), w, l, i, best, v, free = 0;
+    if (TTMEMO.hasOwnProperty(key)) return TTMEMO[key];
+    w = ttLine(s, me); l = ttLine(s, you);
+    if (w) return (TTMEMO[key] = 1); if (l) return (TTMEMO[key] = -1);
+    for (i = 0; i < 9; i++) if (s.charAt(i) === '.') free++;
+    if (!free) return (TTMEMO[key] = 0);
+    best = turnMe ? -2 : 2;
+    for (i = 0; i < 9; i++) if (s.charAt(i) === '.') {
+      v = ttMini(s.slice(0, i) + (turnMe ? me : you) + s.slice(i + 1), me, you, !turnMe);
+      if (turnMe ? v > best : v < best) best = v;
+    }
+    TTMEMO[key] = best; return best;
+  }
+  function ttBest(pos, level, rnd) {
+    rnd = rnd || Math.random; level = level === 2 || level === 3 ? level : 1;
+    var me = pos.t, you = opp(me), s = pos.s, free = [], i, win = -1, block = -1, t, best, pool, v, pref;
+    for (i = 0; i < 9; i++) if (s.charAt(i) === '.') free.push(i);
+    if (!free.length) return null;
+    for (i = 0; i < free.length; i++) {
+      t = s.slice(0, free[i]) + me + s.slice(free[i] + 1); if (win < 0 && ttLine(t, me)) win = free[i];
+      t = s.slice(0, free[i]) + you + s.slice(free[i] + 1); if (block < 0 && ttLine(t, you)) block = free[i];
+    }
+    if (level === 1) {
+      if (win >= 0 && rnd() < 0.6) return String(win);
+      if (block >= 0 && rnd() < 0.25) return String(block);
+      return String(free[Math.floor(rnd() * free.length)]);
+    }
+    if (level === 2) {
+      if (win >= 0) return String(win); if (block >= 0) return String(block);
+      pref = [4, 0, 2, 6, 8].filter(function (x) { return s.charAt(x) === '.'; });
+      if (pref.length && rnd() < 0.8) return String(pref[Math.floor(rnd() * pref.length)]);
+      return String(free[Math.floor(rnd() * free.length)]);
+    }
+    best = -2; pool = [];
+    for (i = 0; i < free.length; i++) {
+      v = ttMini(s.slice(0, free[i]) + me + s.slice(free[i] + 1), me, you, false);
+      if (v > best) { best = v; pool = [free[i]]; } else if (v === best) pool.push(free[i]);
+    }
+    if (pool.indexOf(4) >= 0) return '4';
+    pref = pool.filter(function (x) { return x === 0 || x === 2 || x === 6 || x === 8; }); if (pref.length) pool = pref;
+    return String(pool[Math.floor(rnd() * pool.length)]);
+  }
+
+  /* =====================  ZEESLAG  =====================
+     10 x 10, vijf schepen (5, 4, 3, 3, 2). Vakje = rij * 10 + kolom (A1 = 0, J10 = 99). Geheim spel: de zetten lopen via bsMove, de computer speelt op de server en
+     de telefoons krijgen alleen bsPublicGame te zien. Zetten: "place:<schip>,..." met per schip "<vakje><h of v>" (bijvoorbeeld "34h"), en "shot:<vakje>". */
+  var BS_FLEET = [5, 4, 3, 3, 2], BS_COLS = 'ABCDEFGHIJ';
+  function bsDots() { return new Array(101).join('.'); }
+  function bsSet(s, i, ch) { return s.slice(0, i) + ch + s.slice(i + 1); }
+  function bsCoord(n) { return BS_COLS.charAt(n % 10) + (((n / 10) | 0) + 1); }
+  function bsCells(cell, dir, len) {
+    var r = (cell / 10) | 0, c = cell % 10, out = [], k;
+    if (dir === 'h' ? c + len > 10 : r + len > 10) return null;
+    for (k = 0; k < len; k++) out.push(dir === 'h' ? cell + k : cell + 10 * k);
+    return out;
+  }
+  function bsParse(str) {
+    var parts = String(str == null ? '' : str).split(','), ships = [], used = {}, i, k, m, cell, cells;
+    if (parts.length !== BS_FLEET.length) return null;
+    for (i = 0; i < parts.length; i++) {
+      m = /^(0|[1-9][0-9]?)([hv])$/.exec(parts[i]); if (!m) return null;
+      cell = parseInt(m[1], 10); if (cell > 99) return null;
+      cells = bsCells(cell, m[2], BS_FLEET[i]); if (!cells) return null;
+      for (k = 0; k < cells.length; k++) { if (used[cells[k]]) return null; used[cells[k]] = 1; }
+      ships.push(cells);
+    }
+    return ships;
+  }
+  function bsLayout(ships) { var out = [], i; for (i = 0; i < ships.length; i++) out.push(ships[i][0] + (ships[i].length > 1 && ships[i][1] - ships[i][0] === 1 ? 'h' : 'v')); return out.join(','); }
+  function bsRandom(rnd) {
+    rnd = rnd || Math.random;
+    var tries = 0, ships, used, i, ok, n, dir, cell, cells, k;
+    while (tries++ < 500) {
+      ships = []; used = {}; ok = true;
+      for (i = 0; i < BS_FLEET.length && ok; i++) {
+        n = 0; cells = null;
+        while (n++ < 300) {
+          dir = rnd() < 0.5 ? 'h' : 'v'; cell = Math.floor(rnd() * 100); cells = bsCells(cell, dir, BS_FLEET[i]);
+          if (!cells) continue; for (k = 0; k < cells.length; k++) if (used[cells[k]]) { cells = null; break; }
+          if (cells) break;
+        }
+        if (!cells) { ok = false; break; }
+        for (k = 0; k < cells.length; k++) used[cells[k]] = 1; ships.push(cells);
+      }
+      if (ok) return ships;
+    }
+    return bsParse('0h,10h,20h,30h,40h');
+  }
+  function bsInit(rnd, opts) {
+    var cpu = (opts && opts.cpu) || {}, p = { ph: 'setup', t: 'w', cpu: { w: !!cpu.w, b: !!cpu.b }, fleet: BS_FLEET.slice(), ships: { w: null, b: null }, rdy: { w: false, b: false }, sh: { w: bsDots(), b: bsDots() }, sunk: { w: [], b: [] }, rev: { w: [], b: [] } };
+    ['w', 'b'].forEach(function (c) { if (p.cpu[c]) { p.ships[c] = bsRandom(rnd); p.rdy[c] = true; } });
+    return p;
+  }
+  function bsShoot(g, c, cell, now) {
+    var p = g.pos, o = opp(c), n = parseInt(cell, 10), s = p.sh[c], ships = p.ships[o], i, k, hit = -1, res = 'o', done, sunkI = -1;
+    if (isNaN(n) || String(n) !== String(cell) || n < 0 || n > 99) throw err('bad_move');
+    if (s.charAt(n) !== '.') throw err('illegal');
+    for (i = 0; i < ships.length; i++) if (ships[i].indexOf(n) >= 0) { hit = i; break; }
+    if (hit >= 0) {
+      res = 'x'; s = bsSet(s, n, 'x'); done = true;
+      for (k = 0; k < ships[hit].length; k++) if (s.charAt(ships[hit][k]) !== 'x') { done = false; break; }
+      if (done) { for (k = 0; k < ships[hit].length; k++) s = bsSet(s, ships[hit][k], '#'); res = '#'; sunkI = hit; p.sunk[c].push(hit); p.rev[c].push({ i: hit, cells: ships[hit].slice() }); }
+    } else s = bsSet(s, n, 'o');
+    p.sh[c] = s;
+    if (p.sunk[c].length === ships.length) finish(g, c === 'w' ? '1-0' : '0-1', 'sunk', now); else p.t = o;
+    g.moves.push(bsCoord(n) + res); g.ply++; g.updated = now;
+    g.last = { by: c, cell: n, res: res, i: sunkI, len: sunkI >= 0 ? BS_FLEET[sunkI] : 0 };
+    return { str: String(n), by: c, cell: n, res: res, i: sunkI, len: g.last.len, h: 1 };
+  }
+  function bsCpuShot(p, c, level, rnd) {
+    rnd = rnd || Math.random; level = level === 2 || level === 3 ? level : 1;
+    var s = p.sh[c], free = [], hits = [], i, j, k, r, q, cand, lens, w, dir, cells, ok, cover, best, pool, nb, dd, rr, cc, line, ln, ch0;
+    for (i = 0; i < 100; i++) { if (s.charAt(i) === '.') free.push(i); else if (s.charAt(i) === 'x') hits.push(i); }
+    if (!free.length) return -1;
+    if (level === 1) return free[Math.floor(rnd() * free.length)];
+    if (level === 2) {
+      if (hits.length) {
+        cand = []; line = null;
+        for (i = 0; i < hits.length && !line; i++) for (j = i + 1; j < hits.length; j++) if (hits[j] - hits[i] === 1 || hits[j] - hits[i] === 10) { line = [hits[i], hits[j] - hits[i]]; break; }
+        if (line) { k = line[1]; ln = []; for (i = 0; i < hits.length; i++) ln.push(hits[i]); for (i = 0; i < ln.length; i++) for (dd = -1; dd <= 1; dd += 2) { q = ln[i] + dd * k; if (q >= 0 && q < 100 && s.charAt(q) === '.' && (k === 10 || ((q / 10) | 0) === ((ln[i] / 10) | 0))) cand.push(q); } }
+        if (!cand.length) for (i = 0; i < hits.length; i++) { r = (hits[i] / 10) | 0; k = hits[i] % 10; nb = [[r - 1, k], [r + 1, k], [r, k - 1], [r, k + 1]]; for (j = 0; j < 4; j++) { rr = nb[j][0]; cc = nb[j][1]; if (rr >= 0 && rr < 10 && cc >= 0 && cc < 10 && s.charAt(rr * 10 + cc) === '.') cand.push(rr * 10 + cc); } }
+        if (cand.length) return cand[Math.floor(rnd() * cand.length)];
+      }
+      cand = free.filter(function (x) { return (((x / 10) | 0) + x % 10) % 2 === 0; });
+      return (cand.length ? cand : free)[Math.floor(rnd() * (cand.length ? cand.length : free.length))];
+    }
+    lens = []; for (i = 0; i < BS_FLEET.length; i++) if (p.sunk[c].indexOf(i) < 0) lens.push(BS_FLEET[i]);
+    w = []; for (i = 0; i < 100; i++) w[i] = 0;
+    for (q = 0; q < lens.length; q++) for (i = 0; i < 100; i++) for (dir = 0; dir < 2; dir++) {
+      cells = bsCells(i, dir ? 'v' : 'h', lens[q]); if (!cells) continue;
+      ok = true; cover = 0;
+      for (k = 0; k < cells.length; k++) { ch0 = s.charAt(cells[k]); if (ch0 === 'o' || ch0 === '#') { ok = false; break; } if (ch0 === 'x') cover++; }
+      if (!ok) continue;
+      if (hits.length && !cover) continue;
+      for (k = 0; k < cells.length; k++) if (s.charAt(cells[k]) === '.') w[cells[k]] += 1 + cover * 12;
+    }
+    best = -1; pool = [];
+    for (i = 0; i < free.length; i++) { if (w[free[i]] > best) { best = w[free[i]]; pool = [free[i]]; } else if (w[free[i]] === best) pool.push(free[i]); }
+    if (best <= 0) return free[Math.floor(rnd() * free.length)];
+    return pool[Math.floor(rnd() * pool.length)];
+  }
+  function bsCpuRun(g, now, rnd) {
+    var p = g.pos, guard = 0, c;
+    while (g.status === 'active' && p.ph === 'play' && p.cpu[p.t] && guard++ < 4) { c = p.t; bsShoot(g, c, bsCpuShot(p, c, g.level || 1, rnd), now); }
+  }
+  function bsMove(g, actor, mv, expectedPly, now, rnd) {
+    var q = String(mv == null ? '' : mv), a, c, p, ships, started, m;
+    if (!g || g.status !== 'active') throw err('not_active');
+    c = colorOf(g, actor); if (!c) throw err('forbidden');
+    p = g.pos; if (p.cpu[c]) throw err('forbidden');
+    if (q.length > 80) throw err('bad_move');
+    a = q.split(':')[0];
+    if (a === 'place' && q.charAt(5) === ':') {
+      if (p.ph !== 'setup' || p.rdy[c]) throw err('bad_move');
+      ships = bsParse(q.slice(6)); if (!ships) throw err('bad_move');
+      p.ships[c] = ships; p.rdy[c] = true; g.updated = now; started = false;
+      if (p.rdy.w && p.rdy.b) { p.ph = 'play'; started = true; }
+      m = { str: 'place', by: c, h: started ? 1 : 0 };
+      if (started) bsCpuRun(g, now, rnd);
+      return m;
+    }
+    if (a === 'shot' && q.charAt(4) === ':') {
+      if (p.ph !== 'play') throw err('bad_move');
+      if (parseInt(expectedPly, 10) !== g.ply) throw err('stale');
+      if (p.t !== c) throw err('not_your_turn');
+      m = bsShoot(g, c, q.slice(5), now); bsCpuRun(g, now, rnd); return m;
+    }
+    throw err('bad_move');
+  }
+  function bsView(g, uid) {
+    var p = g.pos, c = colorOf(g, uid), o = c ? opp(c) : null, v;
+    v = { ph: p.ph, t: p.t, fleet: p.fleet.slice(), cpu: { w: !!p.cpu.w, b: !!p.cpu.b }, me: c, own: null, rdy: { me: c ? !!p.rdy[c] : false, opp: o ? !!p.rdy[o] : false },
+      mine: c ? p.sh[c] : bsDots(), theirs: c ? p.sh[o] : bsDots(), sunkE: c ? p.rev[c].map(function (x) { return { i: x.i, cells: x.cells.slice() }; }) : [], sunkM: c ? p.sunk[o].slice() : [], all: null };
+    if (c && p.ships[c]) v.own = p.ships[c].map(function (x) { return x.slice(); });
+    if (g.status === 'finished' && p.ships.w && p.ships.b) v.all = { w: p.ships.w.map(function (x) { return x.slice(); }), b: p.ships.b.map(function (x) { return x.slice(); }) };
+    return v;
+  }
+  function bsPublicGame(g, uid) { var o = clone(g); o.pos = bsView(g, uid); return o; }
   /* =====================  GEDEELDE SCHEIDSRECHTER (niet-schaakspellen)  ===================== */
   var KINDS = {
     checkers: { name: 'Dammen', humanDraw: true, cpuLevels: [1, 2, 3], init: function () { return ckStart(); }, play: ckPlay, legal: ckLegal, best: ckBest },
     backgammon: { name: 'Backgammon', humanDraw: false, cpuLevels: [1, 2, 3], init: bgInit, play: bgPlay, legal: bgLegal, best: bgBest },
     /* geheime kaarten: de zetten lopen via bvMove en de telefoons krijgen alleen bvView te zien (secret = true houdt de gewone move() erbuiten) */
-    beverbende: { name: 'Beverbende', humanDraw: false, secret: true, cpuLevels: [1, 2, 3], init: bvInit }
+    beverbende: { name: 'Beverbende', humanDraw: false, secret: true, cpuLevels: [1, 2, 3], init: bvInit },
+    connect4: { name: 'Vier op een rij', humanDraw: false, cpuLevels: [1, 2, 3], init: c4Init, play: c4Play, legal: c4Legal, best: c4Best },
+    tictactoe: { name: 'Boter-kaas-en-eieren', humanDraw: false, cpuLevels: [1, 2, 3], init: ttInit, play: ttPlay, legal: ttLegal, best: ttBest },
+    battleship: { name: 'Zeeslag', humanDraw: false, secret: true, cpuLevels: [1, 2, 3], init: bsInit }
   };
   var DRAW_COOLDOWN = 3;
   function colorOf(g, uid) { return g.w === uid ? 'w' : g.b === uid ? 'b' : null; }
@@ -512,7 +801,9 @@
   }
   var api = { KINDS: KINDS, newGame: newGame, move: move, offerDraw: offerDraw, answerDraw: answerDraw, resign: resign, pairKey: pairKey, colorOf: colorOf,
     ck: { start: ckStart, legal: ckLegal, play: ckPlay, best: ckBest, eval: ckEval }, bg: { init: bgInit, legal: bgLegal, play: bgPlay, best: bgBest, pips: bgPips, count: cnt, roll: bgRoll },
-    bev: { init: bvInit, act: bvAct, move: bvMove, view: bvView, publicGame: bvPublicGame, cpuDecide: bvCpuDecide, cpuRun: bvCpuRun, forget: bvForget, deck: bvDeck, score: bvScoreRow, isSpecial: bvSp, val: bvVal }, VERSION: '1.1' };
+    bev: { init: bvInit, act: bvAct, move: bvMove, view: bvView, publicGame: bvPublicGame, cpuDecide: bvCpuDecide, cpuRun: bvCpuRun, forget: bvForget, deck: bvDeck, score: bvScoreRow, isSpecial: bvSp, val: bvVal },
+    c4: { init: c4Init, legal: c4Legal, play: c4Play, best: c4Best, W: C4W, H: C4H }, ttt: { init: ttInit, legal: ttLegal, play: ttPlay, best: ttBest },
+    bs: { init: bsInit, move: bsMove, view: bsView, publicGame: bsPublicGame, parse: bsParse, layout: bsLayout, random: bsRandom, cpuShot: bsCpuShot, shoot: bsShoot, cpuRun: bsCpuRun, coord: bsCoord, FLEET: BS_FLEET }, VERSION: '1.2' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') { window.MAT = window.MAT || {}; window.MAT.games = api; }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

@@ -11,24 +11,25 @@
 <meta name="referrer" content="same-origin">
 <meta name="format-detection" content="telephone=no">
 <title>HEEO</title>
-<link rel="manifest" href="manifest.webmanifest?v=0.9.23">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=0.9.23">
-<link rel="icon" href="icons/icon-192.png?v=0.9.23">
-<link rel="stylesheet" href="css/app.css?v=0.9.23">
-<link rel="stylesheet" href="css/ios27.css?v=0.9.23">
-<link rel="stylesheet" href="css/games.css?v=0.9.23">
-<link rel="stylesheet" href="css/chat.css?v=0.9.23">
-<link rel="stylesheet" href="css/groups.css?v=0.9.23">
-<link rel="stylesheet" href="css/neo.css?v=0.9.23">
-<link rel="stylesheet" href="css/chess.css?v=0.9.23">
-<link rel="stylesheet" href="css/board2d.css?v=0.9.23">
-<link rel="stylesheet" href="css/family.css?v=0.9.23">
-<link rel="stylesheet" href="css/swipe.css?v=0.9.23">
-<link rel="stylesheet" href="css/look.css?v=0.9.23">
-<link rel="stylesheet" href="css/bev.css?v=0.9.23">
-<link rel="stylesheet" href="css/chatwa.css?v=0.9.23">
-<link rel="stylesheet" href="css/fam.css?v=0.9.23">
-<script src="js/theme.js?v=0.9.23"></script>
+<link rel="manifest" href="manifest.webmanifest?v=0.9.24">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=0.9.24">
+<link rel="icon" href="icons/icon-192.png?v=0.9.24">
+<link rel="stylesheet" href="css/app.css?v=0.9.24">
+<link rel="stylesheet" href="css/ios27.css?v=0.9.24">
+<link rel="stylesheet" href="css/games.css?v=0.9.24">
+<link rel="stylesheet" href="css/chat.css?v=0.9.24">
+<link rel="stylesheet" href="css/groups.css?v=0.9.24">
+<link rel="stylesheet" href="css/neo.css?v=0.9.24">
+<link rel="stylesheet" href="css/chess.css?v=0.9.24">
+<link rel="stylesheet" href="css/board2d.css?v=0.9.24">
+<link rel="stylesheet" href="css/family.css?v=0.9.24">
+<link rel="stylesheet" href="css/swipe.css?v=0.9.24">
+<link rel="stylesheet" href="css/look.css?v=0.9.24">
+<link rel="stylesheet" href="css/bev.css?v=0.9.24">
+<link rel="stylesheet" href="css/chatwa.css?v=0.9.24">
+<link rel="stylesheet" href="css/fam.css?v=0.9.24">
+<link rel="stylesheet" href="css/more.css?v=0.9.24">
+<script src="js/theme.js?v=0.9.24"></script>
 </head>
 <body>
 <main id="app"><div id="view"></div></main>
@@ -36,67 +37,70 @@
 <div id="toast-host" aria-live="polite"></div>
 <div id="update-bar" hidden></div>
 <div id="rotate-note" role="note"><div class="rn"><svg class="rn-ic" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="15" y="5" width="18" height="38" rx="4.5"/><path d="M22 38h4"/></svg><b lang="nl">Draai je iPhone rechtop</b><b lang="en">Turn your iPhone upright</b><span lang="nl">HEEO werkt staand. Tip: zet de schermrotatie-vergrendeling aan in het Bedieningspaneel, dan blijft het scherm altijd rechtop.</span><span lang="en">HEEO works in portrait. Tip: turn on Portrait Orientation Lock in Control Centre and the screen always stays upright.</span></div></div>
-<!-- Laadvolgorde 0.9.23:
+<!-- Laadvolgorde 0.9.24 (nieuw: i18n-0.9k na de andere teksten; more-ui na bev-ui; wordoku-ui na solo-ui2; css/more.css als laatste stijlblad):
      1 basis:      config, version, history (3 bestanden), i18n-base + i18n-0.9f (alle teksten), core
      2 regels/opslag: rules, referee, games, solo-logic, media, saves, demo-seed, engine-lite, store (demo), store-pb (server; vervangt demo als backend = pocketbase)
      3 bord:       board3d, board2d, boardview, cinematic
      4 pagina's:   pages, chat, games, solo, admin, menu, neo, push
      5 start:      app (altijd als laatste) -->
-<script src="config.js?v=0.9.23"></script>
-<script src="js/version.js?v=0.9.23"></script>
-<script src="js/history.js?v=0.9.23"></script>
-<script src="js/history-0.9.js?v=0.9.23"></script>
-<script src="js/history-0.9b.js?v=0.9.23"></script>
-<script src="js/history-0.9c.js?v=0.9.23"></script>
-<script src="js/history-0.9d.js?v=0.9.23"></script>
-<script src="js/history-0.9e.js?v=0.9.23"></script>
-<script src="js/history-0.9f.js?v=0.9.23"></script>
-<script src="js/history-0.9g.js?v=0.9.23"></script>
-<script src="js/history-0.9h.js?v=0.9.23"></script>
-<script src="js/history-0.9i.js?v=0.9.23"></script>
-<script src="js/history-0.9j.js?v=0.9.23"></script>
-<script src="js/history-0.9k.js?v=0.9.23"></script>
-<script src="js/history-0.9l.js?v=0.9.23"></script>
-<script src="js/history-0.9m.js?v=0.9.23"></script>
-<script src="js/i18n-base.js?v=0.9.23"></script>
-<script src="js/i18n-0.9f.js?v=0.9.23"></script>
-<script src="js/i18n-0.9g.js?v=0.9.23"></script>
-<script src="js/i18n-0.9h.js?v=0.9.23"></script>
-<script src="js/i18n-0.9i.js?v=0.9.23"></script>
-<script src="js/i18n-0.9j.js?v=0.9.23"></script>
-<script src="js/core.js?v=0.9.23"></script>
-<script src="js/heeo.js?v=0.9.23"></script>
-<script src="js/rules.js?v=0.9.23"></script>
-<script src="js/referee.js?v=0.9.23"></script>
-<script src="js/games.js?v=0.9.23"></script>
-<script src="js/solo-logic.js?v=0.9.23"></script>
-<script src="js/media.js?v=0.9.23"></script>
-<script src="js/saves.js?v=0.9.23"></script>
-<script src="js/demo-seed.js?v=0.9.23"></script>
-<script src="js/engine-lite.js?v=0.9.23"></script>
-<script src="js/store.js?v=0.9.23"></script>
-<script src="js/store-pb.js?v=0.9.23"></script>
-<script src="js/board3d.js?v=0.9.23"></script>
-<script src="js/board2d.js?v=0.9.23"></script>
-<script src="js/boardview.js?v=0.9.23"></script>
-<script src="js/cinematic.js?v=0.9.23"></script>
-<script src="js/pages.js?v=0.9.23"></script>
-<script src="js/swipe.js?v=0.9.23"></script>
-<script src="js/look.js?v=0.9.23"></script>
-<script src="js/chat.js?v=0.9.23"></script>
-<script src="js/chatfix.js?v=0.9.23"></script>
-<script src="js/fam.js?v=0.9.23"></script>
-<script src="js/games-ui.js?v=0.9.23"></script>
-<script src="js/bev-ui.js?v=0.9.23"></script>
-<script src="js/bev-anim.js?v=0.9.23"></script>
-<script src="js/solo-ui.js?v=0.9.23"></script>
-<script src="js/solo-ui2.js?v=0.9.23"></script>
-<script src="js/admin.js?v=0.9.23"></script>
-<script src="js/menu.js?v=0.9.23"></script>
-<script src="js/ui27.js?v=0.9.23"></script>
-<script src="js/neo.js?v=0.9.23"></script>
-<script src="js/push.js?v=0.9.23"></script>
-<script src="js/pull-refresh.js?v=0.9.23"></script>
-<script src="js/app.js?v=0.9.23"></script>
+<script src="config.js?v=0.9.24"></script>
+<script src="js/version.js?v=0.9.24"></script>
+<script src="js/history.js?v=0.9.24"></script>
+<script src="js/history-0.9.js?v=0.9.24"></script>
+<script src="js/history-0.9b.js?v=0.9.24"></script>
+<script src="js/history-0.9c.js?v=0.9.24"></script>
+<script src="js/history-0.9d.js?v=0.9.24"></script>
+<script src="js/history-0.9e.js?v=0.9.24"></script>
+<script src="js/history-0.9f.js?v=0.9.24"></script>
+<script src="js/history-0.9g.js?v=0.9.24"></script>
+<script src="js/history-0.9h.js?v=0.9.24"></script>
+<script src="js/history-0.9i.js?v=0.9.24"></script>
+<script src="js/history-0.9j.js?v=0.9.24"></script>
+<script src="js/history-0.9k.js?v=0.9.24"></script>
+<script src="js/history-0.9l.js?v=0.9.24"></script>
+<script src="js/history-0.9m.js?v=0.9.24"></script>
+<script src="js/i18n-base.js?v=0.9.24"></script>
+<script src="js/i18n-0.9f.js?v=0.9.24"></script>
+<script src="js/i18n-0.9g.js?v=0.9.24"></script>
+<script src="js/i18n-0.9h.js?v=0.9.24"></script>
+<script src="js/i18n-0.9i.js?v=0.9.24"></script>
+<script src="js/i18n-0.9j.js?v=0.9.24"></script>
+<script src="js/i18n-0.9k.js?v=0.9.24"></script>
+<script src="js/core.js?v=0.9.24"></script>
+<script src="js/heeo.js?v=0.9.24"></script>
+<script src="js/rules.js?v=0.9.24"></script>
+<script src="js/referee.js?v=0.9.24"></script>
+<script src="js/games.js?v=0.9.24"></script>
+<script src="js/solo-logic.js?v=0.9.24"></script>
+<script src="js/media.js?v=0.9.24"></script>
+<script src="js/saves.js?v=0.9.24"></script>
+<script src="js/demo-seed.js?v=0.9.24"></script>
+<script src="js/engine-lite.js?v=0.9.24"></script>
+<script src="js/store.js?v=0.9.24"></script>
+<script src="js/store-pb.js?v=0.9.24"></script>
+<script src="js/board3d.js?v=0.9.24"></script>
+<script src="js/board2d.js?v=0.9.24"></script>
+<script src="js/boardview.js?v=0.9.24"></script>
+<script src="js/cinematic.js?v=0.9.24"></script>
+<script src="js/pages.js?v=0.9.24"></script>
+<script src="js/swipe.js?v=0.9.24"></script>
+<script src="js/look.js?v=0.9.24"></script>
+<script src="js/chat.js?v=0.9.24"></script>
+<script src="js/chatfix.js?v=0.9.24"></script>
+<script src="js/fam.js?v=0.9.24"></script>
+<script src="js/games-ui.js?v=0.9.24"></script>
+<script src="js/bev-ui.js?v=0.9.24"></script>
+<script src="js/more-ui.js?v=0.9.24"></script>
+<script src="js/bev-anim.js?v=0.9.24"></script>
+<script src="js/solo-ui.js?v=0.9.24"></script>
+<script src="js/solo-ui2.js?v=0.9.24"></script>
+<script src="js/wordoku-ui.js?v=0.9.24"></script>
+<script src="js/admin.js?v=0.9.24"></script>
+<script src="js/menu.js?v=0.9.24"></script>
+<script src="js/ui27.js?v=0.9.24"></script>
+<script src="js/neo.js?v=0.9.24"></script>
+<script src="js/push.js?v=0.9.24"></script>
+<script src="js/pull-refresh.js?v=0.9.24"></script>
+<script src="js/app.js?v=0.9.24"></script>
 </body>
 </html>
