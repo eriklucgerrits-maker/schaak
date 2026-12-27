@@ -4,6 +4,7 @@
      - de klusjes van de kinderen met punten en streak (tik op een kind voor de weken waarin alles klaar was).
      - Boodschappen, Taken en Ideeen zijn een eenvoudige lijst in een popup (niet per week): afstrepen zet het in de geschiedenis.
    Agenda koppelen (alleen de beheerder, 0.9.29): afspraken uit een iCloud-, Google- of Outlook-agenda komen vanzelf bij Activiteiten (src ical, alleen te lezen).
+   Tik op een dag voor die dag in zijn geheel (uurraster, veeg voor een andere dag). Activiteiten krijgen standaard een herinnering 15 minuten van tevoren (de server verstuurt ze).
    Veeg naar links of rechts (overal op de pagina) voor een andere week. Activiteiten hebben een tijd (of hele dag) en kunnen herhalen; tik op de kaart voor alle aankomende activiteiten. Gerechten kunnen worden doorgestreept. De oude adressen (#/week/boodschappen, #/week/taken, #/week/menu en #/gezin/...) openen de juiste popup.
    De tab "Week" in de onderste balk zet deze pagina er zelf bij, helemaal rechts (zie ensureNav), alleen voor gezinsleden.
    De server (mat_lib.js, acties fam_*) laat de gegevens aan niemand anders zien; hier verdwijnt ook alles voor wie er niet bij hoort.
@@ -195,8 +196,39 @@
     } else { dom = parseInt(it.day.slice(8), 10); s = r.n === 1 ? t('wk3.rep.m1', { d: dom }) : t('wk3.rep.mn', { n: r.n, d: dom }); }
     return s + (r.until ? ' ' + t('wk3.until', { date: fmt(r.until, { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') }) : '');
   }
-  function actRows() { return (window.innerHeight && window.innerHeight < 700) ? 3 : 4; }   /* op een laag scherm (kleine iPhone) nog compacter */
   function canEditAct(it) { return !!it && it.src !== 'ical' && (it.by === me() || isAdmin()); }   /* afspraken uit de agenda wijzig je in de agenda zelf */
+  /* ---------- tijd: minuten, de klok van nu, het weeknummer en de herinnering ---------- */
+  function mins(tm) { return parseInt(tm.slice(0, 2), 10) * 60 + parseInt(tm.slice(3, 5), 10); }
+  function isTimed(it) { return !!it && it.all === false && /^\d\d:\d\d$/.test(it.tf || ''); }
+  /* het eind van een activiteit in minuten; zonder eindtijd tellen we een uur (alleen om te tekenen) */
+  function endMin(it, s) { var e = (it.tt && /^\d\d:\d\d$/.test(it.tt)) ? mins(it.tt) : s + 60; if (e <= s) e = s + 60; return Math.min(e, 1440); }
+  /* de tijd nu in Nederland, in minuten sinds middernacht, op de klok van de server (zodat een afwijkende klok op de telefoon niets uitmaakt) */
+  function nlNowMin() {
+    var ms = ((F.d && F.d.now) ? F.d.now + (F.at ? Date.now() - F.at : 0) : Date.now()), p;
+    try { p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).split(':'); return (parseInt(p[0], 10) % 24) * 60 + parseInt(p[1], 10); }
+    catch (e) { var d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); }
+  }
+  function isoWeek(n) {
+    var d = new Date(n * 86400000), w1;
+    d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7)); w1 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+    return 1 + Math.round(((d - w1) / 86400000 - 3 + ((w1.getUTCDay() + 6) % 7)) / 7);
+  }
+  var REM_DEFAULT = 15, REM_LIST = [0, 5, 10, 15, 30, 60, 120, 1440];
+  /* de herinnering van een activiteit: -1 = geen, anders het aantal minuten van tevoren. Een hele dag heeft er geen; zonder instelling geldt de standaard (15 minuten). */
+  function remMinutes(it) { if (!isTimed(it)) return -1; return (typeof it.rem === 'number' && it.rem >= -1) ? it.rem : REM_DEFAULT; }
+  function remLabel(m) {
+    if (m < 0) return t('wk5.rem.none');
+    if (m === 0) return t('wk5.rem.l0');
+    if (m < 60) return t('wk5.rem.lm', { n: m });
+    if (m < 1440) return m === 60 ? t('wk5.rem.lh1') : t('wk5.rem.lhn', { n: Math.round(m / 60) });
+    return m === 1440 ? t('wk5.rem.ld1') : t('wk5.rem.ldn', { n: Math.round(m / 1440) });
+  }
+  function remText(it) {
+    var m = remMinutes(it);
+    if (!isTimed(it)) return t('wk5.rem.allday');
+    if (typeof it.rem === 'number') return t(it.src === 'ical' ? 'wk5.rem.cal' : 'wk5.rem.set', { x: remLabel(m) });
+    return t('wk5.rem.def', { x: remLabel(m) });
+  }
   function weekGone(wk) { var w = menu().weeks[wk]; return (w && w.gone && typeof w.gone === 'object') ? w.gone : {}; }
   /* een lijst in open (nieuwste bovenaan) en klaar (laatst afgevinkt bovenaan) */
   function split(list) {
@@ -286,18 +318,25 @@
     }
     return h + '</div></section>';
   }
-  /* activiteiten van deze week (alleen de dagen waarop iets is); tik op de kaart voor alle aankomende activiteiten */
-  function htmlActs() {
-    var wk = weekKey(F.off), list = weekActs(wk), i, o, it, sub, more = 0, maxr, h = '<section class="wc wa" data-act="ws.acts"><div class="wc-h"><button type="button" class="wc-title" data-act="ws.acts" aria-label="' + esc(t('wk3.acts.open')) + '"><b>' + esc(t('wk2.acts')) + '</b>' + IC.next + '</button><button type="button" class="wc-plus" data-act="ws.act.new" aria-label="' + esc(t('wk2.act.new')) + '">' + IC.plus + '</button></div>';
-    if (!list.length) return h + '<p class="wc-none">' + esc(t('wk2.act.none')) + '</p></section>';
-    h += '<div class="wa-l">';
-    maxr = actRows(); more = list.length > maxr ? list.length - (maxr - 1) : 0;   /* de kaart blijft compact: hooguit 4 regels (3 op een laag scherm), de rest in de popup */
+  /* de week als dagrijen (0.9.30): elke dag van de week heeft een vaste rij met weekdag en datum, ook als er niets is; tik op een rij voor die dag in zijn geheel */
+  function weekRow(n, list) {
+    var key = iso(n), w = wdOf(n), td = dn(today()), isToday = n === td, lab, cls, h, i, o, it, maxr = 4, more = list.length > maxr ? list.length - (maxr - 1) : 0, label;
+    lab = isToday ? t('wk3.today').toLowerCase() : (n === td + 1 ? t('wk3.tomorrow').toLowerCase() : fmt(key, { month: 'short' }).replace('.', ''));
+    cls = 'dr' + (isToday ? ' today' : '') + (list.length ? '' : ' dr-e') + ((w === 0 || w === 6) ? ' we' : '');
+    label = dayName(key, true) + ' ' + parseInt(key.slice(8), 10) + ' ' + fmt(key, { month: 'long' });
+    h = '<div class="' + cls + '" role="button" tabindex="0" data-act="ws.day" data-d="' + key + '" aria-label="' + esc(label + (list.length ? '' : ': ' + t('wk5.empty'))) + '"><span class="db"><i>' + esc(dayName(key, false).toUpperCase()) + '</i><b>' + parseInt(key.slice(8), 10) + '</b><s>' + esc(lab) + '</s></span><span class="its">';
+    if (!list.length) return h + '<span class="dr-none">' + esc(t('wk5.empty')) + '</span></span></div>';
     for (i = 0; i < (more ? maxr - 1 : list.length); i++) {
       o = list[i]; it = o.it;
-      sub = (it.all === false && it.tf ? esc(actTime(it)) : '') + (it.rep ? '<i class="wa-rp" title="' + esc(repText(it)) + '">' + IC.repeat + '</i>' : '');
-      h += '<div class="wa-r' + (o.day === today() ? ' is-today' : '') + '"><span class="wa-d"><small>' + esc(dayName(o.day, false)) + '</small><b>' + parseInt(o.day.slice(8), 10) + '</b></span><span class="wa-t"><b>' + esc(it.text) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>';
+      h += '<span class="it"><b class="tm' + (isTimed(it) ? '' : ' is-all') + '">' + (isTimed(it) ? esc(it.tf) : esc(t('wk3.allday').toLowerCase())) + '</b><span class="tt">' + esc(it.text) + '</span>' + (it.rep ? '<i class="wa-rp" title="' + esc(repText(it)) + '">' + IC.repeat + '</i>' : '') + '</span>';
     }
-    if (more) h += '<button type="button" class="wa-mr" data-act="ws.acts">' + esc(t('wk4.more', { n: more })) + IC.next + '</button>';
+    if (more) h += '<span class="it dr-more">' + esc(t('wk4.more', { n: more })) + '</span>';
+    return h + '</span></div>';
+  }
+  function htmlActs() {
+    var wk = weekKey(F.off), n0 = dn(wk), all = occurrences(n0, n0 + 6), by = {}, i, h = '<section class="wc wa"><div class="wc-h"><button type="button" class="wc-title" data-act="ws.acts" aria-label="' + esc(t('wk5.open')) + '"><b>' + esc(t('wk2.acts')) + '</b>' + IC.next + '</button><button type="button" class="wc-plus" data-act="ws.act.new" aria-label="' + esc(t('wk2.act.new')) + '">' + IC.plus + '</button></div><div class="dr-l">';
+    for (i = 0; i < all.length; i++) (by[all[i].n] = by[all[i].n] || []).push(all[i]);
+    for (i = 0; i < 7; i++) h += weekRow(n0 + i, by[n0 + i] || []);
     return h + '</div></section>';
   }
   /* de klusjes: per kind een kaart; tik op de naam voor de weken waarin alles klaar was */
@@ -452,9 +491,9 @@
   }
   function paintPop() {
     var l = byId('wp-list'), k = F.pop && F.pop.kind;
+    if (k === 'day') { dvPaint(false); return; }
     if (k === 'cal') { calPaint(); return; }
     if (!l || !k) return;
-    if (k === 'acts') { var st0 = l.scrollTop; if (setHtml(l, actsListHtml())) l.scrollTop = st0; return; }
     if (k === 'tasks') { setHtml(byId('wp-for'), '<p class="wp-lab">' + esc(t('wk2.task.for')) + '</p><div class="wp-chips">' + chipRow(F.taskTo, 'wp.to', false, t('wk2.task.all')) + '</div>'); setHtml(byId('wp-who'), '<p class="wp-lab">' + esc(t('wk2.task.filter')) + '</p><div class="wp-chips">' + chipRow(F.who, 'wp.who', true, t('wk2.task.filter.all')) + '</div>'); }
     var parts = listHtml(k); setHtml(l, parts.open); setHtml(byId('wp-hist'), parts.hist);
   }
@@ -535,38 +574,6 @@
     });
   }
 
-  /* ---------- alle aankomende activiteiten (popup) ---------- */
-  MAT.act['ws.acts'] = function () { if (F.d) actsPop(); };
-  function actsPop() {
-    var sh;
-    if (!F.d) return;
-    F.actN = 60; F.delAsk = '';
-    sh = fsheet('<div class="fm-sh wp wp-acts" id="wp"><h2 class="sheet-title">' + esc(t('wk3.up.title')) + '</h2><button type="button" class="fm-btn primary wp-new" data-act="ws.act.new">' + IC.plus + '<span>' + esc(t('wk2.act.new')) + '</span></button><div id="wp-list" class="wp-al"></div><button type="button" class="fm-btn ghost wp-close" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div>', { noFocus: true });
-    F.pop = { kind: 'acts', el: sh };
-    paintPop();
-  }
-  function dayHead(key) {
-    var d = dn(key), td = dn(today()), s = dayName(key, true) + ' ' + parseInt(key.slice(8), 10) + ' ' + fmt(key, { month: 'short' }).replace('.', '');
-    if (key.slice(0, 4) !== today().slice(0, 4)) s += ' ' + key.slice(0, 4);
-    if (d === td) return t('wk3.today') + ' \u00b7 ' + s;
-    if (d === td + 1) return t('wk3.tomorrow') + ' \u00b7 ' + s;
-    return s;
-  }
-  function actsListHtml() {
-    var lo = dn(today()), all = occurrences(lo, lo + 400), shown = all.slice(0, F.actN || 60), h = '', last = '', i, o, it, can, ask, meta;
-    if (!all.length) return '<p class="wp-none">' + esc(t('wk3.up.empty')) + '</p>';
-    for (i = 0; i < shown.length; i++) {
-      o = shown[i]; it = o.it; can = canEditAct(it); ask = F.delAsk === it.id + '|' + o.day;
-      if (o.day !== last) { last = o.day; h += '<h3 class="wa-dh' + (o.day === today() ? ' is-today' : '') + '">' + esc(dayHead(o.day)) + '</h3>'; }
-      meta = []; if (it.rep) meta.push(repText(it)); if (it.src === 'ical') meta.push(t('wk4.ical')); else if (it.by) meta.push(userName(it.by));
-      h += '<div class="wa-pr' + (ask ? ' is-ask' : '') + '"><span class="wa-pm"><small class="wa-pt' + (it.all === false && it.tf ? '' : ' is-all') + '">' + esc(actTime(it)) + '</small><b>' + esc(it.text) + '</b>' + (meta.length ? '<small>' + esc(meta.join(' \u00b7 ')) + '</small>' : '') + '</span>' +
-        (can ? '<button type="button" class="wa-pb" data-act="wa.edit" data-id="' + esc(it.id) + '" data-date="' + o.day + '" aria-label="' + esc(t('wk3.edit')) + '">' + IC.edit + '</button><button type="button" class="wa-pb" data-act="wa.del" data-id="' + esc(it.id) + '" data-date="' + o.day + '" aria-label="' + esc(t('common.delete')) + '">' + IC.trash + '</button>' : '') + '</div>';
-      if (ask) h += '<div class="wa-ask" role="group" aria-label="' + esc(t('wk3.del.q')) + '"><span>' + esc(t('wk3.del.q')) + '</span><button type="button" class="fm-chip" data-act="wa.delc" data-s="one">' + esc(t('wk3.del.one')) + '</button><button type="button" class="fm-chip is-danger" data-act="wa.delc" data-s="all">' + esc(t('wk3.del.all')) + '</button><button type="button" class="fm-chip" data-act="wa.delc" data-s="no">' + esc(t('wk3.del.no')) + '</button></div>';
-    }
-    if (all.length > shown.length) h += '<button type="button" class="fm-btn ghost wa-more" data-act="wa.more">' + esc(t('wk3.up.more', { n: all.length - shown.length })) + '</button>';
-    return h;
-  }
-  MAT.act['wa.more'] = function () { F.actN = (F.actN || 60) + 60; paintPop(); };
   function actById(id) { return findIn(acts().items, id); }
   function actDelete(id, scope, date) {
     act('act_del', { id: id, scope: scope, date: date }, function () {
@@ -574,20 +581,154 @@
       for (i = 0; i < L.length; i++) if (L[i].id === id) { it = L[i]; if (it.rep && scope === 'one') it.ex = (it.ex || []).concat([date]); else L.splice(i, 1); break; }
     });
   }
-  MAT.act['wa.del'] = function (el) {
-    var id = el.getAttribute('data-id'), date = el.getAttribute('data-date'), it = actById(id);
-    if (!it || !canEditAct(it)) return;
-    if (it.rep) { F.delAsk = id + '|' + date; paintPop(); return; }   /* een reeks: eerst vragen of het alleen deze keer is */
-    actDelete(id, 'all', date);
+  MAT.act['ws.act.new'] = function () { if (F.d) actForm({}); };
+
+  /* ---------- een dag in zijn geheel (popup, 0.9.30) ---------- */
+  /* Bovenaan de week met de gekozen dag, daaronder de hele-dag-afspraken en een uurraster van 07:00 tot 22:00 (loopt er iets eerder of later, dan schuift het bereik mee).
+     Veeg naar links of rechts voor een andere dag; omhoog of omlaag scrollen om te zien hoe laat het is. Tik op een activiteit voor de details. */
+  var DVPX = 56, DVMIN = 30;   /* pixels per uur, en de kleinste hoogte van een blokje in minuten (zodat een activiteit van 5 minuten aan te tikken blijft) */
+  MAT.act['ws.day'] = function (el) { if (F.d) dayPop(el.getAttribute('data-d')); };
+  MAT.act['fam.day'] = MAT.act['ws.day'];
+  MAT.act['ws.acts'] = function () { var wk = weekKey(F.off), td = today(); if (F.d) dayPop((dn(td) >= dn(wk) && dn(td) <= dn(wk) + 6) ? td : wk); };
+  function reducedMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function dayPop(day) {
+    var sh;
+    if (!F.d) return;
+    if (isNaN(dn(day))) day = today();
+    F.dv = { day: day, sel: '', ask: false, M: null };
+    sh = fsheet('<div class="fm-sh dv" id="dv"><div class="dv-top"><button type="button" class="dv-n" data-act="dv.step" data-n="-1" aria-label="' + esc(t('wk5.prevDay')) + '">' + IC.prev + '</button><div class="dv-tt" id="dv-tt"></div><button type="button" class="dv-n" data-act="dv.step" data-n="1" aria-label="' + esc(t('wk5.nextDay')) + '">' + IC.next + '</button><button type="button" class="dv-n dv-x" data-act="ui.closeSheet" aria-label="' + esc(t('common.close')) + '">' + IC.x + '</button></div>' +
+      '<div class="dv-strip" id="dv-strip" role="group" aria-label="' + esc(t('wk5.strip')) + '"></div><div class="dv-pane" id="dv-pane"><div class="dv-pin" id="dv-pin"><div class="dv-all" id="dv-all"></div><div class="dv-grid" id="dv-grid"></div></div></div>' +
+      '<div class="dv-bar" id="dv-bar" aria-live="polite"></div><button type="button" class="fm-btn primary dv-add" data-act="dv.add">' + IC.plus + '<span>' + esc(t('wk2.act.new')) + '</span></button></div>', { noFocus: true, cls: 'sheet-day' });
+    F.pop = { kind: 'day', el: sh };
+    dvBind(sh); dvPaint(true);
+  }
+  /* de blokjes van een dag naast elkaar zetten als ze elkaar overlappen */
+  function dvColumns(ev) {
+    var i, k, cols = [], end = 0, group = [];
+    function flush() { var j; for (j = 0; j < group.length; j++) group[j].n = cols.length; group = []; cols = []; }
+    ev.sort(function (a, b) { return (a.s - b.s) || (a.e - b.e); });
+    for (i = 0; i < ev.length; i++) {
+      if (group.length && ev[i].s >= end) { flush(); end = 0; }
+      for (k = 0; k < cols.length; k++) if (cols[k] <= ev[i].s) break;
+      ev[i].c = k; cols[k] = ev[i].ve; end = Math.max(end, ev[i].ve); group.push(ev[i]);
+    }
+    flush();
+  }
+  function dvModel(day) {
+    var n = dn(day), w0 = n - wdOf(n), list = occurrences(n, n), wk = occurrences(w0, w0 + 6), from = 7, to = 22, i, it, s, e, tl = [], ad = [];
+    for (i = 0; i < wk.length; i++) { it = wk[i].it; if (isTimed(it)) { s = mins(it.tf); e = endMin(it, s); from = Math.min(from, Math.floor(s / 60)); to = Math.max(to, Math.ceil(e / 60)); } }
+    for (i = 0; i < list.length; i++) {
+      it = list[i].it;
+      if (isTimed(it)) { s = mins(it.tf); e = endMin(it, s); tl.push({ o: list[i], it: it, s: s, e: e, ve: Math.max(e, s + DVMIN), c: 0, n: 1, k: it.id + '|' + list[i].day }); }
+      else ad.push({ o: list[i], it: it, k: it.id + '|' + list[i].day });
+    }
+    dvColumns(tl);
+    return { day: day, n: n, w0: w0, from: from, to: to, timed: tl, all: ad, count: list.length };
+  }
+  function dvFind(M, k) { var i; for (i = 0; i < M.timed.length; i++) if (M.timed[i].k === k) return M.timed[i]; for (i = 0; i < M.all.length; i++) if (M.all[i].k === k) return M.all[i]; return null; }
+  function dvSel() { var V = F.dv; return (V && V.M && V.sel) ? dvFind(V.M, V.sel) : null; }
+  function dvTitleHtml(M) {
+    var td = dn(today()), rel = M.n === td ? t('wk3.today') : (M.n === td + 1 ? t('wk3.tomorrow') : (M.n === td - 1 ? t('wk5.yesterday') : ''));
+    return '<b>' + esc(dayName(M.day, true) + ' ' + parseInt(M.day.slice(8), 10) + ' ' + fmt(M.day, { month: 'long' })) + '</b><small>' + esc((rel ? rel + ' \u00b7 ' : '') + t('wk5.week', { n: isoWeek(M.n) }) + (M.day.slice(0, 4) !== today().slice(0, 4) ? ' \u00b7 ' + M.day.slice(0, 4) : '')) + '</small>';
+  }
+  function dvStripHtml(M) {
+    var h = '', i, n, key, c, w, td = today();
+    for (i = 0; i < 7; i++) {
+      n = M.w0 + i; key = iso(n); w = wdOf(n); c = occurrences(n, n).length;
+      h += '<button type="button" class="dv-sd' + (key === M.day ? ' sel' : '') + (key === td ? ' td' : '') + ((w === 0 || w === 6) ? ' we' : '') + '" data-act="dv.go" data-d="' + key + '" aria-pressed="' + (key === M.day ? 'true' : 'false') + '" aria-label="' + esc(dayName(key, true) + ' ' + parseInt(key.slice(8), 10) + ' ' + fmt(key, { month: 'long' }) + (c ? ': ' + c : '')) + '"><i>' + esc(dayName(key, false).charAt(0).toUpperCase()) + '</i><b>' + parseInt(key.slice(8), 10) + '</b><span class="dv-dot' + (c ? ' on' : '') + '"></span></button>';
+    }
+    return h;
+  }
+  function dvAllHtml(M) {
+    var h = '', i, a;
+    for (i = 0; i < M.all.length; i++) { a = M.all[i]; h += '<button type="button" class="dv-ad src-' + (a.it.src === 'ical' ? 'cal' : 'own') + (F.dv.sel === a.k ? ' sel' : '') + '" data-act="dv.sel" data-k="' + esc(a.k) + '" aria-pressed="' + (F.dv.sel === a.k ? 'true' : 'false') + '"><small>' + esc(t('wk3.allday')) + '</small><b>' + esc(a.it.text) + '</b>' + (a.it.rep ? IC.repeat : '') + '</button>'; }
+    return h;
+  }
+  function dvGridHtml(M) {
+    var ppm = DVPX / 60, top0 = 12, h = '<div class="dv-in" style="height:' + ((M.to - M.from) * DVPX + top0 + 14) + 'px">', k, i, e, top, ht, nowM;
+    for (k = M.from; k <= M.to; k++) h += '<div class="dv-h" style="top:' + (top0 + (k - M.from) * DVPX) + 'px"><span>' + pad2(k % 24) + ':00</span></div>';
+    h += '<div class="dv-ev">';
+    for (i = 0; i < M.timed.length; i++) {
+      e = M.timed[i]; top = top0 + (e.s - M.from * 60) * ppm; ht = Math.max(DVMIN * ppm, (e.e - e.s) * ppm) - 2;
+      h += '<button type="button" class="dv-e src-' + (e.it.src === 'ical' ? 'cal' : 'own') + (F.dv.sel === e.k ? ' sel' : '') + '" data-act="dv.sel" data-k="' + esc(e.k) + '" aria-pressed="' + (F.dv.sel === e.k ? 'true' : 'false') + '" aria-label="' + esc(e.it.text + ', ' + e.it.tf + (e.it.tt ? ' \u2013 ' + e.it.tt : '')) + '" style="top:' + Math.round(top) + 'px;height:' + Math.round(ht) + 'px;left:calc(' + (e.c / e.n * 100) + '% + 1px);width:calc(' + (100 / e.n) + '% - 3px)"><b>' + esc(e.it.text) + '</b>' + (ht >= 40 ? '<small>' + esc(e.it.tf + (e.it.tt ? ' \u2013 ' + e.it.tt : '')) + '</small>' : '') + (e.it.rep && e.n < 3 ? IC.repeat : '') + '</button>';
+    }
+    h += '</div>';
+    if (M.day === today()) { nowM = nlNowMin(); if (nowM >= M.from * 60 && nowM <= M.to * 60) h += '<div class="dv-now" style="top:' + Math.round(top0 + (nowM - M.from * 60) * ppm) + 'px"><i></i></div>'; }
+    return h + '</div>';
+  }
+  function dvBarHtml(M) {
+    var s = dvSel(), it, h, ask = F.dv.ask, when, can;
+    if (!s) return '<p class="dv-sum">' + esc(M.count === 0 ? t('wk5.dv.none') : (t(M.count === 1 ? 'wk5.dv.n1' : 'wk5.dv.n', { n: M.count }) + ' \u00b7 ' + t('wk5.dv.hint'))) + '</p>';
+    it = s.it; can = canEditAct(it);
+    when = isTimed(it) ? it.tf + (it.tt ? ' \u2013 ' + it.tt : '') : t('wk3.allday');
+    h = '<div class="dv-d"><b>' + esc(it.text) + '</b><small>' + esc(when) + '</small>' +
+      ((it.rep || it.src === 'ical' || it.by) ? '<small>' + esc([it.rep ? repText(it) : '', it.src === 'ical' ? t('wk4.ical') : (it.by ? t('wk5.dv.by', { name: userName(it.by) }) : '')].filter(function (x) { return !!x; }).join(' \u00b7 ')) + '</small>' : '') +
+      '<small>' + esc(remText(it)) + '</small>';
+    if (ask) return h + '<div class="wa-ask" role="group" aria-label="' + esc(t('wk3.del.q')) + '"><span>' + esc(t('wk3.del.q')) + '</span><button type="button" class="fm-chip" data-act="dv.delc" data-s="one">' + esc(t('wk3.del.one')) + '</button><button type="button" class="fm-chip is-danger" data-act="dv.delc" data-s="all">' + esc(t('wk3.del.all')) + '</button><button type="button" class="fm-chip" data-act="dv.delc" data-s="no">' + esc(t('wk3.del.no')) + '</button></div></div>';
+    if (can) return h + '<div class="dv-bt"><button type="button" class="fm-chip" data-act="dv.edit">' + IC.edit + '<span>' + esc(t('wk3.edit')) + '</span></button><button type="button" class="fm-chip is-danger" data-act="dv.del">' + IC.trash + '<span>' + esc(t('common.delete')) + '</span></button></div></div>';
+    return h + '<small class="dv-ro">' + esc(t(it.src === 'ical' ? 'wk5.dv.ro' : 'wk5.dv.rom')) + '</small></div>';
+  }
+  function dvScroll(M) {
+    var g = byId('dv-grid'), target = 0;
+    if (!g) return;
+    if (M.day === today()) target = (nlNowMin() - M.from * 60 - 60) * DVPX / 60;
+    else if (M.timed.length) target = (M.timed[0].s - M.from * 60 - 30) * DVPX / 60;
+    g.scrollTop = Math.max(0, target);
+  }
+  function dvPaint(reset) {
+    var V = F.dv, M, g, keep;
+    if (!V || !F.pop || F.pop.kind !== 'day' || !byId('dv')) return;
+    M = dvModel(V.day); V.M = M;
+    if (V.sel && !dvFind(M, V.sel)) { V.sel = ''; V.ask = false; }
+    setHtml(byId('dv-tt'), dvTitleHtml(M)); setHtml(byId('dv-strip'), dvStripHtml(M)); setHtml(byId('dv-all'), dvAllHtml(M));
+    g = byId('dv-grid'); keep = g.scrollTop; setHtml(g, dvGridHtml(M)); setHtml(byId('dv-bar'), dvBarHtml(M));
+    if (reset) dvScroll(M); else g.scrollTop = keep;
+  }
+  function dvGo(day, dir) {
+    var V = F.dv, pin;
+    if (!V || isNaN(dn(day))) return;
+    V.day = day; V.sel = ''; V.ask = false; dvPaint(true);
+    pin = byId('dv-pin');
+    if (pin && pin.animate && !reducedMotion()) { try { pin.animate([{ transform: 'translateX(' + (dir * 44) + 'px)', opacity: 0.25 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (e) {} }
+  }
+  MAT.act['dv.step'] = function (el) { var n = parseInt(el.getAttribute('data-n'), 10) || 0; if (F.dv && n) dvGo(iso(dn(F.dv.day) + n), n); };
+  MAT.act['dv.go'] = function (el) { var d = el.getAttribute('data-d'); if (F.dv && d && d !== F.dv.day) dvGo(d, dn(d) > dn(F.dv.day) ? 1 : -1); };
+  MAT.act['dv.sel'] = function (el) { var k = el.getAttribute('data-k'); if (!F.dv) return; F.dv.sel = (F.dv.sel === k) ? '' : k; F.dv.ask = false; dvPaint(false); };
+  MAT.act['dv.add'] = function () { var day; if (!F.dv) return; day = F.dv.day; actForm({ day: day, back: function (d) { dayPop(d || day); } }); };
+  MAT.act['dv.edit'] = function () { var s = dvSel(), day; if (!s || !canEditAct(s.it)) return; day = F.dv.day; actForm({ it: s.it, date: day, back: function (d) { dayPop(d || day); } }); };
+  MAT.act['dv.del'] = function () {
+    var s = dvSel(); if (!s || !canEditAct(s.it)) return;
+    if (s.it.rep) { F.dv.ask = true; dvPaint(false); return; }   /* een reeks: eerst vragen of het alleen deze keer is */
+    F.dv.sel = ''; actDelete(s.it.id, 'all', F.dv.day);
   };
-  MAT.act['wa.delc'] = function (el) {
-    var s = el.getAttribute('data-s'), p = (F.delAsk || '').split('|');
-    F.delAsk = '';
-    if (s === 'no' || p.length < 2) { paintPop(); return; }
-    actDelete(p[0], s, p[1]);
+  MAT.act['dv.delc'] = function (el) {
+    var sc = el.getAttribute('data-s'), s = dvSel(), day;
+    if (!F.dv) return; F.dv.ask = false;
+    if (sc === 'no' || !s) { dvPaint(false); return; }
+    day = F.dv.day; F.dv.sel = ''; actDelete(s.it.id, sc, day);
   };
-  MAT.act['wa.edit'] = function (el) { var it = actById(el.getAttribute('data-id')); if (it && canEditAct(it)) actForm({ it: it, date: el.getAttribute('data-date'), back: true }); };
-  MAT.act['ws.act.new'] = function () { if (F.d) actForm({ back: !!(F.pop && F.pop.kind === 'acts') }); };
+  /* vegen op het raster: naar links = volgende dag, naar rechts = vorige dag; de inhoud schuift met je vinger mee. Omhoog of omlaag scrollen blijft gewoon werken. */
+  function dvBind(sh) {
+    var pane = sh.querySelector('#dv-pane'), st = { on: false, h: false, x: 0, y: 0, t: 0 };
+    function pin() { return byId('dv-pin'); }
+    function reset(anim) { var p = pin(); if (!p) return; p.style.transition = anim ? 'transform .18s ease, opacity .18s ease' : 'none'; p.style.transform = ''; p.style.opacity = ''; setTimeout(function () { if (p) p.style.transition = ''; }, 230); }
+    pane.addEventListener('touchstart', function (e) { var p; if (e.touches.length > 1) { st.on = false; return; } p = e.touches[0]; st = { on: true, h: false, x: p.clientX, y: p.clientY, t: Date.now() }; }, { passive: true });
+    pane.addEventListener('touchmove', function (e) {
+      var p, dx, dy, el; if (!st.on) return; p = e.touches[0]; dx = p.clientX - st.x; dy = p.clientY - st.y;
+      if (!st.h) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { st.on = false; return; } if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) st.h = true; else return; }
+      el = pin(); if (el) { el.style.transition = 'none'; el.style.transform = 'translateX(' + Math.round(dx * 0.6) + 'px)'; el.style.opacity = String(1 - Math.min(0.45, Math.abs(dx) / 520)); }
+    }, { passive: true });
+    pane.addEventListener('touchend', function (e) {
+      var p, dx, dy, go; if (!st.on) return; st.on = false; p = e.changedTouches[0]; if (!p) { reset(true); return; }
+      dx = p.clientX - st.x; dy = p.clientY - st.y;
+      go = st.h && Math.abs(dx) > Math.abs(dy) * 1.4 && (Math.abs(dx) >= 60 || (Math.abs(dx) >= 40 && Date.now() - st.t < 260));
+      reset(!go); if (go && F.dv) dvGo(iso(dn(F.dv.day) + (dx < 0 ? 1 : -1)), dx < 0 ? 1 : -1);
+    }, { passive: true });
+    pane.addEventListener('touchcancel', function () { if (st.on) { st.on = false; reset(true); } }, { passive: true });
+    sh.addEventListener('click', function (e) {   /* een tik naast een activiteit haalt de keuze weg */
+      if (e.target.closest && e.target.closest('#dv-grid') && !e.target.closest('.dv-e') && F.dv && F.dv.sel) { F.dv.sel = ''; F.dv.ask = false; dvPaint(false); }
+    });
+  }
 
   /* ---------- een activiteit maken of wijzigen ---------- */
   function repCode(r) { return (r && r.k) ? r.k + (r.n || 1) : ''; }
@@ -599,17 +740,22 @@
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function plusHour(tm) { var h = parseInt(tm.slice(0, 2), 10) + 1; return h > 23 ? '23:59' : pad2(h) + tm.slice(2); }
+  function remSelect(cur) {
+    var h = '<p class="wp-lab">' + esc(t('wk5.f.rem')) + '</p><select class="fm-input af-sel" name="rm" aria-label="' + esc(t('wk5.f.rem')) + '"><option value=""' + (cur === '' ? ' selected' : '') + '>' + esc(t('wk5.rem.def', { x: remLabel(REM_DEFAULT) })) + '</option><option value="-1"' + (cur === '-1' ? ' selected' : '') + '>' + esc(t('wk5.rem.none')) + '</option>', i;
+    for (i = 0; i < REM_LIST.length; i++) h += '<option value="' + REM_LIST[i] + '"' + (cur === String(REM_LIST[i]) ? ' selected' : '') + '>' + esc(remLabel(REM_LIST[i])) + '</option>';
+    return h + '</select>';
+  }
   function actForm(o) {
-    var it = o.it || null, rec = !!(it && it.rep), wkv = weekKey(F.off), tdn = dn(today()), def = (tdn >= dn(wkv) && tdn <= dn(wkv) + 6) ? today() : wkv, back = !!o.back, sh, st;
+    var it = o.it || null, rec = !!(it && it.rep), wkv = weekKey(F.off), tdn = dn(today()), def = o.day || ((tdn >= dn(wkv) && tdn <= dn(wkv) + 6) ? today() : wkv), back = (typeof o.back === 'function') ? o.back : null, retDay = o.date || o.day || (it && it.day) || '', sh, st;
     st = { scope: 'all', text: it ? it.text : '', day: it ? it.day : def, all: it ? it.all !== false : true, tf: (it && it.tf) || '18:00', tt: it ? (it.tt || '') : '19:00',
       rk: (it && it.rep) ? repCode(it.rep) : '', dw: (it && it.rep && it.rep.dw && it.rep.dw.length) ? it.rep.dw.slice() : [wdOf(dn(it ? it.day : def))], dwAuto: !(it && it.rep && it.rep.dw && it.rep.dw.length),
-      untilOn: !!(it && it.rep && it.rep.until), until: (it && it.rep && it.rep.until) || '' };
+      untilOn: !!(it && it.rep && it.rep.until), until: (it && it.rep && it.rep.until) || '', rem: (it && typeof it.rem === 'number') ? String(it.rem) : '' };
     function field(name) { return sh.querySelector('[name="' + name + '"]'); }
     function sync() {
       var f;
       if ((f = field('t'))) st.text = f.value; if ((f = field('d'))) st.day = f.value; if ((f = field('all'))) st.all = f.checked;
       if ((f = field('tf'))) st.tf = f.value; if ((f = field('tt'))) st.tt = f.value; if ((f = field('rk'))) st.rk = f.value;
-      if ((f = field('un'))) st.untilOn = f.value === 'd'; if ((f = field('ud'))) st.until = f.value;
+      if ((f = field('un'))) st.untilOn = f.value === 'd'; if ((f = field('ud'))) st.until = f.value; if ((f = field('rm'))) st.rem = f.value;
     }
     function seg(v) { return '<button type="button" class="fm-chip af-sg' + (st.scope === v ? ' on' : '') + '" data-af="scope" data-v="' + v + '" aria-pressed="' + (st.scope === v ? 'true' : 'false') + '">' + esc(t('wk3.f.sc.' + v)) + '</button>'; }
     function draw() {
@@ -622,6 +768,7 @@
       h += '<p class="wp-lab">' + esc(t(rec && !one ? 'wk3.f.starts' : 'wk3.f.date')) + '</p><input class="fm-input af-in" type="date" name="d" value="' + esc(st.day) + '" aria-label="' + esc(t('wk3.f.date')) + '">';
       h += '<label class="fm-sw af-all"><input type="checkbox" name="all"' + (st.all ? ' checked' : '') + '><span>' + esc(t('wk3.f.allday')) + '</span></label>';
       if (!st.all) h += '<div class="af-times"><label><span class="wp-lab">' + esc(t('wk3.f.from')) + '</span><input class="fm-input af-in" type="time" name="tf" value="' + esc(st.tf) + '"></label><label><span class="wp-lab">' + esc(t('wk3.f.to')) + '</span><input class="fm-input af-in" type="time" name="tt" value="' + esc(st.tt) + '"></label></div>';
+      if (!st.all) h += remSelect(st.rem);
       if (!one) {
         h += '<p class="wp-lab">' + esc(t('wk3.f.repeat')) + '</p><select class="fm-input af-sel" name="rk" aria-label="' + esc(t('wk3.f.repeat')) + '">';
         for (i = 0; i < codes.length; i++) h += '<option value="' + codes[i] + '"' + (codes[i] === st.rk ? ' selected' : '') + '>' + esc(repOpt(codes[i])) + '</option>';
@@ -639,7 +786,7 @@
       return h + '<div class="fm-btns"><button type="submit" class="fm-btn primary">' + esc(t('wk3.f.save')) + '</button><button type="button" class="fm-btn ghost" data-af="cancel">' + esc(t('common.cancel')) + '</button></div></form></div>';
     }
     function redraw(skip) { var w = sh.querySelector('#wp'), keep = sh.scrollTop; if (!skip) sync(); w.outerHTML = draw(); sh.scrollTop = keep; }
-    function leave() { MAT.ui.closeSheet(true); F.pop = null; if (back) setTimeout(actsPop, 260); }
+    function leave() { MAT.ui.closeSheet(true); F.pop = null; if (back) setTimeout(function () { back(retDay); }, 260); }
     function save() {
       var text, day, rep = null, k, n, err = '', one = rec && st.scope === 'one', body, p, tmp;
       sync(); text = st.text.replace(/\s+/g, ' ').trim(); day = st.day;
@@ -653,12 +800,12 @@
         if (st.untilOn && (!/^\d{4}-\d{2}-\d{2}$/.test(st.until) || isNaN(dn(st.until)) || dn(st.until) < dn(day))) err = 'bad_until';
       }
       if (err) { MAT.ui.toast(errText({ code: err })); return; }
-      body = { text: text, day: day, all: st.all ? 1 : 0, tf: st.all ? '' : st.tf, tt: st.all ? '' : st.tt, rep: rep };
+      body = { text: text, day: day, all: st.all ? 1 : 0, tf: st.all ? '' : st.tf, tt: st.all ? '' : st.tt, rep: rep, rem: (st.all || st.rem === '') ? null : parseInt(st.rem, 10) };
       if (it) { body.id = it.id; body.scope = one ? 'one' : 'all'; body.date = o.date || it.day; }
       MAT.ui.closeSheet(true); F.pop = null;
       if (it) p = act('act_edit', body, null);
-      else { tmp = { id: 'a_tmp' + Date.now(), day: day, text: cap(text), by: me(), ts: Date.now(), all: !!st.all, tf: body.tf, tt: body.tt, rep: rep, ex: [] }; p = act('act_add', body, function () { acts().items.push(tmp); }); }
-      if (back) setTimeout(actsPop, 260);
+      else { tmp = { id: 'a_tmp' + Date.now(), day: day, text: cap(text), by: me(), ts: Date.now(), all: !!st.all, tf: body.tf, tt: body.tt, rep: rep, rem: body.rem, ex: [] }; p = act('act_add', body, function () { acts().items.push(tmp); }); }
+      if (back) setTimeout(function () { back(day); }, 260);
       return p;
     }
     sh = fsheet(draw(), { noFocus: true });
@@ -1012,17 +1159,41 @@
   };
 
   /* ---------- het blokje op Home ---------- */
+  /* ---------- het blokje op Home: vandaag en de zes dagen erna (0.9.30) ---------- */
+  function hwLine(n, list, isToday) {
+    var nowM = isToday ? nlNowMin() : -1, items = list, i, it, tm, out = [], last = '', rest, shown = 0;
+    if (isToday) items = list.filter(function (o) { var x = o.it; return !isTimed(x) || endMin(x, mins(x.tf)) > nowM; });   /* vandaag alleen wat nog komt of bezig is */
+    if (!items.length) return '<span class="hw-none">' + esc(t(list.length ? 'wk5.hw.done' : 'wk5.hw.nothing')) + '</span>';
+    for (i = 0; i < items.length && shown < 2; i++) {
+      it = items[i].it; tm = isTimed(it) ? it.tf : t('wk3.allday');
+      out.push((tm !== last ? '<b>' + esc(tm) + '</b> ' : '') + esc(it.text)); last = tm; shown++;
+    }
+    rest = items.length - shown;
+    return out.join('<i>\u00b7</i>') + (rest > 0 ? ' <em class="hw-more">+' + rest + '</em>' : '');
+  }
   function homeCard() {
-    var d, list = [], open = 0, mine = 0, sub, meta, i, tk;
+    var d, td, occ, by = {}, i, n, key, w, c, strip = '', open = 0, mine = 0, tk, list, gn, rest, menuTxt, cls, dots;
     ownerCheck();
     if (!member()) return '';
     ensureFresh(); schedNav();
     d = F.d;
-    if (d && d.menu) { list = weekList(d.week); var gn = weekGone(d.week), rest = list.filter(function (x) { return !gn[lc(x)]; }); if (rest.length) list = rest; open = split(shop().items).open.length; tk = split(tasks().items).open; for (i = 0; i < tk.length; i++) if (mineTask(tk[i])) mine++; }
-    sub = !d ? t('fam.cardSub') : (list.length ? list.slice(0, 3).join(' \u00b7 ') + (list.length > 3 ? ' +' + (list.length - 3) : '') : t('wk2.card.none'));
-    meta = !d ? t('fam.cardMeta') : t('fam.cardCounts', { a: open, b: mine });
-    return '<a class="gcard fam-home' + (mine && d ? ' is-turn' : '') + '" href="#/week"><span class="gthumb fam-thumb">' + IC.cal + '</span><span class="gc-main"><span class="gc-name">' + esc(t('wk.title')) + '</span><span class="gc-sub">' + esc(sub) + '</span><span class="gc-meta">' + esc(meta) + '</span></span>' + (MAT.icon ? MAT.icon('chevron', 'gc-chev') : '') + '</a>';
+    if (!d || !d.menu) return '<a class="gcard fam-home" href="#/week"><span class="gthumb fam-thumb">' + IC.cal + '</span><span class="gc-main"><span class="gc-name">' + esc(t('wk.title')) + '</span><span class="gc-sub">' + esc(t('fam.cardSub')) + '</span><span class="gc-meta">' + esc(t('fam.cardMeta')) + '</span></span>' + (MAT.icon ? MAT.icon('chevron', 'gc-chev') : '') + '</a>';
+    td = dn(d.today); occ = occurrences(td, td + 6);
+    for (i = 0; i < occ.length; i++) (by[occ[i].n] = by[occ[i].n] || []).push(occ[i]);
+    for (i = 0; i < 7; i++) {
+      n = td + i; key = iso(n); w = wdOf(n); list = by[n] || []; c = list.length;
+      dots = c ? new Array(Math.min(c, 3) + 1).join('<s></s>') + (c > 3 ? '<u>+</u>' : '') : '';
+      cls = 'hw-d' + (i === 0 ? ' td' : '') + ((w === 0 || w === 6) ? ' we' : '') + (c ? '' : ' none');
+      strip += '<button type="button" class="' + cls + '" data-act="fam.day" data-d="' + key + '" aria-label="' + esc(dayName(key, true) + ' ' + parseInt(key.slice(8), 10) + ' ' + fmt(key, { month: 'long' }) + (c ? ': ' + t(c === 1 ? 'wk5.dv.n1' : 'wk5.dv.n', { n: c }) : ': ' + t('wk5.empty'))) + '"><i>' + esc(dayName(key, false).toUpperCase()) + '</i><b>' + parseInt(key.slice(8), 10) + '</b><span class="hw-dots">' + dots + '</span></button>';
+    }
+    gn = weekGone(d.week); list = weekList(d.week); rest = list.filter(function (x) { return !gn[lc(x)]; });
+    menuTxt = rest.length ? t('wk5.hw.menu', { list: rest.slice(0, 3).join(' \u00b7 ') + (rest.length > 3 ? ' +' + (rest.length - 3) : '') }) : t('wk5.hw.nomenu');
+    open = split(shop().items).open.length; tk = split(tasks().items).open; for (i = 0; i < tk.length; i++) if (mineTask(tk[i])) mine++;
+    return '<section class="hw"><div class="hw-h"><b>' + esc(t('wk5.hw.title')) + '</b><a href="#/week">' + esc(t('wk.title')) + IC.next + '</a></div><div class="hw-s">' + strip + '</div><div class="hw-l">' +
+      '<button type="button" class="hw-ln" data-act="fam.day" data-d="' + d.today + '"><em class="td">' + esc(t('wk3.today')) + '</em><span>' + hwLine(td, by[td] || [], true) + '</span></button>' +
+      '<button type="button" class="hw-ln" data-act="fam.day" data-d="' + iso(td + 1) + '"><em>' + esc(t('wk3.tomorrow')) + '</em><span>' + hwLine(td + 1, by[td + 1] || [], false) + '</span></button></div>' +
+      '<div class="hw-f"><a class="hw-m" href="#/week">' + esc(menuTxt) + '</a><span class="hw-c"><a href="#/week/boodschappen" aria-label="' + esc(t('wk.t.shop') + ': ' + open) + '">' + IC.cart + open + '</a><a href="#/week/taken" aria-label="' + esc(t('wk.t.tasks') + ': ' + mine) + '">' + IC.tasks + mine + '</a></span></div></section>';
   }
-  MAT.fam = { homeCard: homeCard, icon: IC.cal, state: function () { return F; }, ensureNav: ensureNav, days: actDays, repText: repText };
+  MAT.fam = { homeCard: homeCard, icon: IC.cal, state: function () { return F; }, ensureNav: ensureNav, days: actDays, repText: repText, dayPop: dayPop, occ: occurrences, nowMin: nlNowMin, isoWeek: isoWeek };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startNav); else startNav();
 })();
