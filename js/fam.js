@@ -3,6 +3,7 @@
      - activiteiten van de week (iedereen kan er een maken): alleen de dagen met een activiteit staan erbij.
      - de klusjes van de kinderen met punten en streak (tik op een kind voor de weken waarin alles klaar was).
      - Boodschappen, Taken en Ideeen zijn een eenvoudige lijst in een popup (niet per week): afstrepen zet het in de geschiedenis.
+   Agenda koppelen (alleen de beheerder, 0.9.29): afspraken uit een iCloud-, Google- of Outlook-agenda komen vanzelf bij Activiteiten (src ical, alleen te lezen).
    Veeg naar links of rechts (overal op de pagina) voor een andere week. Activiteiten hebben een tijd (of hele dag) en kunnen herhalen; tik op de kaart voor alle aankomende activiteiten. Gerechten kunnen worden doorgestreept. De oude adressen (#/week/boodschappen, #/week/taken, #/week/menu en #/gezin/...) openen de juiste popup.
    De tab "Week" in de onderste balk zet deze pagina er zelf bij, helemaal rechts (zie ensureNav), alleen voor gezinsleden.
    De server (mat_lib.js, acties fam_*) laat de gegevens aan niemand anders zien; hier verdwijnt ook alles voor wie er niet bij hoort.
@@ -80,13 +81,15 @@
   function shop() { return (F.d && F.d.shop) || { items: [], rev: 0 }; }
   function tasks() { return (F.d && F.d.tasks) || { items: [], rev: 0 }; }
   function acts() { return (F.d && F.d.acts) || { items: [], rev: 0 }; }
+  function cal() { return (F.d && F.d.cal) || { items: [], rev: 0 }; }   /* de afspraken uit de gekoppelde agenda (alleen te lezen) */
+  function calStat() { return (F.d && F.d.calstat) || null; }
   function chores() { return (F.d && F.d.chores) || { cfg: { items: [], pts: 1, bonus: 5 }, kids: [], done: {}, pts: {}, streak: {}, best: {}, prev: {}, hist: {}, week: '' }; }
   function today() { return F.d ? F.d.today : ''; }
   function canPlan() { return !!(F.d && F.d.plan); }
   function isAdmin() { return !!(F.d && F.d.admin); }
   function rev(doc) { return (doc && doc.rev) || 0; }
   function merge(res) {
-    var f, i, keys = ['menu', 'shop', 'tasks', 'acts', 'chores'], meta = ['now', 'today', 'dow', 'week', 'me', 'members', 'planners', 'plan', 'admin', 'all'];
+    var f, i, keys = ['menu', 'shop', 'tasks', 'acts', 'cal', 'chores'], meta = ['now', 'today', 'dow', 'week', 'me', 'members', 'planners', 'plan', 'admin', 'all', 'calstat'];
     if (!F.d) F.d = {};
     for (i = 0; i < meta.length; i++) { f = meta[i]; if (res[f] !== undefined) F.d[f] = res[f]; }
     for (i = 0; i < keys.length; i++) { f = keys[i]; if (res[f] && (!F.d[f] || rev(res[f]) >= rev(F.d[f]))) F.d[f] = res[f]; }
@@ -167,8 +170,11 @@
   function tKey(it) { return (it.all === false && it.tf) ? it.tf : ''; }
   /* alle keren dat er iets is tussen twee dagen: { it, n: dagnummer, day: 'JJJJ-MM-DD' }, op volgorde van dag en tijd (hele dag eerst) */
   function occurrences(lo, hi) {
-    var a = acts().items, out = [], i, j, ds;
-    for (i = 0; i < a.length; i++) { ds = actDays(a[i], lo, hi); for (j = 0; j < ds.length; j++) out.push({ it: a[i], n: ds[j], day: iso(ds[j]) }); }
+    var ca = cal().items, own = acts().items, out = [], seen = {}, i, j, ds, k;
+    function key(it, day) { return lc(it.text) + '|' + day + '|' + tKey(it); }
+    /* wat uit de agenda komt gaat voor: een eigen activiteit met precies dezelfde titel, dag en tijd (bijvoorbeeld een eerdere CSV-import) wordt dan niet dubbel getoond */
+    for (i = 0; i < ca.length; i++) { ds = actDays(ca[i], lo, hi); for (j = 0; j < ds.length; j++) { k = key(ca[i], iso(ds[j])); seen[k] = 1; out.push({ it: ca[i], n: ds[j], day: iso(ds[j]) }); } }
+    for (i = 0; i < own.length; i++) { ds = actDays(own[i], lo, hi); for (j = 0; j < ds.length; j++) { if (seen[key(own[i], iso(ds[j]))]) continue; out.push({ it: own[i], n: ds[j], day: iso(ds[j]) }); } }
     out.sort(function (p, q) { var a1 = tKey(p.it), b1 = tKey(q.it); return (p.n - q.n) || (a1 < b1 ? -1 : a1 > b1 ? 1 : 0) || ((p.it.ts || 0) - (q.it.ts || 0)); });
     return out;
   }
@@ -184,10 +190,13 @@
     else if (r.k === 'w') {
       days = joinList(((r.dw && r.dw.length) ? r.dw : [wdOf(dn(it.day))]).slice().sort(function (p, q) { return DOW_ORDER.indexOf(p) - DOW_ORDER.indexOf(q); }).map(dowName));
       s = r.n === 1 ? t('wk3.rep.w1', { days: days }) : (r.n === 2 ? t('wk3.rep.w2', { days: days }) : t('wk3.rep.wn', { n: r.n, days: days }));
+    } else if (r.n % 12 === 0) {   /* een verjaardag: elke 12 maanden is elk jaar */
+      dom = fmt(it.day, { day: 'numeric', month: 'long' }); s = r.n === 12 ? t('wk4.rep.y1', { date: dom }) : t('wk4.rep.yn', { n: r.n / 12, date: dom });
     } else { dom = parseInt(it.day.slice(8), 10); s = r.n === 1 ? t('wk3.rep.m1', { d: dom }) : t('wk3.rep.mn', { n: r.n, d: dom }); }
     return s + (r.until ? ' ' + t('wk3.until', { date: fmt(r.until, { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') }) : '');
   }
-  function canEditAct(it) { return !!it && (it.by === me() || isAdmin()); }
+  function actRows() { return (window.innerHeight && window.innerHeight < 700) ? 3 : 4; }   /* op een laag scherm (kleine iPhone) nog compacter */
+  function canEditAct(it) { return !!it && it.src !== 'ical' && (it.by === me() || isAdmin()); }   /* afspraken uit de agenda wijzig je in de agenda zelf */
   function weekGone(wk) { var w = menu().weeks[wk]; return (w && w.gone && typeof w.gone === 'object') ? w.gone : {}; }
   /* een lijst in open (nieuwste bovenaan) en klaar (laatst afgevinkt bovenaan) */
   function split(list) {
@@ -279,14 +288,16 @@
   }
   /* activiteiten van deze week (alleen de dagen waarop iets is); tik op de kaart voor alle aankomende activiteiten */
   function htmlActs() {
-    var wk = weekKey(F.off), list = weekActs(wk), i, o, it, sub, h = '<section class="wc wa" data-act="ws.acts"><div class="wc-h"><button type="button" class="wc-title" data-act="ws.acts" aria-label="' + esc(t('wk3.acts.open')) + '"><b>' + esc(t('wk2.acts')) + '</b>' + IC.next + '</button><button type="button" class="wc-plus" data-act="ws.act.new" aria-label="' + esc(t('wk2.act.new')) + '">' + IC.plus + '</button></div>';
+    var wk = weekKey(F.off), list = weekActs(wk), i, o, it, sub, more = 0, maxr, h = '<section class="wc wa" data-act="ws.acts"><div class="wc-h"><button type="button" class="wc-title" data-act="ws.acts" aria-label="' + esc(t('wk3.acts.open')) + '"><b>' + esc(t('wk2.acts')) + '</b>' + IC.next + '</button><button type="button" class="wc-plus" data-act="ws.act.new" aria-label="' + esc(t('wk2.act.new')) + '">' + IC.plus + '</button></div>';
     if (!list.length) return h + '<p class="wc-none">' + esc(t('wk2.act.none')) + '</p></section>';
     h += '<div class="wa-l">';
-    for (i = 0; i < list.length; i++) {
+    maxr = actRows(); more = list.length > maxr ? list.length - (maxr - 1) : 0;   /* de kaart blijft compact: hooguit 4 regels (3 op een laag scherm), de rest in de popup */
+    for (i = 0; i < (more ? maxr - 1 : list.length); i++) {
       o = list[i]; it = o.it;
       sub = (it.all === false && it.tf ? esc(actTime(it)) : '') + (it.rep ? '<i class="wa-rp" title="' + esc(repText(it)) + '">' + IC.repeat + '</i>' : '');
       h += '<div class="wa-r' + (o.day === today() ? ' is-today' : '') + '"><span class="wa-d"><small>' + esc(dayName(o.day, false)) + '</small><b>' + parseInt(o.day.slice(8), 10) + '</b></span><span class="wa-t"><b>' + esc(it.text) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>';
     }
+    if (more) h += '<button type="button" class="wa-mr" data-act="ws.acts">' + esc(t('wk4.more', { n: more })) + IC.next + '</button>';
     return h + '</div></section>';
   }
   /* de klusjes: per kind een kaart; tik op de naam voor de weken waarin alles klaar was */
@@ -441,6 +452,7 @@
   }
   function paintPop() {
     var l = byId('wp-list'), k = F.pop && F.pop.kind;
+    if (k === 'cal') { calPaint(); return; }
     if (!l || !k) return;
     if (k === 'acts') { var st0 = l.scrollTop; if (setHtml(l, actsListHtml())) l.scrollTop = st0; return; }
     if (k === 'tasks') { setHtml(byId('wp-for'), '<p class="wp-lab">' + esc(t('wk2.task.for')) + '</p><div class="wp-chips">' + chipRow(F.taskTo, 'wp.to', false, t('wk2.task.all')) + '</div>'); setHtml(byId('wp-who'), '<p class="wp-lab">' + esc(t('wk2.task.filter')) + '</p><div class="wp-chips">' + chipRow(F.who, 'wp.who', true, t('wk2.task.filter.all')) + '</div>'); }
@@ -546,7 +558,7 @@
     for (i = 0; i < shown.length; i++) {
       o = shown[i]; it = o.it; can = canEditAct(it); ask = F.delAsk === it.id + '|' + o.day;
       if (o.day !== last) { last = o.day; h += '<h3 class="wa-dh' + (o.day === today() ? ' is-today' : '') + '">' + esc(dayHead(o.day)) + '</h3>'; }
-      meta = []; if (it.rep) meta.push(repText(it)); if (it.by) meta.push(userName(it.by));
+      meta = []; if (it.rep) meta.push(repText(it)); if (it.src === 'ical') meta.push(t('wk4.ical')); else if (it.by) meta.push(userName(it.by));
       h += '<div class="wa-pr' + (ask ? ' is-ask' : '') + '"><span class="wa-pm"><small class="wa-pt' + (it.all === false && it.tf ? '' : ' is-all') + '">' + esc(actTime(it)) + '</small><b>' + esc(it.text) + '</b>' + (meta.length ? '<small>' + esc(meta.join(' \u00b7 ')) + '</small>' : '') + '</span>' +
         (can ? '<button type="button" class="wa-pb" data-act="wa.edit" data-id="' + esc(it.id) + '" data-date="' + o.day + '" aria-label="' + esc(t('wk3.edit')) + '">' + IC.edit + '</button><button type="button" class="wa-pb" data-act="wa.del" data-id="' + esc(it.id) + '" data-date="' + o.day + '" aria-label="' + esc(t('common.delete')) + '">' + IC.trash + '</button>' : '') + '</div>';
       if (ask) h += '<div class="wa-ask" role="group" aria-label="' + esc(t('wk3.del.q')) + '"><span>' + esc(t('wk3.del.q')) + '</span><button type="button" class="fm-chip" data-act="wa.delc" data-s="one">' + esc(t('wk3.del.one')) + '</button><button type="button" class="fm-chip is-danger" data-act="wa.delc" data-s="all">' + esc(t('wk3.del.all')) + '</button><button type="button" class="fm-chip" data-act="wa.delc" data-s="no">' + esc(t('wk3.del.no')) + '</button></div>';
@@ -669,6 +681,65 @@
       sync();
       if (a === 'scope') { st.scope = v; st.day = v === 'one' ? (o.date || it.day) : it.day; redraw(true); }
       else if (a === 'dw') { v = parseInt(v, 10); ix = st.dw.indexOf(v); if (ix >= 0) { if (st.dw.length > 1) st.dw.splice(ix, 1); } else st.dw.push(v); st.dwAuto = false; redraw(true); }
+    });
+  }
+
+  /* ---------- een agenda koppelen (alleen de beheerder) ---------- */
+  /* De server haalt de agenda elke 30 minuten op (iCloud, Google of Outlook, als .ics-link). De link zelf komt nooit terug naar de app: we zien alleen de naam van de server. */
+  function agoText(ms) {
+    var m, h, srvNow = ((F.d && F.d.now) || Date.now()) + (F.at ? Date.now() - F.at : 0);   /* de klok van de server als maat, zodat een afwijkende klok op het toestel niets uitmaakt */
+    if (!ms) return t('wk4.never');
+    m = Math.max(0, Math.round((srvNow - ms) / 60000));
+    if (m < 1) return t('wk4.now');
+    if (m < 60) return t('wk4.min', { n: m });
+    h = Math.round(m / 60); if (h < 24) return t('wk4.hour', { n: h });
+    return t('wk4.day', { n: Math.round(h / 24) });
+  }
+  function calStatusHtml() {
+    var s = calStat(), h;
+    if (F.calBusy) return '<p class="cs-line is-busy">' + esc(t('wk4.busy')) + '</p>';
+    if (!s || !s.set) return '<p class="cs-line">' + esc(t('wk4.none')) + '</p>';
+    h = '<p class="cs-line is-ok"><b>' + esc(t('wk4.linked', { host: s.host })) + '</b></p>';
+    h += '<p class="cs-line">' + esc(t('wk4.last', { ago: agoText(s.synced), n: s.n })) + '</p>';
+    if (!s.ok && s.tried) h += '<p class="cs-line is-bad">' + esc(t('wk4.failed', { why: t('fam.err.' + (s.err || 'cal_fetch')) })) + '</p>';
+    if (s.cap) h += '<p class="cs-line is-warn">' + esc(t('wk4.cap', { n: s.cap })) + '</p>';
+    if (s.approx) h += '<p class="cs-line is-warn">' + esc(t('wk4.approx')) + '</p>';
+    return h;
+  }
+  function calPaint() {
+    var s = calStat(), set = !!(s && s.set), un = byId('cs-un'), sy = byId('cs-sync'), go = byId('cs-go');
+    setHtml(byId('cs-st'), calStatusHtml());
+    if (sy) sy.hidden = !set;
+    if (un) { un.hidden = !set; if (!F.calAsk) { un.textContent = t('wk4.unlink'); un.classList.remove('is-danger'); } }
+    if (go) { go.disabled = !!F.calBusy; go.textContent = t(set ? 'wk4.replace' : 'wk4.go'); go.classList.toggle('primary', !set); }
+    if (sy) { sy.disabled = !!F.calBusy; sy.classList.toggle('primary', set); }
+  }
+  MAT.act['fam.cal'] = function () { if (F.d && isAdmin()) calSheet(); };
+  function calSheet() {
+    var sh;
+    F.calBusy = false; F.calAsk = false;
+    sh = fsheet('<div class="fm-sh wp cs" id="wp"><h2 class="sheet-title">' + esc(t('wk4.title')) + '</h2><p class="sheet-text">' + esc(t('wk4.text')) + '</p><div id="cs-st" class="cs-st" aria-live="polite"></div>' +
+      '<form class="cs-form" autocomplete="off"><p class="wp-lab">' + esc(t('wk4.link')) + '</p><input class="fm-input" name="u" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="webcal://p43-caldav.icloud.com/published/..." aria-label="' + esc(t('wk4.link')) + '">' +
+      '<div class="fm-btns"><button type="button" class="fm-btn" id="cs-sync" data-cs="sync" hidden>' + IC.repeat + '<span>' + esc(t('wk4.sync')) + '</span></button><button type="submit" class="fm-btn primary" id="cs-go">' + esc(t('wk4.go')) + '</button><button type="button" class="fm-btn" id="cs-un" data-cs="un" hidden>' + esc(t('wk4.unlink')) + '</button></div></form>' +
+      '<p class="wp-hint">' + esc(t('wk4.how')) + '</p><p class="wp-hint cs-warn">' + esc(t('wk4.secret')) + '</p>' +
+      '<button type="button" class="fm-btn ghost wp-close" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div>', { noFocus: true });
+    F.pop = { kind: 'cal', el: sh };
+    calPaint();
+    function run(p) { F.calBusy = true; calPaint(); return p.then(function (r) { F.calBusy = false; F.calAsk = false; calPaint(); return r; }); }
+    sh.addEventListener('submit', function (e) {
+      var inp = sh.querySelector('input[name="u"]'), v = inp.value.replace(/\s+/g, '');
+      e.preventDefault(); if (F.calBusy) return;
+      if (!v) { MAT.ui.toast(t('wk4.empty')); return; }
+      run(act('cal_set', { url: v }, null)).then(function (r) { if (r) { inp.value = ''; MAT.ui.toast(t('wk4.done', { n: r.n || 0 })); } });
+    });
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-cs]') : null, a;
+      if (!b || F.calBusy) return; a = b.getAttribute('data-cs');
+      if (a === 'sync') run(act('cal_sync', {}, null)).then(function (r) { if (r) MAT.ui.toast(t('wk4.done', { n: r.n || 0 })); });
+      else if (a === 'un') {
+        if (!F.calAsk) { F.calAsk = true; b.textContent = t('wk4.unlinkQ'); b.classList.add('is-danger'); return; }   /* een tweede tik bevestigt */
+        run(act('cal_set', { url: '' }, null)).then(function (r) { if (r) MAT.ui.toast(t('wk4.unlinked')); });
+      }
     });
   }
 
@@ -873,7 +944,7 @@
     mem = F.d.members || []; pl = F.d.planners || [];
     h = '<div class="fm-sh"><h2 class="sheet-title">' + esc(t('wk.title')) + '</h2><p class="sheet-text">' + esc(t('fam.aboutText')) + '</p><div class="fm-list in">';
     for (i = 0; i < mem.length; i++) h += '<div class="fm-row fm-hrow">' + av(mem[i], 'fm-av-s') + '<span class="fm-txt3">' + esc(userName(mem[i])) + (pl.indexOf(mem[i]) >= 0 ? '<small>' + esc(t('fam.planner')) + '</small>' : '') + '</span></div>';
-    h += '</div><div class="fm-btns">' + (isAdmin() ? '<button type="button" class="fm-btn primary" data-act="fam.members">' + esc(t('fam.members')) + '</button><button type="button" class="fm-btn" data-act="fam.import">' + IC.upload + '<span>' + esc(t('wk3.im.btn')) + '</span></button>' : '') + '<button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div></div>';
+    h += '</div><div class="fm-btns">' + (isAdmin() ? '<button type="button" class="fm-btn primary" data-act="fam.members">' + esc(t('fam.members')) + '</button><button type="button" class="fm-btn" data-act="fam.cal">' + IC.cal + '<span>' + esc(t('wk4.btn')) + '</span></button><button type="button" class="fm-btn" data-act="fam.import">' + IC.upload + '<span>' + esc(t('wk3.im.btn')) + '</span></button>' : '') + '<button type="button" class="fm-btn ghost" data-act="ui.closeSheet">' + esc(t('common.close')) + '</button></div></div>';
     sh = fsheet(h);
   };
   MAT.act['fam.members'] = function () {

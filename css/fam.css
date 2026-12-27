@@ -582,3 +582,20 @@ button.wm-i{font:inherit;font-size:14.5px;font-weight:650;color:inherit;border:8
 @media (prefers-reduced-motion:reduce){.wk-swipe *{transition:none!important}}
 .im .fm-btn:disabled{opacity:.4;cursor:default}
 @media (max-width:340px){.wl b{font-size:10.5px!important;letter-spacing:-.025em}}
+/* ---------- 0.9.29: agenda koppelen ---------- */
+.cs-st{margin:4px 0 2px}
+.cs-line{margin:2px 2px 0;font-size:14px;line-height:1.4;color:var(--muted,#8a867c)}
+.cs-line.is-ok{color:var(--text,#fff);font-size:15px}
+.cs-line.is-ok b{font-weight:700}
+.cs-line.is-ok b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#46c878;vertical-align:1px}
+.cs-line.is-bad{color:#ff8f8f}.cs-line.is-warn{color:var(--amber2,#e8b56a)}.cs-line.is-busy{color:var(--amber2,#e8b56a)}
+.cs-form .fm-input{margin:0}
+.cs-form .fm-btns{margin-top:12px}
+.cs-warn{color:var(--amber2,#e8b56a)}
+.cs .fm-btn[hidden]{display:none}
+.cs .fm-btn.is-danger{border-color:rgba(255,92,92,.55);color:#ff8f8f}
+.cs .fm-btn:disabled{opacity:.5}
+:root[data-theme="light"] .cs-line.is-bad,:root[data-theme="light"] .cs .fm-btn.is-danger{color:#c0262b}
+.wa-mr{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;margin:0;padding:0 2px 0 46px;border:0;border-top:1px solid var(--line,rgba(255,255,255,.12));background:none;color:var(--amber2,#e8b56a);font:inherit;font-size:14px;font-weight:700;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.wa-mr .ic{width:16px;height:16px;color:var(--muted,#8a867c)}
+@media (max-height:760px){.wa-mr{min-height:34px;font-size:13px}}

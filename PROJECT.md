@@ -1,4 +1,4 @@
-# HEEO - PROJECT.md (versie 0.9.28, 26 december 2026)
+# HEEO - PROJECT.md (versie 0.9.29, 27 december 2026)
 
 ## Wat is HEEO
 Een familie-app: spellen (schaken, dammen, backgammon, Beverbende, Vier op een rij, Boter-kaas-en-eieren, Zeeslag, Sudoku, Wordoku, Murdoku, Tetris, Snake, Patience), chat en de pagina Week (menu, activiteiten, boodschappen, taken, ideeen en klusjes) voor Erik, Eva, Oscar en Hanna. App op GitHub Pages, server op een PocketBase op de iMac (map `pb_hooks`).
@@ -11,12 +11,11 @@ Een familie-app: spellen (schaken, dammen, backgammon, Beverbende, Vier op een r
 - Bij elke oplevering: versienaam (HEEO_vX.Y.Z), korte changelog, bijgewerkte PROJECT.md, en vermelden welke bestanden echt als download beschikbaar zijn. Er wordt verder gebouwd op de laatst geuploade versie.
 - Plak nooit een .md-bestand via een tekstverwerker of een webpagina: dan komen er losse tekens in (zoals `# \-`).
 
-## Waar staat wat (gezien in de snapshots van 26 december 11:05)
+## Waar staat wat (gezien in de snapshots van 27 december)
 - **Hoofdmap van de app:** `index.html`, `sw.js`, `config.js`, `server.json` (adres van de tunnel naar de iMac), `manifest.webmanifest`, `js/`, `css/`, `img/` (achtergronden, kaarten), `icons/`.
-- **`Mat_bestanden/`:** de serverbestanden voor de iMac (`pb_hooks`): `mat_lib.js`, `mat_db.js`, `mat_push.js`, `mat_push.pb.js`, `mat.pb.js`, `webpush.js`, `games.js`, `referee.js`, `rules.js`. Na een wijziging PocketBase herstarten. `games.js`, `referee.js` en `rules.js` staan ook in `js/` van de app en moeten identiek zijn aan die op de iMac.
+- **`Mat_bestanden/`:** de serverbestanden voor de iMac (`pb_hooks`): `mat_lib.js`, `mat_db.js`, `mat_push.js`, `mat_push.pb.js`, `mat.pb.js`, `webpush.js`, `games.js`, `referee.js`, `rules.js` en (nieuw in 0.9.29) `mat_ical.js`. Na een wijziging PocketBase herstarten. `games.js`, `referee.js` en `rules.js` staan ook in `js/` van de app en moeten identiek zijn aan die op de iMac.
 - De snapshot van de app staat in de submap `schaak-main/` van je werkmap. De paden in een update zijn relatief aan de app-map (waar `index.html` staat).
-- Verder in de hoofdmap: `ccs/neo.css` (verkeerd gespelde map, niet gebruikt), `docs/`, `tools/` (oude testscripts), `diagnose*.html`. Oude kopieen met een nummer in de naam zijn OneDrive-duplicaten en worden bij het inpakken overgeslagen.
-- `history-0.9k.js` staat in de hoofdmap, maar `index.html` zoekt het in `js/`: verplaats het naar `js/` (anders is de geschiedenis in het scherm Over HEEO onvolledig).
+- De map is op 27 december opgeruimd (oude i18n-bestanden, `docs/`, `tools/` en `ccs/` zijn weg). Oude kopieen met een nummer in de naam zijn OneDrive-duplicaten en worden bij het inpakken overgeslagen.
 
 ## Spellen
 - **Samen of tegen de computer:** `chess`, `checkers`, `backgammon` (3 niveaus), `beverbende` (geheim), `connect4`, `tictactoe`, `battleship` (geheim). **Alleen:** `sudoku`, `wordoku`, `murdoku`, `tetris`, `snake`, `solitaire`.
@@ -54,6 +53,16 @@ Een familie-app: spellen (schaken, dammen, backgammon, Beverbende, Vier op een r
 - **Tik op de naam van een kind** voor een popup met streak, punten, hoe vaak 100% en de weken (de weken met alles klaar zijn gemarkeerd).
 - Aanpassen: het icoon naast "Klusjes" op de startpagina (alleen voor de invullers van het menu).
 
+### Agenda koppelen (0.9.29)
+- **Wat:** een iCloud-agenda (of Google of Outlook, elke `.ics`-link) wordt automatisch door de **server** opgehaald, elke 30 minuten (na een mislukte poging over 10 minuten). De afspraken komen bij Activiteiten voor het hele gezin, ook de terugkerende. Ze zijn alleen te lezen in HEEO: wijzigen en verwijderen doe je in de agenda zelf.
+- **Koppelen (alleen de beheerder):** Week, de drie puntjes rechtsboven, **Agenda koppelen (iCloud)**. Op de iPhone: Agenda > Agenda's > de i naast de agenda > Openbare agenda aan > Kopieer link. Een `webcal://`-link wordt `https://`. De link wordt eerst echt opgehaald; mislukt dat, dan wordt hij niet bewaard. Knoppen: Nu bijwerken, Andere agenda koppelen, Loskoppelen (met een tweede tik ter bevestiging).
+- **De link is geheim.** Hij staat alleen in het document `calcfg` op de server en komt nooit in een antwoord: de app krijgt alleen de naam van de server (`calstat.host`, alleen voor de beheerder). Zet de link nooit in de app of op GitHub. Wil je hem ongeldig maken: in iCloud "Openbare agenda" uit en weer aan.
+- **Server:** `mat_ical.js` (nieuw; de `.ics`-lezer en de ophaalfunctie met `curl`, dezelfde manier als de meldingen), `mat_lib.js` (acties `fam_cal_set` en `fam_cal_sync`, `calRun`, `calTick` vanuit de minuutklok `pushTick`) en `mat.pb.js` en `mat_push.pb.js` (geven `ICal` en `fetch` mee). Documenten: `calcfg` = { url, by, ts } (geheim), `cal` = { items, synced, tried, ok, err, n, ev, cap, approx } (voor iedereen in `fam_get`). Mislukt een poging, dan blijven de oude afspraken staan.
+- **De lezer** (`mat_ical.js`): regels ontvouwen, SUMMARY, DTSTART/DTEND (datum, tijd, UTC, TZID), DURATION, RRULE (dagelijks, wekelijks, maandelijks, jaarlijks met INTERVAL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, COUNT, UNTIL, WKST), EXDATE, RDATE, RECURRENCE-ID (een aangepaste of geschrapte keer), STATUS:CANCELLED. Wat de app zelf kan uitrekenen (dagelijks, wekelijks op dagen, maandelijks op een dag tot de 28e, jaarlijks) blijft een herhaling; "elke tweede dinsdag" e.d. wordt op de server uitgerekend en als losse afspraken doorgegeven. Een nachtafspraak toont de begintijd; een afspraak van meer dan een dag wordt een hele-dag-reeks. Tijdzones met de Europese zomertijdregels (Londen, Berlijn, Athene ...) worden omgerekend naar Nederlandse tijd; een onbekende tijdzone wordt als Nederlands gelezen en in de status gemeld.
+- **Bereik:** 28 dagen terug tot 400 dagen vooruit; hooguit 800 afspraken. Wat een eigen activiteit is met precies dezelfde titel, dag en tijd als een afspraak uit de agenda wordt niet dubbel getoond (bijvoorbeeld van een eerdere CSV-import): de agenda gaat voor.
+- **Beperking:** de herhalingen worden berekend in Nederlandse tijd. Een afspraak in een andere tijdzone die vlak voor of na middernacht Nederlandse tijd begint, kan een dag verschuiven bij het herhalen.
+- De kaart op de pagina Week toont hooguit 4 afspraken (3 op een laag scherm) met "+ n meer"; tik erop voor de popup met alles.
+
 ## Chat (sinds 0.9.23)
 - De zoekfunctie in een gesprek staat uit: `var SEARCH_ON = false;` bovenaan `js/chat.js`. Op `true` zetten brengt de knop en het menu-item terug.
 - De kop van een gesprek is een raster: terugknop links, ovaal in het midden, rechts een vlak van dezelfde breedte (of "Naar partij").
@@ -62,9 +71,9 @@ Een familie-app: spellen (schaken, dammen, backgammon, Beverbende, Vier op een r
 - `css/fam.css` mag geen klassenamen gebruiken die ook in `css/family.css` of andere stijlbladen als losstaande regel staan (zo ging het mis met `.fh-tile`). Nieuwe klassen krijgen een eigen voorvoegsel: `wk-`/`fm-`/`ws-`/`wc-`/`wm-`/`wa-`/`kc-`/`wp-`/`kw-` (Week), `c4-`/`ttt-`/`bs-`/`wd-`/`mg-` (spellen) en `md-` (Murdoku).
 
 ## Openstaande punten
-1. Echte iPhone-test van de nieuwe Week-pagina (popups, vegen, het menu invullen), Murdoku (vloeiendheid van de animaties) en de nieuwe spellen (vooral Zeeslag).
-2. De gerechten op de pagina Week zijn nu knoppen voor de invullers; de eerste keer zie je alleen het tipje in de menupopup dat je kunt doorstrepen. Opruimen van `ccs/` (verkeerd gespelde map) en de oude testscripts in `tools/`, en `history-0.9k.js` naar `js/` verplaatsen.
-3. Agenda (de drie `.ics`-bestanden nodig), bellen en videobellen (Cloudflare TURN-sleutel nodig), JavaScript bundelen (aan het eind).
+1. **Agenda koppelen is nog nooit tegen een echte iCloud-link gedraaid** (mijn omgeving blokkeert externe verzoeken). Kijk na het koppelen of de afspraken kloppen en meld wat er niet klopt.
+2. Echte iPhone-test van de Week-pagina (popups, vegen, het menu invullen), Murdoku (vloeiendheid van de animaties) en de nieuwe spellen (vooral Zeeslag).
+3. Bellen en videobellen (Cloudflare TURN-sleutel nodig), JavaScript bundelen (aan het eind).
 4. Avatars in Dag-modus: het icoontje van Toon (donkere cirkel, donkere letter) is slecht leesbaar (stond er al).
 5. Zeeslag: bij een partij tegen een mens wordt de beurt-melding pas gestuurd als beide spelers klaar zijn met plaatsen; een melding "je tegenstander heeft zijn schepen geplaatst" bestaat (nog) niet.
 6. Niet getest: een echte iPhone en je echte PocketBase (mat_db.js is nagebootst).
